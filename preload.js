@@ -82,6 +82,7 @@ contextBridge.exposeInMainWorld('api', {
   prMerge: inv('pr:merge'),
   gitBases: inv('git:bases'),
   gitWorktree: inv('git:worktree'),
+  apWt: inv('ap:wt'),
   prCreate: inv('pr:create'),
   gitlabGet: inv('gitlab:get'),
   gitlabSet: inv('gitlab:set'),

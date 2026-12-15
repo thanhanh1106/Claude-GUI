@@ -51,11 +51,13 @@
         id, phase: +x.phase || 1, title: String(x.title || x.name || `Task ${i + 1}`).slice(0, 200), prompt: String(x.prompt || ''),
         acc: String(x.acceptance || x.acc || ''), model: okModel(x.model), effort: okEff(x.effort), size: Math.max(1, Math.min(5, +x.size || 2)),
         why: String(x.why || ''), deps: (Array.isArray(x.deps) ? x.deps : []).map(String), cp: !!x.checkpoint, cont: !!x.continue,
+        touches: (Array.isArray(x.touches) ? x.touches : typeof x.touches === 'string' ? [x.touches] : []).map((v) => String(v).trim().slice(0, 200)).filter(Boolean).slice(0, 20),
+        par: x.parallel === true || x.par === true,
         status: x.status ? String(x.status) : '', st: 'wait', sid: '',
       };
     }).map((t, _i, all) => { t.deps = t.deps.filter((d) => d !== t.id && all.some((y) => y.id === d)); return t; });
   }
-  const toJsonTask = (t) => ({ id: t.id, phase: t.phase, title: t.title, prompt: t.prompt, acceptance: t.acc, model: t.model, effort: t.effort, size: t.size, why: t.why, deps: t.deps, checkpoint: t.cp, continue: t.cont, ...(t.st !== 'wait' ? { status: t.st } : {}) });
+  const toJsonTask = (t) => ({ id: t.id, phase: t.phase, title: t.title, prompt: t.prompt, acceptance: t.acc, model: t.model, effort: t.effort, size: t.size, why: t.why, deps: t.deps, checkpoint: t.cp, continue: t.cont, touches: t.touches || [], parallel: !!t.par, ...(t.st !== 'wait' ? { status: t.st } : {}) });
   async function writePlanJson(p) {
     const P = p.proj;
     const j = { version: 1, name: p.name, goal: P.goal, dir: P.dir, addDirs: P.addDirs, phases: P.phases, mcp: P.mcp, tasks: P.tasks.map(toJsonTask) };
@@ -152,6 +154,7 @@
         mcp: Array.isArray(j.mcp) ? j.mcp.map(String) : [], tasks: tasks.map((t) => ({ ...t, st: 'wait' })),
         plannerSid: c.sid, plannerTitle: c.title || '', approved: false, policy: st.apPolicy || 'ask', mode: 'acceptEdits',
         designCheck: st.apDesignCheck !== false, checkedPhases: [], hold: null, pending: null, log: [],
+        maxPar: +st.apMaxPar || 3, overlap: st.apOverlap || 'serial', pausePol: st.apPausePol || 'auto', limitReduce: st.apLimitReduce !== false, board: [],
       },
     });
     p.trig = { ...p.trig, type: 'now' };
@@ -176,6 +179,15 @@
   const again = new Set(); // bấm chạy tiếp khi vòng cũ chưa thoát hẳn → vòng cũ thoát xong thì chạy lại
   function hold(p, hd, note) {
     const P = p.proj;
+    if (P.hold && !['check', 'planning', 'blocked'].includes(P.hold.kind)) {
+      if (hd.kind === 'blocked') return 'stop';
+      if (hd.task !== P.hold.task || hd.kind !== P.hold.kind) {
+        (P.holdQ = P.holdQ || []).push({ ...hd, at: Date.now(), note: note || '' });
+        log(p, 'Thêm việc cần bạn xem: ' + (note || hd.kind));
+        save(); render();
+        return 'stop';
+      }
+    }
     P.hold = { ...hd, at: Date.now() };
     p.run.state = 'paused'; p.run.resumeAt = 0; p.run.note = note || '';
     save(); render();
@@ -185,16 +197,188 @@
   const phaseName = (P, id) => ((P.phases || []).find((x) => +x.id === +id) || {}).name || `Giai đoạn ${id}`;
   // thứ tự chạy = thứ tự hiển thị (theo giai đoạn, rồi theo vị trí)
   const ordered = (P) => P.tasks.map((t, k) => [t, k]).sort((a, b) => (+a[0].phase || 1) - (+b[0].phase || 1) || a[1] - b[1]).map((x) => x[0]);
-  function nextTask(P) {
+  // =====================================================================
+  // Chạy song song: task cùng giai đoạn, không phụ thuộc nhau, đều bật "song song", vùng sửa (touches) không chồng nhau
+  // =====================================================================
+  const INF = new Set(); // `${dự án}:${task}` đang có vòng chạy (tránh chạy trùng)
+  const kicks = new Map(); // đánh thức vòng chạy của dự án
+  const kick = (p) => { const k = kicks.get(p.id); if (k) { kicks.delete(p.id); k(); } };
+  const WAIT = new Map(); // `${dự án}:${task}` → task đang gọi wait_for
+  const prefixOf = (g) => { let x = String(g || '').replace(/\\/g, '/').trim().replace(/^\.\//, ''); const k = x.search(/[*?[{]/); if (k >= 0) x = x.slice(0, k).replace(/[^/]*$/, ''); return x.replace(/\/+$/, '').toLowerCase(); };
+  const pathOverlap = (a, b) => { const x = prefixOf(a), y = prefixOf(b); return !x || !y || x === y || x.startsWith(y + '/') || y.startsWith(x + '/'); };
+  // không khai báo vùng sửa = có thể đụng mọi thứ
+  const touchOverlap = (a, b) => !(a.touches || []).length || !(b.touches || []).length || a.touches.some((x) => b.touches.some((y) => pathOverlap(x, y)));
+  const dependsOn = (P, a, b) => { const seen = new Set(); const walk = (t) => (t.deps || []).some((d) => d === b.id || (!seen.has(d) && (seen.add(d), walk(P.tasks.find((x) => x.id === d) || { deps: [] })))); return walk(a); };
+  const canPair = (P, a, b) => !!(a.par && b.par && (+a.phase || 1) === (+b.phase || 1) && !a.cont && !b.cont && !dependsOn(P, a, b) && !dependsOn(P, b, a));
+  const partners = (P, t) => ((+P.maxPar || 1) > 1 ? P.tasks.filter((x) => x !== t && x.st !== 'skip' && canPair(P, t, x) && (P.overlap === 'worktree' || !touchOverlap(t, x))) : []);
+  const flying = (p) => p.proj.tasks.filter((t) => INF.has(p.id + ':' + t.id));
+  const convOf = (t) => (t.sid && A() ? A().convs().find((x) => x.sid === t.sid && !x.rs) : null);
+  function effMax(p) {
+    const P = p.proj;
+    let n = Math.max(1, Math.min(6, +P.maxPar || 1));
+    if (n > 1 && P.limitReduce !== false) { const L = SC()._h.limits(); if (L.s && L.s.pct >= 85) n = 1; }
+    return n;
+  }
+  // task kế tiếp được phép chạy ngay (null = chờ). wt = chạy trong worktree riêng vì trùng vùng sửa với task đang chạy
+  function pickNext(p) {
+    const P = p.proj, fly = flying(p), runN = fly.filter((x) => x.st === 'run').length;
+    if (fly.length && runN >= effMax(p)) return null;
+    const live = P.tasks.filter((x) => !isDone(x) && !['ask', 'err', 'part'].includes(x.st));
+    if (!live.length) return null;
+    const minPhase = Math.min(...live.map((x) => +x.phase || 1));
     for (const t of ordered(P)) {
       if (isDone(t) || t.st === 'ask' || t.st === 'err' || t.st === 'part') continue;
-      if (t.deps.every((d) => { const x = P.tasks.find((y) => y.id === d); return !x || isDone(x); })) return t;
+      if (INF.has(p.id + ':' + t.id) || (t.pauseBy || []).length) continue;
+      if (!t.deps.every((d) => { const x = P.tasks.find((y) => y.id === d); return !x || isDone(x); })) continue;
+      if ((+t.phase || 1) > minPhase) break; // giai đoạn sau chỉ bắt đầu khi giai đoạn trước xong hết
+      if (!fly.length) return { t, wt: false };
+      if (!t.par || t.cont || fly.some((x) => !x.par)) return null; // task chạy một mình: đợi các task đang chạy xong, không cho task khác chen trước
+      const ov = fly.some((x) => touchOverlap(t, x));
+      if (ov && P.overlap !== 'worktree') continue;
+      return { t, wt: ov };
     }
     return null;
   }
+  const segOpen = (t, k) => { const L = (t.segs = t.segs || []); const l = L[L.length - 1]; if (l && !l.b) l.b = Date.now(); L.push({ a: Date.now(), k }); if (L.length > 40) L.splice(0, L.length - 40); };
+  const segClose = (t) => { const L = t.segs || []; const l = L[L.length - 1]; if (l && !l.b) l.b = Date.now(); };
+  // ---------- bảng tin chung (RUN/board.md + lưu trong dự án)
+  const fmtNote = (x) => `[${new Date(x.t).toTimeString().slice(0, 5)}] ${x.from === 'user' ? 'Người dùng' : x.from} → ${x.to === 'all' ? 'tất cả' : x.to === 'user' ? 'người dùng' : x.to}${x.kind === 'pause' ? ' ⏸ xin tạm dừng' : x.kind === 'resume' ? ' ▶ cho chạy tiếp' : ''}: ${x.text}`;
+  const boardT = new Map();
+  function boardAdd(p, e) {
+    const P = p.proj, B = (P.board = P.board || []);
+    B.push({ t: Date.now(), ...e, text: String(e.text || '').slice(0, 4000) });
+    if (B.length > 200) B.splice(0, B.length - 200);
+    clearTimeout(boardT.get(p.id));
+    boardT.set(p.id, setTimeout(() => writeText(join(P.run, 'board.md'), `# Bảng tin — ${p.name}\n\nCác task chạy song song nhắn cho nhau (Claude GUI ghi lại).\n\n` + B.map((x) => '- ' + fmtNote(x)).join('\n') + '\n').catch(() => {}), 800));
+    save(); render();
+  }
+  function wake(p, tid, ev) { const k = p.id + ':' + tid, w = WAIT.get(k); if (!w) return false; WAIT.delete(k); clearTimeout(w.timer); w.res(ev); return true; }
+  // đưa tin tới một task: đang chờ wait_for → trả ngay; đang chạy → chèn vào lượt hiện tại; chưa chạy / đang dừng → hộp thư
+  async function deliver(p, t, msg, from) {
+    if (isDone(t)) return `${t.id} đã xong — tin chỉ lưu ở bảng tin.`;
+    if (wake(p, t.id, { kind: 'note', text: msg })) return `${t.id} đang chờ (wait_for) — đã nhận ngay.`;
+    const c = convOf(t);
+    if (t.st === 'run' && c && c.busy) {
+      (t.recent = t.recent || []).push(msg); if (t.recent.length > 20) t.recent.shift(); // wait_for gọi sau đó trả lại luôn, không chờ suông
+      await c.send(msg + '\n(Tin từ task chạy song song cùng dự án — đọc, điều chỉnh nếu liên quan rồi làm tiếp việc của bạn. Cần trả lời thì dùng post_note.)', `📨 Tin từ ${from === 'user' ? 'bạn' : from}`);
+      return `${t.id} đang chạy — sẽ đọc ở bước kế tiếp.`;
+    }
+    (t.inbox = t.inbox || []).push(msg);
+    save();
+    return `${t.id} ${t.st === 'pause' ? 'đang tạm dừng' : t.st === 'run' ? 'đang giữa hai lượt' : 'chưa chạy'} — sẽ nhận khi bắt đầu / chạy tiếp.`;
+  }
+  async function applyPause(p, t, by, reason, waitStop) {
+    t.pauseBy = (t.pauseBy || []).filter((x) => x.by !== by);
+    t.pauseBy.push({ by, reason: String(reason || '').slice(0, 600), at: Date.now() });
+    log(p, `${by === 'user' ? 'Người dùng' : 'Task ' + by} tạm dừng ${t.id}: ${String(reason || '').slice(0, 100)}`);
+    save(); render();
+    if (!INF.has(p.id + ':' + t.id)) return `${t.id} chưa chạy — sẽ không bắt đầu cho tới khi được cho chạy tiếp (resume_task).`;
+    if (t.st === 'pause') return `${t.id} đã đang dừng.`;
+    const msg = `⏸ [Điều phối] ${by === 'user' ? 'Người dùng' : 'Task ' + by} cần bạn TẠM DỪNG: ${reason}\nLàm ngay: dừng ở điểm an toàn (không để code hỏng dở), trả lời MỘT dòng đang dở ở đâu rồi KẾT THÚC LƯỢT. Không ghi bàn giao, không làm tiếp — Claude GUI sẽ nhắn khi được chạy tiếp (kèm ghi chú thay đổi).`;
+    if (!wake(p, t.id, { kind: 'pause', text: msg })) { const c = convOf(t); if (c && c.busy) await c.send(msg, '⏸ Yêu cầu tạm dừng'); }
+    if (!waitStop) return `Đã báo ${t.id} dừng ở điểm an toàn.`;
+    const t0 = Date.now();
+    while (Date.now() - t0 < 5 * 60e3 && t.st === 'run' && (t.pauseBy || []).length && INF.has(p.id + ':' + t.id)) await sleep(1500);
+    return t.st === 'pause' ? `${t.id} đã dừng. Sửa xong thì gọi resume_task("${t.id}", "<đã đổi gì>").` : !INF.has(p.id + ':' + t.id) ? `${t.id} đã kết thúc.` : `${t.id} chưa dừng sau 5 phút (đang ở một bước dài) — nó sẽ dừng ngay khi tới điểm an toàn. Gọi read_board để kiểm tra trước khi sửa phần dùng chung.`;
+  }
+  function releasePause(p, t, by, note) {
+    const before = (t.pauseBy || []).length;
+    t.pauseBy = by === '*' ? [] : (t.pauseBy || []).filter((x) => x.by !== by);
+    if (note) (t.inbox = t.inbox || []).push(`▶ [Ghi chú từ ${by === 'user' || by === '*' ? 'người dùng' : 'task ' + by} khi cho chạy tiếp] ${note}`);
+    if (before && !t.pauseBy.length) log(p, `${t.id} được chạy tiếp`);
+    save(); render(); kick(p);
+  }
+  // task vừa kết thúc vòng chạy: nhả các task nó đã tạm dừng, đánh thức task đang wait_for nó
+  function afterTask(p, t) {
+    const P = p.proj, st = (TST[t.st] || TST.wait)[1];
+    for (const x of P.tasks) if ((x.pauseBy || []).some((y) => y.by === t.id)) releasePause(p, x, t.id, `Task ${t.id} đã kết thúc (${st}) mà chưa gọi resume_task — xem bàn giao ${join(P.run, 'handoff', t.id + '.md')} nếu cần.`);
+    for (const [k, w] of [...WAIT]) if (k.startsWith(p.id + ':') && (w.target === t.id || w.target === 'any')) wake(p, w.me, { kind: 'done', id: t.id, st });
+  }
+  // công cụ claude-gui cho task chạy song song (main.js → parity.js → đây)
+  async function xs(key, name, a) {
+    a = a || {};
+    const conv = S().convs.get(key), sid = conv && conv.sid;
+    let p = null, me = null;
+    for (const q of projects()) { const t = sid && q.proj.tasks.find((x) => x.sid === sid); if (t) { p = q; me = t; break; } }
+    if (!me) return { error: 'Phiên này không phải task của dự án tự động đang chạy.' };
+    const P = p.proj;
+    const find = (v) => { v = String(v || '').trim(); const k = v.replace(/^#/, ''); return P.tasks.find((x) => x.id === v || x.id === k) || (/^\d+$/.test(k) ? P.tasks[+k - 1] : null) || (v.length > 2 ? P.tasks.find((x) => x.title.toLowerCase().includes(v.toLowerCase())) : null); };
+    const STN = { wait: 'chờ', run: 'đang chạy', pause: 'tạm dừng', done: 'xong', skip: 'bỏ qua', ask: 'chờ người dùng xem', err: 'lỗi', part: 'dừng giữa chừng' };
+    if (name === 'read_board') {
+      const n = Math.max(1, Math.min(100, +a.last || 30));
+      const pp = partners(P, me).map((x) => x.id);
+      const lines = P.tasks.map((t) => `- ${t.id}${t === me ? ' (bạn)' : ''} · ${t.title} · ${STN[t.st] || t.st}${(t.pauseBy || []).length ? ` (bị ${t.pauseBy.map((x) => x.by === 'user' ? 'người dùng' : x.by).join(', ')} tạm dừng)` : ''} · giai đoạn ${t.phase}${t.deps.length ? ' · sau ' + t.deps.join(', ') : ''} · vùng sửa: ${(t.touches || []).join(', ') || '(không khai báo)'}${t.wt && !t.wt.merged ? ' · worktree riêng' : ''}`);
+      const notes = (P.board || []).slice(-n).map((x) => '- ' + fmtNote(x));
+      return { text: `Dự án: ${p.name}\nTask có thể chạy cùng lúc với bạn: ${pp.join(', ') || 'không có'}\n\n${lines.join('\n')}\n\nBảng tin (${join(P.run, 'board.md')}):\n${notes.join('\n') || '(trống)'}` };
+    }
+    if (name === 'post_note') {
+      const to = String(a.to || '').trim(), text = String(a.text || '').trim().slice(0, 6000);
+      if (!text) return { error: 'text trống' };
+      const all = to.toLowerCase() === 'all';
+      const targets = all ? P.tasks.filter((x) => x !== me && !isDone(x) && x.st !== 'skip') : [find(to)].filter((x) => x && x !== me);
+      if (!targets.length) return { error: all ? 'Không còn task nào khác chưa xong.' : `Không thấy task "${to}". Gọi read_board để xem id.` };
+      boardAdd(p, { from: me.id, to: all ? 'all' : targets[0].id, kind: 'msg', text });
+      const out = [];
+      for (const t of targets) out.push(await deliver(p, t, `📨 [Tin từ task ${me.id} — ${me.title}] ${text}`, me.id));
+      return { text: 'Đã ghi lên bảng tin. ' + out.join(' ') };
+    }
+    const t = find(a.task);
+    if (name === 'wait_for') {
+      const any = String(a.task || 'any').toLowerCase() === 'any';
+      if (!any && !t) return { error: `Không thấy task "${a.task}".` };
+      if (t === me) return { error: 'Không thể chờ chính mình.' };
+      if (t && (isDone(t) || ['ask', 'err', 'part'].includes(t.st))) return { text: `${t.id} đã ${STN[t.st] || t.st}. Bàn giao: ${join(P.run, 'handoff', t.id + '.md')}` };
+      if ((me.inbox || []).length || (me.recent || []).length) return { text: 'Có tin chờ sẵn:\n' + [...(me.inbox || []).splice(0), ...(me.recent || []).splice(0)].join('\n') };
+      const mins = Math.min(30, Math.max(1, +a.minutes || 10));
+      const ev = await new Promise((res) => { const k = p.id + ':' + me.id; wake(p, me.id, { kind: 'replaced' }); const w = { me: me.id, target: any ? 'any' : t.id, res }; w.timer = setTimeout(() => { WAIT.delete(k); res({ kind: 'timeout' }); }, mins * 60e3); WAIT.set(k, w); });
+      if (ev.kind === 'done') return { text: `${ev.id} đã ${ev.st}. Bàn giao: ${join(P.run, 'handoff', ev.id + '.md')}` };
+      if (ev.kind === 'note' || ev.kind === 'pause') return { text: ev.text };
+      if (ev.kind === 'stopped') return { text: 'Dự án đã bị dừng. Kết thúc lượt.' };
+      return { text: `Hết ${mins} phút — ${t ? `${t.id} vẫn ${STN[t.st] || t.st}` : 'chưa có gì mới'}. Làm phần khác của task hoặc gọi lại wait_for.` };
+    }
+    if (!t) return { error: `Không thấy task "${a.task}". Gọi read_board để xem id.` };
+    if (t === me) return { error: 'Không áp dụng cho chính task của bạn.' };
+    if (name === 'request_pause') {
+      if (isDone(t)) return { error: `${t.id} đã ${STN[t.st]} — không cần tạm dừng.` };
+      if ((me.pauseBy || []).some((x) => x.by === t.id)) return { error: `Bạn đang bị ${t.id} tạm dừng — không dừng ngược lại được (tránh kẹt nhau). Dùng post_note.` };
+      const reason = String(a.reason || '').trim() || '(không ghi lý do)';
+      boardAdd(p, { from: me.id, to: t.id, kind: 'pause', text: reason });
+      if (P.pausePol === 'ask') {
+        (P.pauseAsk = P.pauseAsk || []).push({ id: Math.random().toString(36).slice(2, 8), by: me.id, task: t.id, reason, at: Date.now() });
+        save(); render();
+        notify('Claude GUI · task xin tạm dừng task khác', `${p.name}: ${me.id} xin dừng ${t.id} — ${reason.slice(0, 80)}`, true);
+        return { text: `Đã gửi người dùng duyệt yêu cầu tạm dừng ${t.id}. Trong lúc chờ, làm phần khác; gọi read_board (hoặc wait_for("any")) để biết ${t.id} đã dừng chưa. Chưa thấy dừng thì KHÔNG sửa phần ${t.id} đang dùng.` };
+      }
+      return { text: await applyPause(p, t, me.id, reason, true) };
+    }
+    if (name === 'resume_task') {
+      if (!(t.pauseBy || []).some((x) => x.by === me.id)) return { error: `${t.id} không bị bạn tạm dừng.` };
+      const note = String(a.note || '').trim().slice(0, 4000);
+      boardAdd(p, { from: me.id, to: t.id, kind: 'resume', text: note || '(không ghi chú)' });
+      releasePause(p, t, me.id, note);
+      return { text: `Đã cho ${t.id} chạy tiếp${note ? ' kèm ghi chú' : ''}.` };
+    }
+    return { error: 'Không có công cụ ' + name };
+  }
+  // còn việc cần bạn xem đang xếp hàng (nhiều task song song cùng dừng) → hiện cái kế
+  function nextHold(p) {
+    const P = p.proj;
+    while (!P.hold && (P.holdQ || []).length) {
+      const hd = P.holdQ.shift(), t = hd.task && P.tasks.find((x) => x.id === hd.task);
+      if (hd.task && (!t || !['ask', 'err', 'part'].includes(t.st)) && hd.kind !== 'cp') continue; // đã xử lý ở danh sách task
+      P.hold = hd; p.run.state = 'paused'; p.run.note = hd.note || '';
+      save(); render();
+      return true;
+    }
+    return false;
+  }
   async function run(p) {
-    if (running.has(p.id)) { again.add(p.id); if (p.run.state !== 'running') { p.proj.hold = null; p.run.state = 'running'; p.run.note = ''; save(); render(); } return; }
+    if (nextHold(p)) return;
+    if (running.has(p.id)) { again.add(p.id); if (p.run.state !== 'running') { p.proj.hold = null; p.run.state = 'running'; p.run.note = ''; save(); render(); } kick(p); return; }
     const P = p.proj, r = p.run;
+    // vòng mới: không task nào đang chạy → yêu cầu tạm dừng giữa các task (trừ của người dùng) đã hết hiệu lực
+    for (const t of P.tasks) if ((t.pauseBy || []).length && !INF.has(p.id + ':' + t.id)) t.pauseBy = t.pauseBy.filter((x) => x.by === 'user');
+    P.pauseAsk = [];
     const my = Math.random().toString(36).slice(2);
     running.set(p.id, my);
     again.delete(p.id);
@@ -204,12 +388,40 @@
     if (!r.firedAt) r.firedAt = Date.now(); // chạy tay rồi thì giờ hẹn sau đó không kích hoạt lại
     log(p, 'Bắt đầu / chạy tiếp');
     save(); render();
+    const active = new Map(); // task đang chạy trong vòng này → promise
+    let stopLaunch = false;
     try {
       for (;;) {
-        if (!alive() || r.state !== 'running') break;
-        if (P.designReq) { await askPlannerDesign(p); break; }
-        const t = nextTask(P);
-        if (!t) {
+        if (!alive()) break;
+        if (again.has(p.id) && r.state === 'running') { again.delete(p.id); stopLaunch = false; }
+        if (r.state !== 'running') stopLaunch = true;
+        if (P.designReq) { stopLaunch = true; if (!active.size) { await askPlannerDesign(p); break; } }
+        while (!stopLaunch) {
+          const pk = pickNext(p);
+          if (!pk) break;
+          const t = pk.t;
+          // kiểm tra design trước khi sang giai đoạn mới (giai đoạn đầu vừa đọc lúc lập kế hoạch)
+          const firstPhase = Math.min(...P.tasks.map((x) => +x.phase || 1));
+          if (P.designCheck && +t.phase !== firstPhase && !(P.checkedPhases || []).includes(+t.phase)) {
+            if (active.size) break;
+            const ch = await designCheck(p, t.phase);
+            if (!alive()) break;
+            (P.checkedPhases = P.checkedPhases || []).push(+t.phase);
+            if (r.state !== 'running') { stopLaunch = true; break; }
+            if (ch && ch.changed) { hold(p, { kind: 'designchg', items: ch.items, phase: t.phase }, `Design đã đổi từ lúc lập kế hoạch (${ch.items.length} chỗ) — xem trước khi chạy ${phaseName(P, t.phase)}.`); stopLaunch = true; break; }
+          }
+          const k = p.id + ':' + t.id;
+          INF.add(k);
+          if (pk.wt || active.size) log(p, `Chạy song song task ${P.tasks.indexOf(t) + 1}${pk.wt ? ' (worktree riêng — trùng vùng sửa)' : ''}`);
+          active.set(t.id, runTask(p, t, alive, { wt: pk.wt })
+            .catch((e) => { console.error(e); t.st = 'err'; return alive() ? hold(p, { kind: 'err', task: t.id, text: e.message }, 'Lỗi: ' + e.message) : 'stop'; })
+            .then((res) => { INF.delete(k); return { t, res }; }));
+          await sleep(500); // tạo phiên lần lượt
+          if (!alive()) break;
+        }
+        if (!alive()) break;
+        if (!active.size) {
+          if (stopLaunch) break;
           const left = P.tasks.filter((x) => !isDone(x));
           if (!left.length) {
             r.state = 'done'; r.endAt = Date.now(); r.note = '';
@@ -217,20 +429,17 @@
             notify('Claude GUI · xong dự án', p.name, true);
             if (CG.mascot && CG.mascot.addXp) CG.mascot.addXp(30);
             if (CG.mascot && CG.mascot.lifeEv) CG.mascot.lifeEv('auto');
-          } else hold(p, { kind: 'blocked' }, `Còn ${left.length} task chưa chạy được (task phụ thuộc chưa xong / cần bạn xem).`);
+          } else hold(p, { kind: 'blocked' }, `Còn ${left.length} task chưa chạy được (task phụ thuộc chưa xong / bị tạm giữ / cần bạn xem).`);
           break;
         }
-        // kiểm tra design trước khi sang giai đoạn mới (giai đoạn đầu vừa đọc lúc lập kế hoạch)
-        const firstPhase = Math.min(...P.tasks.map((x) => +x.phase || 1));
-        if (P.designCheck && +t.phase !== firstPhase && !(P.checkedPhases || []).includes(+t.phase)) {
-          const ch = await designCheck(p, t.phase);
-          if (!alive()) break;
-          (P.checkedPhases = P.checkedPhases || []).push(+t.phase);
-          if (r.state !== 'running') break;
-          if (ch && ch.changed) { hold(p, { kind: 'designchg', items: ch.items, phase: t.phase }, `Design đã đổi từ lúc lập kế hoạch (${ch.items.length} chỗ) — xem trước khi chạy ${phaseName(P, t.phase)}.`); break; }
-        }
-        const res = await runTask(p, t, alive);
-        if (res === 'stop') break;
+        // chờ một task xong, hoặc có thay đổi (tạm dừng / chạy tiếp / bấm chạy tiếp), hoặc 5 giây để xét lại giới hạn
+        const got = await Promise.race([...active.values(), new Promise((res) => { kicks.set(p.id, () => res(null)); setTimeout(() => res(null), 5000); })]);
+        kicks.delete(p.id);
+        if (!got) continue;
+        active.delete(got.t.id);
+        afterTask(p, got.t);
+        if (got.res === 'stop') stopLaunch = true;
+        save(); render();
       }
     } catch (e) {
       console.error(e);
@@ -253,10 +462,20 @@
       const ho = await readText(join(P.run, 'handoff', d + '.md'));
       if (ho) hos.push(`### ${d}${x ? ' — ' + x.title : ''}\n${ho.text.slice(0, 6000)}`);
     }
+    const pp = partners(P, t);
+    const inbox = (t.inbox || []).splice(0);
+    const notes = (P.board || []).filter((x) => x.to === t.id || x.to === 'all').slice(-15).map((x) => '- ' + fmtNote(x));
+    const par = t.par && ((+P.maxPar || 1) > 1) ? `
+## Chạy song song
+Task này có thể chạy CÙNG LÚC với: ${pp.length ? pp.map((x) => `${x.id} "${x.title}" (vùng sửa: ${(x.touches || []).join(', ') || '?'})`).join('; ') : '(hiện chưa có task nào)'}.
+Vùng sửa của bạn: ${(t.touches || []).join(', ') || '(chưa khai báo)'} — chỉ sửa trong vùng này; cần đổi chỗ khác thì nhắn task sở hữu.${t.wt ? `
+Bạn chạy trong git worktree riêng: ${t.wt.path} (nhánh ${t.wt.branch}) — đọc / sửa code ở đây. RUN vẫn ở ${P.run}. KHÔNG commit: xong task, Claude GUI tự áp thay đổi của bạn về thư mục chính.` : ''}
+Phối hợp bằng công cụ của claude-gui: read_board (task khác + bảng tin) · post_note (báo thay đổi task khác phụ thuộc / nhờ chủ tệp sửa) · request_pause + resume_task (chỉ khi buộc phải sửa thứ task khác đang dùng) · wait_for (khi thật sự thiếu kết quả của task khác). Cách dùng: skill claude-gui:lam-task, mục "Khi chạy song song".
+${notes.length || inbox.length ? 'Tin đã gửi cho bạn:\n' + [...notes, ...inbox.map((x) => '- ' + x)].join('\n') + '\n' : ''}` : '';
     return `🤖 ${p.name} · ${i + 1}/${N}: ${t.title}
 [Dự án tự động "${p.name}" — task ${t.id}] Dùng skill claude-gui:lam-task. Thư mục chạy (RUN): ${P.run}
-Thư mục dự án: ${P.dir}
-
+Thư mục dự án: ${P.dir}${t.wt ? `\nThư mục làm việc của task (worktree): ${t.wt.path}` : ''}
+${par}
 ## Bức tranh tổng (RUN/context.md)
 ${ctx ? ctx.text.slice(0, 20000) : '(chưa có context.md)'}
 
@@ -281,7 +500,42 @@ Nếu thấy kế hoạch sai: dùng skill claude-gui:xin-doi-lich (ghi ${join(P
       if (JSON.stringify(c[k] || (Array.isArray(v) ? [] : '')) !== JSON.stringify(v)) { c[k] = Array.isArray(v) ? [...v] : v; c.respawn = true; }
     }
   }
-  async function runTask(p, t, alive = () => true) {
+  // chờ hết lượt; bị task khác / người dùng xin tạm dừng → dừng ở điểm an toàn, chờ được cho chạy tiếp rồi nhắn làm tiếp
+  async function waitTurn(p, t, c, startT, alive) {
+    const H = SC()._h;
+    let end = await H.waitEnd(c, startT, alive);
+    while (alive() && (t.pauseBy || []).length && end.kind !== 'error' && end.kind !== 'stopped') {
+      t.st = 'pause'; segOpen(t, 'pause'); save(); render(); kick(p);
+      while (alive() && (t.pauseBy || []).length) await sleep(1500);
+      if (!alive()) return { kind: 'stopped', aborted: true };
+      t.st = 'run'; segOpen(t, 'run'); save(); render();
+      const notes = (t.inbox || []).splice(0);
+      const s2 = Date.now();
+      await c.send(`▶ [Điều phối] Được chạy tiếp.${notes.length ? '\n' + notes.join('\n') : ''}\nĐọc kỹ thay đổi ở trên (đọc lại các tệp liên quan nếu cần) rồi làm tiếp task của bạn tới khi xong và ghi bàn giao như đã dặn.`, '▶ Chạy tiếp');
+      end = await H.waitEnd(c, s2, alive);
+    }
+    return end;
+  }
+  async function runTask(p, t, alive = () => true, o = {}) {
+    try { return await runTask0(p, t, alive, o); } finally { segClose(t); }
+  }
+  // áp thay đổi của task chạy trong worktree về thư mục chính (git apply, không commit)
+  async function mergeWt(p, t) {
+    const P = p.proj, i = P.tasks.indexOf(t);
+    const m = await api.apWt('merge', { root: t.wt.root, main: t.wt.main, base: t.wt.base, dir: P.dir }).catch((e) => ({ ok: false, error: e.message }));
+    if (!m.ok) {
+      t.st = 'ask';
+      if (P.hold && P.hold.task === t.id) P.hold = null;
+      hold(p, { kind: 'merge', task: t.id, text: m.error || '', files: m.bad && m.bad.length ? m.bad : m.files || [] }, `Task ${i + 1}: chưa áp được thay đổi từ worktree về thư mục chính.`);
+      return false;
+    }
+    t.wt.merged = true;
+    log(p, `Áp thay đổi của task ${i + 1} từ worktree về thư mục chính (${(m.files || []).length} tệp)`);
+    api.apWt('remove', t.wt).catch(() => {});
+    save(); render();
+    return true;
+  }
+  async function runTask0(p, t, alive, o) {
     const P = p.proj, r = p.run, H = SC()._h;
     const i = P.tasks.indexOf(t);
     let resume = (t.st === 'pause' || t.st === 'run') && t.sid;
@@ -298,8 +552,19 @@ Nếu thấy kế hoạch sai: dùng skill claude-gui:xin-doi-lich (ghi ${join(P
     if (!alive()) return 'stop';
     // phiên cũ không còn → chạy lại từ đầu bằng prompt đầy đủ (không gửi "làm tiếp" vào phiên trống)
     if (resume && !c) { resume = false; t.t0 = Date.now(); }
-    if (c) applyProj(c, P, t);
-    if (!c) c = await A().createConv({ cwd: P.dir, model: t.model, effort: t.effort, mode: P.mode, addDirs: P.addDirs, allowedTools: P.mcp });
+    if (c) { applyProj(c, P, t); c.respawn = true; } // bật công cụ phối hợp cho phiên mở lại
+    // trùng vùng sửa với task đang chạy (chế độ worktree) → worktree git riêng
+    if (!c && o.wt && !(t.wt && !t.wt.merged)) {
+      const w = await api.apWt('create', { dir: P.dir, name: `${basename(P.run)}-${t.id}` }).catch((e) => ({ ok: false, error: e.message }));
+      if (!w.ok) { t.st = 'err'; return hold(p, { kind: 'err', task: t.id, text: w.error }, `Task ${i + 1}: không tạo được worktree — ${w.error}`); }
+      t.wt = { root: w.root, path: w.path, branch: w.branch, main: w.main, base: w.base || '', merged: false };
+      log(p, `Task ${i + 1} chạy trong worktree ${w.branch}`);
+    }
+    const inWt = t.wt && !t.wt.merged;
+    if (!resume) t.recent = [];
+    if (!c) c = await A().createConv({ cwd: inWt ? t.wt.path : P.dir, model: t.model, effort: t.effort, mode: P.mode, addDirs: inWt ? [...(P.addDirs || []), P.dir] : P.addDirs, allowedTools: P.mcp });
+    c.spawnOpts = { ...(c.spawnOpts || {}), projTask: true };
+    segOpen(t, 'run');
     if (!resume) c.title = `🤖 ${p.name} · ${i + 1}. ${t.title}`.slice(0, 100);
     t.sid = c.sid;
     c.managed = true; // dự án tự động tự chạy tiếp khi giới hạn hồi → phiên không hiện thẻ tự chạy tiếp riêng
@@ -309,7 +574,7 @@ Nếu thấy kế hoạch sai: dùng skill claude-gui:xin-doi-lich (ghi ${join(P
     else await c.send(await buildTaskPrompt(p, t), `🤖 Task ${i + 1}/${P.tasks.length}: ${t.title}`);
     log(p, `Chạy task ${i + 1}: ${t.title} (${MN[t.model]} · ${CG.effortLabel(t.effort)})`);
     save(); render();
-    let end = await H.waitEnd(c, startT, alive);
+    let end = await waitTurn(p, t, c, startT, alive);
     if (!alive()) return 'stop'; // bấm Dừng: stop() đã ghi trạng thái
     t.cost = typeof c.cost === 'number' ? c.cost : t.cost;
     // hết giới hạn / dừng tay / lỗi (dùng cho cả lượt chính lẫn lượt nhắc ghi bàn giao)
@@ -336,7 +601,7 @@ Nếu thấy kế hoạch sai: dùng skill claude-gui:xin-doi-lich (ghi ${join(P
     if ((!ho || ho.mtime < t.t0 - 2000) && !rj) {
       const s2 = Date.now();
       await c.send(`Bạn chưa ghi bàn giao. Ghi ngay vào ${join(P.run, 'handoff', t.id + '.md')} theo mẫu của skill lam-task (có dòng "Đạt tiêu chí: có | một phần | không"), không làm thêm việc gì khác.`, 'Nhắc ghi bàn giao');
-      end = await H.waitEnd(c, s2, alive);
+      end = await waitTurn(p, t, c, s2, alive);
       if (!alive()) return 'stop';
       const b2 = bad(end);
       if (b2) return b2;
@@ -355,6 +620,7 @@ Nếu thấy kế hoạch sai: dùng skill claude-gui:xin-doi-lich (ghi ${join(P
       return hold(p, hd, `Task ${i + 1} xin đổi lịch.`);
     }
     if (acc === 'không' || acc === 'một phần') { t.st = 'ask'; return hold(p, { kind: 'acc', task: t.id, acc, text: ho.text.slice(0, 3000) }, `Task ${i + 1}: bàn giao ghi “chưa đạt tiêu chí” (${acc}).`); }
+    if (t.wt && !t.wt.merged && !(await mergeWt(p, t))) return 'stop';
     t.st = 'done';
     if (api.statsAdd) api.statsAdd({ kind: 'ev', ev: 'task' }).catch(() => {});
     log(p, `Xong task ${i + 1}${ho ? '' : ' (không có bàn giao)'}`);
@@ -364,12 +630,15 @@ Nếu thấy kế hoạch sai: dùng skill claude-gui:xin-doi-lich (ghi ${join(P
   }
   function stop(p) {
     const P = p.proj, r = p.run;
-    const t = P.tasks.find((x) => x.st === 'run');
-    const c = t && t.sid && A().convs().find((x) => x.sid === t.sid && !x.rs);
     running.delete(p.id); // vòng đang chạy tự thoát ở lần chờ kế, không ghi đè trạng thái
     again.delete(p.id);
-    if (c && c.busy) c.interrupt();
-    if (t) t.st = 'part';
+    for (const t of P.tasks.filter((x) => x.st === 'run' || (x.st === 'pause' && INF.has(p.id + ':' + x.id)))) {
+      const c = convOf(t);
+      if (c && c.busy) c.interrupt();
+      t.st = 'part'; t.pauseBy = [];
+    }
+    for (const [k, w] of [...WAIT]) if (k.startsWith(p.id + ':')) wake(p, w.me, { kind: 'stopped' });
+    P.pauseAsk = []; kick(p);
     if (P.hold && P.hold.kind === 'check') P.hold = null;
     r.state = 'idle'; r.resumeAt = 0; r.note = 'Đã dừng.';
     log(p, 'Người dùng dừng dự án');
@@ -379,7 +648,12 @@ Nếu thấy kế hoạch sai: dùng skill claude-gui:xin-doi-lich (ghi ${join(P
     const P = p.proj, r = p.run;
     const done = P.tasks.filter(isDone).length;
     if (!P.approved) return `Bản nháp · ${P.tasks.length} task — chờ duyệt`;
-    if (r.state === 'running') { const t = P.tasks.find((x) => x.st === 'run'); return t ? `Đang chạy task ${P.tasks.indexOf(t) + 1}/${P.tasks.length}` : (P.hold && P.hold.kind === 'check' ? 'Đang kiểm tra design' : 'Đang chạy'); }
+    if (r.state === 'running') {
+      const rs = P.tasks.filter((x) => x.st === 'run'), ps = P.tasks.filter((x) => x.st === 'pause' && (x.pauseBy || []).length);
+      if (rs.length > 1) return `Đang chạy ${rs.length} task song song: #${rs.map((t) => P.tasks.indexOf(t) + 1).join(', #')}${ps.length ? ` · ${ps.length} tạm dừng` : ''}`;
+      const t = rs[0];
+      return t ? `Đang chạy task ${P.tasks.indexOf(t) + 1}/${P.tasks.length}${ps.length ? ` · ${ps.length} tạm dừng` : ''}` : (P.hold && P.hold.kind === 'check' ? 'Đang kiểm tra design' : 'Đang chạy');
+    }
     if (r.state === 'paused') return P.hold ? (P.hold.kind === 'planning' ? 'Chờ phiên điều phối soạn bản sửa' : 'Tạm dừng — cần bạn xem') : (r.resumeAt ? `Tạm dừng · chạy tiếp ${SC()._h.fmtTime(r.resumeAt)}` : 'Tạm dừng');
     if (r.state === 'done') return `Xong ${done}/${P.tasks.length} task`;
     return `${done}/${P.tasks.length} task xong`;
@@ -437,7 +711,7 @@ Task đã xong mà bị ảnh hưởng → thêm task sửa lại (không mở l
   }
   function diffTasks(oldT, newT) {
     const om = new Map(oldT.map((t) => [t.id, t])), nm = new Map(newT.map((t) => [t.id, t]));
-    const KEYS = ['title', 'prompt', 'model', 'effort', 'acc', 'deps', 'cp'];
+    const KEYS = ['title', 'prompt', 'model', 'effort', 'acc', 'deps', 'cp', 'touches', 'par'];
     return {
       add: newT.filter((t) => !om.has(t.id)),
       del: oldT.filter((t) => !nm.has(t.id) && !isDone(t)),
@@ -452,8 +726,8 @@ Task đã xong mà bị ảnh hưởng → thêm task sửa lại (không mở l
     const res = pd.tasks.map((n) => {
       const o = om.get(n.id);
       if (o && isDone(o)) return o;
-      if (o && o.st === 'run') { Object.assign(o, { title: n.title, acc: n.acc, deps: n.deps, cp: n.cp, phase: n.phase }); return o; }
-      if (o) { for (const k of Object.keys(o)) delete o[k]; Object.assign(o, n, { st: 'wait', sid: '' }); return o; }
+      if (o && (o.st === 'run' || INF.has(p.id + ':' + o.id))) { Object.assign(o, { title: n.title, acc: n.acc, deps: n.deps, cp: n.cp, phase: n.phase, touches: n.touches, par: n.par }); return o; }
+      if (o) { const keep = { board: o.inbox, segs: o.segs }; for (const k of Object.keys(o)) delete o[k]; Object.assign(o, n, { st: 'wait', sid: '', inbox: keep.board || [], segs: keep.segs || [] }); return o; }
       return { ...n, st: 'wait', sid: '' };
     });
     P.tasks = [...P.tasks.filter((o) => (isDone(o) || o.st === 'run') && !nm.has(o.id)), ...res];
@@ -549,6 +823,9 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
     flow.append(head);
     if (CG.pack) { const b = CG.pack.banner(p); if (b) flow.append(b); }
     flow.append(track(p));
+    const tl = timeline(p);
+    if (tl) flow.append(tl);
+    for (const q of P.pauseAsk || []) flow.append(pauseAskBox(p, q));
     if (P.hold || P.pending) flow.append(holdBox(p));
     else if (r.note) flow.append(h('div', { class: 'sc-note', text: r.note }));
     flow.append(h('div', { class: 'ap-grid' }, side(p), tasksView(p)));
@@ -624,6 +901,17 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
     el.append(box('Khi nào chạy', trigSel, p.trig.type !== 'now' ? h('div', { class: 'note', text: SC()._h.trigText(p) }) : null,
       h('div', { class: 'note', text: 'Hết giới hạn giữa chừng → tự tạm dừng, chạy tiếp khi giới hạn hồi.' })));
     el.append(box('Khi task muốn đổi lịch', h('div', { class: 'ap-pol' }, Object.entries(POLICY).map(([k, [a, b]]) => h('label', { class: P.policy === k ? 'on' : '', onclick: () => { P.policy = k; api.setSettings({ apPolicy: k }); save(); render(); } }, a, h('small', { text: b }))))));
+    // chạy song song
+    const selOf = (opts, v, fn) => { const x = h('select', { class: 'gp-sel' }, opts.map(([a, b]) => h('option', { value: a, text: b, selected: String(a) === String(v) }))); x.onchange = () => { fn(x.value); save(); render(); kick(p); }; return x; };
+    const lr = h('input', { type: 'checkbox', checked: P.limitReduce !== false });
+    lr.onchange = () => { P.limitReduce = lr.checked; api.setSettings({ apLimitReduce: lr.checked }); save(); kick(p); };
+    const pc = (+P.maxPar || 1) > 1 ? P.tasks.filter((t) => partners(P, t).length).length : 0;
+    el.append(box('Chạy song song',
+      h('div', { class: 'ap-row' }, h('span', { text: 'Số task chạy cùng lúc' }), selOf([1, 2, 3, 4].map((n) => [n, n === 1 ? '1 (tuần tự)' : String(n)]), +P.maxPar || 1, (v) => { P.maxPar = +v; api.setSettings({ apMaxPar: +v }); })),
+      h('div', { class: 'ap-row' }, h('span', { text: 'Task trùng vùng sửa' }), selOf([['serial', 'Chạy lần lượt'], ['worktree', 'Worktree riêng']], P.overlap || 'serial', (v) => { P.overlap = v; api.setSettings({ apOverlap: v }); })),
+      h('div', { class: 'ap-row' }, h('span', { text: 'Task xin tạm dừng task khác' }), selOf([['auto', 'Tự đồng ý, báo tôi'], ['ask', 'Hỏi tôi trước']], P.pausePol || 'auto', (v) => { P.pausePol = v; api.setSettings({ apPausePol: v }); })),
+      h('label', { class: 'ap-ck' }, lr, ' Gần chạm giới hạn 5 giờ (≥ 85%) thì giảm còn 1 task'),
+      h('div', { class: 'note', text: (+P.maxPar || 1) > 1 ? `${pc}/${P.tasks.length} task có thể chạy song song. Task chỉ chạy cùng lúc khi cùng giai đoạn, không phụ thuộc nhau, đều bật "Song song" và vùng sửa không chồng nhau (chọn "Worktree riêng": task trùng vùng sửa vẫn chạy cùng lúc trong git worktree riêng, xong tự áp về thư mục chính).` : 'Đang chạy tuần tự từng task như trước.' })));
     // nguồn design
     const srcEl = h('div', { class: 'ap-src' }, h('span', { class: 'note', text: 'Đang đọc…' }));
     readText(join(P.run, 'design', 'sources.json')).then((r) => {
@@ -651,6 +939,7 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
     modeSel.onchange = () => { P.mode = modeSel.value; save(); };
     el.append(box('MCP được cho phép khi chạy', mcpList, add, h('div', { class: 'note', text: 'Chỉ nên cho phép công cụ chỉ đọc (lấy design). Công cụ khác vẫn hỏi bạn khi cần.' })));
     el.append(box('Quyền khi chạy', modeSel, h('div', { class: 'note', text: 'Lệnh ngoài danh sách cho phép vẫn hỏi → robot gọi bạn.' })));
+    if ((P.board || []).length) el.append(box('Bảng tin giữa các task', h('div', { class: 'ap-log' }, P.board.slice(-12).reverse().map((x) => h('div', {}, fmtNote(x)))), h('a', { class: 'gp-link', text: 'Mở board.md', onclick: () => CG.viewer && CG.viewer.openFile(join(P.run, 'board.md')) })));
     if ((P.log || []).length) el.append(box('Nhật ký', h('div', { class: 'ap-log' }, P.log.slice(-10).reverse().map((x) => h('div', {}, h('span', { text: SC()._h.fmtTime(x.t).slice(0, 5) }), ' ', x.text)))));
     return el;
   }
@@ -667,13 +956,68 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
     el.append(h('div', { class: 'ap-end' }, addB));
     return el;
   }
+  function parPill(P, t) {
+    if ((+P.maxPar || 1) <= 1) return null;
+    const pp = partners(P, t);
+    const on = t.par && pp.length;
+    return h('span', { class: 'ap-par ' + (on ? 'y' : 'n'), title: on ? 'Có thể chạy cùng lúc với: ' + pp.map((x) => `#${taskNo(P, x.id)} ${x.title}`).join(', ') : t.par ? 'Bật song song nhưng không có task nào chạy cùng được' : 'Task chạy một mình', text: on ? '⇉ cùng #' + pp.slice(0, 3).map((x) => taskNo(P, x.id)).join(', #') + (pp.length > 3 ? '…' : '') : 'tuần tự' });
+  }
+  function touchEl(p, t, edit) {
+    const L = t.touches || [];
+    return h('div', { class: 'ap-chips' },
+      L.map((g, k) => h('span', { class: 'ap-chip' }, g, edit ? h('b', { title: 'Bỏ', text: '✕', onclick: (e) => { e.stopPropagation(); L.splice(k, 1); save(); render(); } }) : null)),
+      !L.length ? h('span', { class: 'note', text: 'chưa khai báo — coi như có thể đụng mọi tệp (không chạy cùng task khác)' }) : null,
+      edit ? h('button', { class: 'btn xs', onclick: async () => { const v = await promptDialog('Thêm vùng sửa', '', 'Tương đối với thư mục dự án, vd src/billing/** hoặc src/app.ts (nhiều mục: cách nhau dấu phẩy)'); if (v && v.trim()) { t.touches = [...L, ...v.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean)].slice(0, 20); save(); render(); } } }, icon('plus', 11), 'Thêm') : null);
+  }
+  function parEl(p, t, edit) {
+    const P = p.proj, pp = partners(P, t);
+    const ov = P.tasks.filter((x) => x !== t && x.st !== 'skip' && canPair(P, t, x) && touchOverlap(t, x));
+    const ck = h('input', { type: 'checkbox', checked: !!t.par, disabled: !edit });
+    ck.onchange = () => { t.par = ck.checked; save(); render(); };
+    const ovTxt = ov.map((x) => '#' + taskNo(P, x.id)).join(', ');
+    return h('div', { class: 'ap-pard' }, h('label', { class: 'ap-ck' }, ck, ' Cho chạy cùng lúc với task khác'),
+      h('div', { class: 'note', text: (+P.maxPar || 1) <= 1 ? 'Dự án đang chạy 1 task một lúc — đổi ở hộp "Chạy song song".' : !t.par ? 'Luôn chạy một mình.' : pp.length ? 'Chạy cùng lúc được với ' + pp.map((x) => `#${taskNo(P, x.id)} ${x.title}`).join(', ') : 'Không có task nào chạy cùng được (khác giai đoạn / phụ thuộc nhau / trùng vùng sửa).' }),
+      ov.length && t.par && P.overlap !== 'worktree' ? h('div', { class: 'ap-warn', text: `⚠ Trùng vùng sửa với ${ovTxt} → không chạy cùng lúc` }) : null,
+      ov.length && t.par && P.overlap === 'worktree' ? h('div', { class: 'note', text: `Trùng vùng sửa với ${ovTxt} → nếu chạy cùng lúc, task chạy sau dùng worktree git riêng rồi áp lại.` }) : null);
+  }
+  function liveEl(P, t) {
+    const msgs = (P.board || []).filter((x) => x.from === t.id || x.to === t.id || (x.to === 'all' && x.from !== t.id)).slice(-8);
+    if (!msgs.length && !(t.pauseBy || []).length) return null;
+    return h('div', { class: 'ap-live' }, h('b', { text: 'Tin nhắn với task khác' }),
+      (t.pauseBy || []).map((x) => h('div', { class: 'ap-warn', text: `⏸ Đang bị ${x.by === 'user' ? 'bạn' : x.by} tạm dừng: ${x.reason}` })),
+      msgs.map((x) => h('div', { text: fmtNote(x) })));
+  }
+  function timeline(p) {
+    const P = p.proj, ts = P.tasks.filter((t) => (t.segs || []).length);
+    if (!ts.length || (+P.maxPar || 1) <= 1) return null;
+    const now = Date.now(), fmt = (x) => new Date(x).toTimeString().slice(0, 5);
+    const end = (sg, t) => sg.b || (INF.has(p.id + ':' + t.id) ? now : sg.a);
+    const a0 = Math.min(...ts.map((t) => t.segs[0].a));
+    const a1 = Math.max(a0 + 60e3, ...ts.map((t) => Math.max(...t.segs.map((sg) => end(sg, t)))));
+    const W2 = a1 - a0;
+    const dur = (ms) => { const m = Math.max(1, Math.round(ms / 60e3)); return m >= 60 ? `${Math.floor(m / 60)} g ${m % 60} ph` : `${m} ph`; };
+    const sum = ts.reduce((n, t) => n + t.segs.filter((sg) => sg.k === 'run').reduce((k, sg) => k + (end(sg, t) - sg.a), 0), 0);
+    return h('div', { class: 'ap-tl' }, h('div', { class: 'ap-tl-h' }, h('b', { text: 'Dòng thời gian' }), h('span', { class: 'note', text: `đã chạy ${dur(W2)} · cộng dồn từng task ${dur(sum)}` })),
+      ...ts.slice(0, 30).map((t) => h('div', { class: 'ap-tl-row' }, h('span', { class: 'ap-tl-nm ellipsis', title: t.title, text: `#${taskNo(P, t.id)} ${t.title}` }),
+        h('div', { class: 'ap-tl-tr' }, t.segs.map((sg) => h('i', { class: 'ap-tl-b ' + (sg.k === 'pause' ? 'pause' : !sg.b && INF.has(p.id + ':' + t.id) ? 'run' : 'done'), title: `${sg.k === 'pause' ? 'Tạm dừng' : 'Chạy'} ${fmt(sg.a)}–${sg.b ? fmt(sg.b) : 'nay'}`, style: { left: ((sg.a - a0) / W2 * 100).toFixed(2) + '%', width: Math.max(0.6, (end(sg, t) - sg.a) / W2 * 100).toFixed(2) + '%' } }))))));
+  }
+  function pauseAskBox(p, q) {
+    const P = p.proj, t = P.tasks.find((x) => x.id === q.task), by = P.tasks.find((x) => x.id === q.by);
+    const done = () => { P.pauseAsk = (P.pauseAsk || []).filter((x) => x !== q); save(); render(); };
+    return h('div', { class: 'ap-alert pask' }, h('h3', {}, '⏸ Task xin tạm dừng task khác'),
+      h('div', { class: 'who', text: `#${taskNo(P, q.by)} ${by ? by.title : q.by} xin dừng #${taskNo(P, q.task)} ${t ? t.title : q.task}` }), h('blockquote', { text: q.reason }),
+      h('div', { class: 'ap-row2' },
+        h('button', { class: 'btn sm primary', text: 'Đồng ý', onclick: async () => { done(); if (t && !isDone(t)) { const msg = await applyPause(p, t, q.by, q.reason, false); if (by) deliver(p, by, `✅ [Người dùng đồng ý tạm dừng ${q.task}] ${msg} Gọi read_board để chắc ${q.task} đã dừng trước khi sửa phần dùng chung; sửa xong thì resume_task.`, 'user'); } } }),
+        h('button', { class: 'btn sm', text: 'Từ chối', onclick: () => { done(); if (by) deliver(p, by, `❌ [Người dùng không đồng ý tạm dừng ${q.task}] Phối hợp bằng post_note thay vì tạm dừng.`, 'user'); } })));
+  }
   function taskEl(p, t) {
     const P = p.proj, i = P.tasks.indexOf(t), open = UI.open.has(t.id), edit = t.st !== 'run' && !isDone(t);
     const st = TST[t.st] || TST.wait;
     const sel = (opts, val, fn, cls) => { const s = h('select', { class: 'ap-sel ' + (cls || ''), disabled: !edit }, opts.map(([v, l]) => h('option', { value: v, text: l, selected: v === val }))); s.onclick = (e) => e.stopPropagation(); s.onchange = () => { fn(s.value); save(); render(); }; return s; };
     const head = h('div', { class: 'ap-th' },
       h('span', { class: 'ap-dot ' + t.st }, t.st === 'run' ? h('span', { class: 'spinner' }) : t.st === 'wait' ? String(i + 1) : st[0]),
-      h('div', { class: 'ap-tt' }, h('b', { text: t.title }), h('small', {}, t.why ? h('i', { text: t.why }) : null, t.st !== 'wait' ? h('span', { class: 'ap-stt', text: ' · ' + st[1] + (t.acc2 && t.st === 'done' && t.acc2 !== 'có' ? ` (${t.acc2})` : '') }) : null)),
+      h('div', { class: 'ap-tt' }, h('b', { text: t.title }), h('small', {}, t.why ? h('i', { text: t.why }) : null, t.st !== 'wait' || (t.pauseBy || []).length ? h('span', { class: 'ap-stt', text: ' · ' + ((t.pauseBy || []).length && t.st === 'wait' ? 'tạm giữ' : st[1]) + (t.acc2 && t.st === 'done' && t.acc2 !== 'có' ? ` (${t.acc2})` : '') + ((t.pauseBy || []).length ? ` (chờ ${t.pauseBy.map((x) => (x.by === 'user' ? 'bạn' : x.by)).join(', ')})` : '') + (t.wt && !t.wt.merged && t.st !== 'wait' ? ' · worktree' : '') }) : null)),
+      parPill(P, t),
       h('span', { class: 'ap-dep', text: t.deps.length ? 'sau ' + t.deps.map((d) => '#' + taskNo(P, d)).join(', ') : 'bắt đầu ngay' }),
       sel(MODELS, t.model, (v) => { t.model = v; }, 'm-' + t.model),
       sel(EFFORTS.map((e) => [e.v, 'effort ' + e.label.toLowerCase()]), t.effort, (v) => { t.effort = v; }),
@@ -688,6 +1032,11 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
       const ck = (k, label) => { const x = h('input', { type: 'checkbox', checked: !!t[k], disabled: !edit }); x.onchange = () => { t[k] = x.checked; save(); render(); }; return h('label', { class: 'ap-ck' }, x, ' ' + label); };
       const depBtn = h('button', { class: 'btn xs', disabled: !edit, onclick: (e) => CG.menu(e.currentTarget, P.tasks.filter((x) => x !== t).map((x) => ({ label: `#${taskNo(P, x.id)} ${x.title}`, checked: t.deps.includes(x.id), onClick: () => { t.deps = t.deps.includes(x.id) ? t.deps.filter((d) => d !== x.id) : [...t.deps, x.id]; save(); render(); } })), { checks: true }) }, 'Phụ thuộc…');
       const acts = [];
+      const fly = INF.has(p.id + ':' + t.id);
+      if (fly && t.st === 'run') acts.push(h('button', { class: 'btn xs', text: '⏸ Tạm dừng task', title: 'Task dừng ở điểm an toàn, chờ bạn bấm "Cho chạy tiếp"', onclick: async () => toast(await applyPause(p, t, 'user', 'Người dùng tạm dừng', false)) }));
+      if ((t.pauseBy || []).length) acts.push(h('button', { class: 'btn xs', text: '▶ Cho chạy tiếp', onclick: () => releasePause(p, t, '*', '') }));
+      else if (t.st === 'wait' && P.approved) acts.push(h('button', { class: 'btn xs', text: 'Tạm giữ', title: 'Không cho task này bắt đầu cho tới khi bấm "Cho chạy tiếp"', onclick: () => applyPause(p, t, 'user', 'Người dùng tạm giữ', false) }));
+      if (fly || t.st === 'wait') acts.push(h('button', { class: 'btn xs', text: '✉ Nhắn task này', onclick: async () => { const v = await promptDialog(`Nhắn task #${i + 1}`, '', 'Đang chạy thì Claude đọc ở bước kế tiếp; chưa chạy thì nhận khi bắt đầu'); if (!v || !v.trim()) return; boardAdd(p, { from: 'user', to: t.id, kind: 'msg', text: v.trim() }); toast(await deliver(p, t, `📨 [Người dùng nhắn] ${v.trim()}`, 'user')); } }));
       if (t.sid) acts.push(h('button', { class: 'btn xs', text: 'Mở phiên', onclick: () => openSess(t.sid) }));
       acts.push(h('button', { class: 'btn xs', text: 'Bàn giao', onclick: () => CG.viewer && CG.viewer.openFile(join(P.run, 'handoff', t.id + '.md')) }));
       if (t.st !== 'run' && t.st !== 'wait') acts.push(h('button', { class: 'btn xs', text: 'Chạy lại task', title: 'Đặt lại thành "chờ" — chạy bằng phiên mới khi dự án chạy tiếp', onclick: () => { t.st = 'wait'; t.sid = ''; save(); render(); } }));
@@ -696,8 +1045,11 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
       el.append(h('div', { class: 'ap-td' },
         h('div', { class: 'ap-kv' }, h('span', { text: 'Tên task' }), tt, h('span', { text: 'Tiêu chí xong' }), acc,
           h('span', { text: 'Độ lớn' }), sel([1, 2, 3, 4, 5].map((n) => [String(n), String(n)]), String(t.size || 2), (v) => { t.size = +v; }),
-          h('span', { text: 'Phiên' }), h('span', { class: 'note', text: t.cont ? 'Nối tiếp phiên của task trước' : `Phiên mới · đọc context.md${t.deps.length ? ' + bàn giao của ' + t.deps.map((d) => '#' + taskNo(P, d)).join(', ') : ''}` })),
+          h('span', { text: 'Phiên' }), h('span', { class: 'note', text: (t.cont ? 'Nối tiếp phiên của task trước' : `Phiên mới · đọc context.md${t.deps.length ? ' + bàn giao của ' + t.deps.map((d) => '#' + taskNo(P, d)).join(', ') : ''}`) + (t.par && (+P.maxPar || 1) > 1 ? ' + bảng tin chung' : '') + (t.wt && !t.wt.merged ? ` · worktree ${t.wt.branch}` : '') }),
+          h('span', { text: 'Vùng sửa' }), touchEl(p, t, edit),
+          h('span', { text: 'Song song' }), parEl(p, t, edit)),
         ta,
+        liveEl(P, t),
         h('div', { class: 'ap-acts' }, ck('cp', 'Dừng chờ duyệt sau task này'), ck('cont', 'Nối tiếp phiên của task trước'), depBtn, h('span', { class: 'spacer' }), ...acts)));
     }
     return el;
@@ -718,7 +1070,7 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
       box.append(h('h3', {}, '🗓 Bản sửa lịch từ phiên điều phối'), P.pending.change ? h('blockquote', { text: P.pending.change }) : null,
         h('div', { class: 'ap-df' },
           ...d.add.map((x) => h('div', { class: 'p', text: `+ ${x.title} — ${MN[x.model]} · ${CG.effortLabel(x.effort).toLowerCase()}` })),
-          ...d.chg.map(({ t: x, keys }) => h('div', { class: 'c', text: `~ #${taskNo(P, x.id)} ${x.title} — sửa ${keys.map((k) => ({ title: 'tên', prompt: 'prompt', model: 'model', effort: 'effort', acc: 'tiêu chí', deps: 'phụ thuộc', cp: 'điểm dừng' }[k])).join(', ')}` })),
+          ...d.chg.map(({ t: x, keys }) => h('div', { class: 'c', text: `~ #${taskNo(P, x.id)} ${x.title} — sửa ${keys.map((k) => ({ title: 'tên', prompt: 'prompt', model: 'model', effort: 'effort', acc: 'tiêu chí', deps: 'phụ thuộc', cp: 'điểm dừng', touches: 'vùng sửa', par: 'song song' }[k])).join(', ')}` })),
           ...d.del.map((x) => h('div', { class: 'm', text: `− #${taskNo(P, x.id)} ${x.title}` })),
           !d.add.length && !d.chg.length && !d.del.length ? h('div', { class: 'note', text: 'Không có thay đổi task (có thể chỉ cập nhật context.md).' }) : null),
         h('div', { class: 'ap-row2' }, B('Áp dụng & chạy tiếp', () => { applyPending(p); run(p); }, 'primary'), B('Áp dụng, chưa chạy', () => applyPending(p)),
@@ -729,7 +1081,7 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
       replan: () => [h('h3', {}, '🔁 Task xin đổi lịch'), h('div', { class: 'who', text: tn }), h('blockquote', { text: hd.reason }), hd.proposal ? h('div', { class: 'note', text: 'Đề xuất của task: ' + hd.proposal }) : null,
         h('div', { class: 'ap-row2' }, B('Nhờ phiên điều phối soạn bản sửa', () => askPlanner(p, replanText(p, hd), `🔁 Task ${hd.task} xin đổi lịch`), 'primary'), B('Bỏ qua, chạy lại task đó', () => { t.st = 'wait'; t.sid = ''; resume(); }), B('Bỏ qua task, chạy tiếp', () => { t.st = 'skip'; resume(); }), openT)],
       acc: () => [h('h3', {}, '⚠ Task chưa đạt tiêu chí'), h('div', { class: 'who', text: `${tn} — bàn giao ghi “${hd.acc}”` }), h('pre', { class: 'ap-pre', text: hd.text || '' }),
-        h('div', { class: 'ap-row2' }, B('Coi như xong, chạy tiếp', () => { t.st = 'done'; resume(); }, 'primary'), B('Chạy lại bằng phiên mới', () => { t.st = 'wait'; t.sid = ''; resume(); }), B('Nhờ phiên điều phối sửa lịch', () => askPlanner(p, `Task ${hd.task} chưa đạt tiêu chí (${hd.acc}). Xem bàn giao ${join(P.run, 'handoff', hd.task + '.md')} rồi sửa kế hoạch cho phù hợp.`, `⚠ Task ${hd.task} chưa đạt tiêu chí`)), openT)],
+        h('div', { class: 'ap-row2' }, B('Coi như xong, chạy tiếp', async () => { if (t.wt && !t.wt.merged && !(await mergeWt(p, t))) return; t.st = 'done'; resume(); }, 'primary'), B('Chạy lại bằng phiên mới', () => { t.st = 'wait'; t.sid = ''; resume(); }), B('Nhờ phiên điều phối sửa lịch', () => askPlanner(p, `Task ${hd.task} chưa đạt tiêu chí (${hd.acc}). Xem bàn giao ${join(P.run, 'handoff', hd.task + '.md')} rồi sửa kế hoạch cho phù hợp.`, `⚠ Task ${hd.task} chưa đạt tiêu chí`)), openT)],
       err: () => [h('h3', {}, '✕ Task gặp lỗi'), h('div', { class: 'who', text: tn || hd.text || '' }),
         h('div', { class: 'ap-row2' }, t ? B('Chạy lại bằng phiên mới', () => { t.st = 'wait'; t.sid = ''; resume(); }, 'primary') : B('Chạy tiếp', resume, 'primary'), t ? B('Bỏ qua task, chạy tiếp', () => { t.st = 'skip'; resume(); }) : null, openT)],
       stopped: () => [h('h3', {}, '⏹ Task bị dừng giữa chừng'), h('div', { class: 'who', text: tn }),
@@ -748,6 +1100,21 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
           B('Huỷ, chạy tiếp như cũ', () => { P.hold = null; run(p); }))],
       check: () => [h('h3', {}, h('span', { class: 'spinner' }), ' Đang kiểm tra design có đổi không'), h('div', { class: 'who', text: `Haiku · thấp — trước ${phaseName(P, hd.phase)}` }),
         !running.has(p.id) ? h('div', { class: 'ap-row2' }, B('Bỏ qua kiểm tra, chạy tiếp', () => { P.hold = null; (P.checkedPhases = P.checkedPhases || []).push(+hd.phase); run(p); }, 'primary')) : null],
+      merge: () => [h('h3', {}, '🔀 Chưa áp được thay đổi từ worktree'), h('div', { class: 'who', text: `${tn} — task khác đã sửa cùng chỗ ở thư mục chính` }),
+        (hd.files || []).length ? h('div', { class: 'ap-df' }, hd.files.slice(0, 12).map((f) => h('div', { class: 'c', text: '~ ' + f }))) : null,
+        hd.text ? h('pre', { class: 'ap-pre', text: hd.text }) : null,
+        t && t.wt ? h('div', { class: 'note', text: `Worktree: ${t.wt.root} (nhánh ${t.wt.branch}). Thư mục chính chưa bị đụng gì.` }) : null,
+        h('div', { class: 'ap-row2' },
+          t && t.wt ? B('Thử áp lại', async () => { if (await mergeWt(p, t)) { t.st = 'done'; resume(); } }, 'primary') : null,
+          t && t.sid && t.wt ? B('Nhờ task tự gộp', async () => {
+            const c = await A().convFor(t.sid);
+            if (!c) return toast('Không mở được phiên của task', true);
+            await SC()._h.waitIdle(c);
+            c.send(`🔀 Thay đổi của bạn trong worktree ${t.wt.root} chưa áp được vào thư mục chính ${t.wt.main} vì task khác đã sửa cùng chỗ${(hd.files || []).length ? ' (' + hd.files.join(', ') + ')' : ''}.\nHãy tự đưa thay đổi của bạn vào thư mục chính: xem \`git -C "${t.wt.root}" diff HEAD\` (và tệp mới chưa theo dõi), sửa các tệp tương ứng trong ${t.wt.main}, GIỮ NGUYÊN thay đổi của task khác, kiểm tra lại build / test liên quan. Không commit. Xong trả lời một dòng "đã gộp".`, '🔀 Nhờ tự gộp thay đổi');
+            toast('Đã nhờ task tự gộp — xong thì bấm "Đã gộp xong"');
+          }) : null,
+          t && t.wt ? B('Đã gộp xong — coi như xong', () => { t.wt.merged = true; api.apWt('remove', t.wt).catch(() => {}); t.st = 'done'; resume(); }) : null,
+          openT)],
       blocked: () => [h('h3', {}, '⏸ Tạm dừng'), h('div', { class: 'who', text: p.run.note || 'Một số task cần bạn xem (đánh dấu ? hoặc ✕ trong danh sách).' }), h('div', { class: 'ap-row2' }, B('Chạy tiếp', resume, 'primary'))],
     };
     box.append(...(K[hd.kind] || K.blocked)().filter(Boolean));
@@ -757,7 +1124,7 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
   // ----- cập nhật yêu cầu / design
   function designDialog(p) {
     const P = p.proj;
-    const runT = P.tasks.find((t) => t.st === 'run');
+    const runTs = P.tasks.filter((t) => t.st === 'run'), runT = runTs[0];
     const ta = h('textarea', { class: 'ap-dlg-ta', placeholder: 'Vd: Design màn Shop trên Figma vừa cập nhật, xem lại giúp. (Design có MCP thì chỉ cần một câu — phiên điều phối tự lấy bản mới.)' });
     let pol = 'finish';
     const seg = h('div', { class: 'ap-pol' }, [['finish', 'Cho task đang chạy làm xong', 'phần làm dở được đánh giá lại khi sửa lịch'], ['stop', 'Dừng task đang chạy ở điểm an toàn', 'agent ghi bàn giao phần đã làm rồi dừng']].map(([k, a, b]) => {
@@ -772,9 +1139,8 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
       m.close();
       P.designReq = { text };
       log(p, 'Người dùng báo yêu cầu / design thay đổi');
-      const c = runT && runT.sid && A().convs().find((x) => x.sid === runT.sid);
       if (running.has(p.id) && p.run.state === 'running') {
-        if (pol === 'stop' && c && c.busy) await c.send(`Dừng lại ngay ở điểm an toàn: yêu cầu / design vừa thay đổi. Ghi bàn giao phần đã làm vào ${join(P.run, 'handoff', runT.id + '.md')} (Đạt tiêu chí: một phần) rồi kết thúc lượt, không làm tiếp.`, '⏹ Dừng ở điểm an toàn (design thay đổi)');
+        if (pol === 'stop') for (const rt of runTs) { const c = convOf(rt); if (c && c.busy) await c.send(`Dừng lại ngay ở điểm an toàn: yêu cầu / design vừa thay đổi. Ghi bàn giao phần đã làm vào ${join(P.run, 'handoff', rt.id + '.md')} (Đạt tiêu chí: một phần) rồi kết thúc lượt, không làm tiếp.`, '⏹ Dừng ở điểm an toàn (design thay đổi)'); }
         toast(pol === 'stop' ? 'Đã báo task đang chạy dừng lại — xong sẽ gửi phiên điều phối' : 'Task đang chạy làm xong sẽ gửi phiên điều phối');
         save(); render();
       } else askPlannerDesign(p);
@@ -782,7 +1148,7 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
     m = modal('Cập nhật yêu cầu / design', h('div', { class: 'ap-dlg' },
       h('div', { class: 'note', text: 'Thay đổi được giao cho phiên điều phối (model mạnh): so design cũ–mới, cập nhật context.md, đề xuất sửa lịch để bạn duyệt. Không gửi thẳng vào phiên đang chạy.' }),
       ta, h('div', { class: 'ap-row2' }, pick, attBox),
-      runT ? h('div', {}, h('div', { class: 'ap-lb', text: `Task đang chạy: #${P.tasks.indexOf(runT) + 1} ${runT.title} (${MN[runT.model]})` }), seg) : null),
+      runT ? h('div', {}, h('div', { class: 'ap-lb', text: `Task đang chạy: ${runTs.map((x) => `#${P.tasks.indexOf(x) + 1} ${x.title} (${MN[x.model]})`).join(' · ')}` }), seg) : null),
     [h('button', { class: 'btn', text: 'Huỷ', onclick: () => m.close() }), h('button', { class: 'btn primary', text: 'Gửi cho phiên điều phối', onclick: go })], { cls: 'm-wide' });
     setTimeout(() => ta.focus(), 50);
   }
@@ -851,5 +1217,5 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
     }
     return { ok: true };
   }
-  CG.autopilot = { onToolResult, onTurnEnd, recheckPlan, run, stop, status, renderFlow, planFromComposer, skillsDialog, remoteView, remoteAct, _onPlanFile: onPlanFile, _designCheck: designCheck, _applyPending: applyPending };
+  CG.autopilot = { onToolResult, onTurnEnd, recheckPlan, run, stop, status, renderFlow, planFromComposer, skillsDialog, remoteView, remoteAct, xs, _onPlanFile: onPlanFile, _designCheck: designCheck, _applyPending: applyPending, _pickNext: pickNext, _partners: partners };
 })();

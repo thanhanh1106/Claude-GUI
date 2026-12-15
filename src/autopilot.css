@@ -118,3 +118,27 @@
 .ap-trk.hold .ap-trk-bot { cursor: pointer; }
 .ap-trk.walk .ap-trk-bot { animation: ap-walk .9s ease-in-out infinite; }
 @keyframes ap-walk { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-3px) rotate(2deg); } }
+
+/* ---- chạy song song ---- */
+.ap-par { font-size: 11px; border-radius: 9px; padding: 0 7px; white-space: nowrap; flex: none; }
+.ap-par.y { background: color-mix(in srgb, #5aa9ff 18%, transparent); color: #8fc3ff; }
+.ap-par.n { background: var(--surface-2); color: var(--faint); }
+.ap-chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.ap-chip { font: 11.5px var(--mono); background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; color: #e5c07b; }
+.ap-chip b { cursor: pointer; color: var(--faint); margin-left: 5px; font-weight: 400; }
+.ap-chip b:hover { color: var(--err, #e06c6c); }
+.ap-pard { display: flex; flex-direction: column; gap: 2px; }
+.ap-warn { color: #e5b45a; font-size: 12px; }
+.ap-live { background: var(--surface-2); border-radius: 7px; padding: 6px 9px; font-size: 12px; display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.ap-live b { font-size: 11.5px; color: var(--muted); }
+.ap-tl { background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 8px 12px; display: flex; flex-direction: column; gap: 3px; margin: 8px 0; }
+.ap-tl-h { display: flex; gap: 10px; align-items: baseline; font-size: 12.5px; margin-bottom: 2px; }
+.ap-tl-row { display: grid; grid-template-columns: 200px 1fr; gap: 8px; align-items: center; height: 18px; }
+.ap-tl-nm { font-size: 11.5px; color: var(--text-2); }
+.ap-tl-tr { position: relative; height: 12px; background: var(--surface-2); border-radius: 4px; }
+.ap-tl-b { position: absolute; top: 0; height: 12px; border-radius: 4px; }
+.ap-tl-b.done { background: #5fbf7f; }
+.ap-tl-b.run { background: #e5b45a; animation: ap-tl-p 1.4s ease-in-out infinite alternate; }
+.ap-tl-b.pause { background: repeating-linear-gradient(45deg, #5aa9ff, #5aa9ff 5px, #4a8fd8 5px, #4a8fd8 10px); }
+@keyframes ap-tl-p { to { opacity: .55; } }
+.ap-alert.pask { border-color: #5aa9ff88; }

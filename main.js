@@ -299,7 +299,7 @@ function readViewerFile(p) {
 // ---------- Phiên nói chuyện với nhau (giống cross-session messaging của bản desktop) ----------
 // GUI tự làm một MCP server kiểu HTTP ở 127.0.0.1 (không chạy thêm tiến trình): mỗi phiên CLI nhận --mcp-config trỏ tới
 // /mcp/<mã>/<khoá phiên> → biết phiên nào đang gọi. Công cụ: list_sessions, read_session, send_to_session.
-const XS = { port: 0, token: crypto.randomBytes(12).toString('hex'), server: null, waits: new Map(), seq: 0 };
+const XS = { port: 0, token: crypto.randomBytes(12).toString('hex'), server: null, waits: new Map(), seq: 0, proj: new Set() };
 const XS_TOOLS = [
   { name: 'list_sessions', description: 'List the other recent Claude GUI sessions on this machine (id, title, project folder, running or idle). Use it to find a session to read or message.', inputSchema: { type: 'object', properties: { limit: { type: 'number', description: 'Max sessions (default 20)' } } } },
   { name: 'read_session', description: 'Read the recent conversation (user and assistant messages) of another Claude GUI session. `session` = id, 8-char id prefix, or part of its title.', inputSchema: { type: 'object', properties: { session: { type: 'string' }, last_turns: { type: 'number', description: 'How many recent messages (default 16, max 60)' } }, required: ['session'] } },
@@ -332,11 +332,23 @@ const XS_TOOLS = [
     } } } } } },
   { name: 'withdraw_task', description: 'Withdraw a task you suggested earlier with suggest_task in this session that is now stale (you had to fix it here after all, or it turned out to be wrong). Has no effect if the user already acted on it.',
     inputSchema: { type: 'object', required: ['title', 'reason'], properties: { title: { type: 'string', description: 'Title of the suggested task (as given)' }, reason: { type: 'string' } } } },
+  // ---- phối hợp các task chạy song song của dự án tự động (chỉ có ở phiên task)
+  { name: 'read_board', description: 'Auto-project coordination: list the tasks of this project that may run at the same time as yours — id, title, state (waiting / running / paused / done), the files each one owns ("touches"), dependencies — plus the latest notes on the shared board. Call it when you start a task that runs in parallel, and before changing anything another task may rely on.',
+    inputSchema: { type: 'object', properties: { last: { type: 'number', description: 'How many recent board notes (default 30, max 100)' } } } },
+  { name: 'post_note', description: 'Auto-project coordination: send a note to another task of this project (or "all"). A running task reads it at its next step without stopping; a task that has not started gets it in its prompt; everything is also kept on the shared board. Use it to announce changes other tasks depend on (API shape, names, moved files) or to ask the owner of a file to change it for you.',
+    inputSchema: { type: 'object', required: ['to', 'text'], properties: { to: { type: 'string', description: 'Task id (e.g. "t3") or "all"' }, text: { type: 'string', description: 'The note — concrete: what changed / what you need, file names, signatures' } } } },
+  { name: 'request_pause', description: 'Auto-project coordination: pause another task of this project at a safe point — only when you must change something it is actively using (shared file, schema, interface) and a note is not enough. Waits up to 5 minutes until that task has actually stopped, then returns. A task that has not started will not start until you resume it. It stays paused until you call resume_task (or your own task ends). Keep pauses short.',
+    inputSchema: { type: 'object', required: ['task', 'reason'], properties: { task: { type: 'string', description: 'Task id, e.g. "t2"' }, reason: { type: 'string', description: 'Why, and what you are going to change' } } } },
+  { name: 'resume_task', description: 'Auto-project coordination: let a task you paused with request_pause continue. `note` = what you changed that it must take into account (it is given to that task).',
+    inputSchema: { type: 'object', required: ['task', 'note'], properties: { task: { type: 'string' }, note: { type: 'string' } } } },
+  { name: 'wait_for', description: 'Auto-project coordination: wait until another task of this project finishes, or until someone sends you a note or asks you to pause — whichever comes first (at most `minutes`, default 10, max 30). Returns what happened. Use it only when you cannot continue without the other task; do the other parts of your own task first.',
+    inputSchema: { type: 'object', required: ['task'], properties: { task: { type: 'string', description: 'Task id to wait for, or "any" (wake on any note / finished task)' }, minutes: { type: 'number' } } } },
 ];
+const XS_PROJ = ['read_board', 'post_note', 'request_pause', 'resume_task', 'wait_for'];
 const XS_CROSS = ['list_sessions', 'read_session', 'send_to_session'];
 const XS_SPAWN = ['start_session'];
 const SUGGEST_RULE = 'While working, if you notice a real problem OUTSIDE the scope of the current task (a bug, security hole, broken behaviour, risky code) that you verified by reading the code, do not fix it in this session and do not only mention it in passing: call the `suggest_task` tool of the claude-gui MCP server (several tasks can go in one call) with a thorough reason, exact evidence (file, line, code excerpt), impact, why it is out of scope, the fix direction, a self-contained prompt for a fresh session and a git branch name. Then continue the current task. Do not suggest style nits or things you have not verified. If a suggestion becomes stale, call `withdraw_task`.';
-function xsTools() { return XS_TOOLS.filter((t) => (XS_CROSS.includes(t.name) ? settings.crossSession !== false : XS_SPAWN.includes(t.name) ? settings.spawnSessions !== false : settings.suggestTasks !== false)); }
+function xsTools(key) { return XS_TOOLS.filter((t) => (XS_PROJ.includes(t.name) ? XS.proj.has(key) : XS_CROSS.includes(t.name) ? settings.crossSession !== false : XS_SPAWN.includes(t.name) ? settings.spawnSessions !== false && !XS.proj.has(key) : settings.suggestTasks !== false)); }
 function checkSuggest(a) {
   const tasks = Array.isArray(a && a.tasks) ? a.tasks : [];
   if (!tasks.length) return 'tasks is empty';
@@ -389,6 +401,12 @@ async function xsCall(key, name, a) {
     return `Shown to the user as a card with ${a.tasks.length} suggested task(s) (start in a new session / do it here / save to the queue on its own branch). Do not work on them here unless the user asks; continue the current task.`;
   }
   if (name === 'withdraw_task') return 'Withdrawn (if the user had not acted on it yet).';
+  if (XS_PROJ.includes(name)) {
+    if (!XS.proj.has(key)) return { error: 'This tool only works inside a task of a Claude GUI auto-project.' };
+    const ms = name === 'wait_for' ? (Math.min(30, Math.max(1, +a.minutes || 10)) + 1) * 60e3 : name === 'request_pause' ? 6 * 60e3 : 30000;
+    const r = await xsAsk('proj', { key, name, a }, ms);
+    return r.error ? { error: r.error } : r.text;
+  }
   if (name === 'start_session') {
     if (settings.spawnSessions === false) return { error: 'The user turned off opening new sessions.' };
     const list = (Array.isArray(a.sessions) ? a.sessions : []).filter((s) => s && typeof s.prompt === 'string' && s.prompt.trim())
@@ -426,7 +444,7 @@ function xsStart() {
         try {
           if (q.method === 'initialize') return { jsonrpc: '2.0', id: q.id, result: { protocolVersion: (q.params && q.params.protocolVersion) || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'claude-gui', version: app.getVersion() } } };
           if (q.method === 'ping') return { jsonrpc: '2.0', id: q.id, result: {} };
-          if (q.method === 'tools/list') return { jsonrpc: '2.0', id: q.id, result: { tools: xsTools() } };
+          if (q.method === 'tools/list') return { jsonrpc: '2.0', id: q.id, result: { tools: xsTools(m[2]) } };
           if (q.method === 'tools/call') {
             const t = await xsCall(m[2], q.params && q.params.name, q.params && q.params.arguments);
             const err = t && typeof t === 'object' && t.error;
@@ -444,8 +462,8 @@ function xsStart() {
   XS.server.on('error', () => {});
   XS.server.listen(0, '127.0.0.1', () => { XS.port = XS.server.address().port; });
 }
-function xsConfig(key) {
-  if (!XS.port || (settings.crossSession === false && settings.suggestTasks === false && settings.spawnSessions === false)) return '';
+function xsConfig(key, proj) {
+  if (!XS.port || (!proj && settings.crossSession === false && settings.suggestTasks === false && settings.spawnSessions === false)) return '';
   const d = path.join(app.getPath('userData'), 'xs'); fs.mkdirSync(d, { recursive: true });
   const f = path.join(d, String(key).replace(/[^\w-]/g, '') + '.json');
   fs.writeFileSync(f, JSON.stringify({ mcpServers: { 'claude-gui': { type: 'http', url: `http://127.0.0.1:${XS.port}/mcp/${XS.token}/${key}` } } }), 'utf8');
@@ -836,7 +854,8 @@ function startSession(key, o) {
   // dự án tự động: cho phép trước các công cụ MCP chỉ đọc để hàng đợi không đứng chờ
   const allow = (o.allowedTools || []).filter((t) => /^[\w.:*()/ -]+$/.test(t));
   // công cụ nhắn / đọc phiên khác (MCP nội bộ của GUI) — không áp cho phiên gọn (sổ tài liệu, hỏi bên lề)
-  const xsf = !o.lean && !o.mcpServers ? xsConfig(key) : '';
+  if (o.projTask) XS.proj.add(key); else XS.proj.delete(key);
+  const xsf = !o.lean && !o.mcpServers ? xsConfig(key, !!o.projTask) : '';
   if (xsf) { args.push('--mcp-config', xsf); allow.push(...XS_ALLOW); }
   if (allow.length) args.push('--allowedTools', allow.join(','));
   // Sổ tài liệu (o.lean): phiên tra cứu gọn cho rẻ — chỉ công cụ đọc (--tools), chỉ nạp MCP cần dùng
@@ -1960,6 +1979,64 @@ function apFs(op, p, data) {
     if (op === 'copy') { const t = apPath(data); fs.mkdirSync(path.dirname(t), { recursive: true }); fs.copyFileSync(f, t); return { ok: true }; }
     return { ok: false, error: 'op?' };
   } catch (e) { return { ok: false, error: e.code === 'ENOENT' ? 'ENOENT' : e.message }; }
+}
+// Task chạy song song mà trùng vùng sửa (chế độ worktree): mỗi task một git worktree riêng.
+// create: worktree mới từ HEAD + chép thay đổi chưa commit của thư mục chính (task trước chưa commit) → commit mốc trong nhánh riêng.
+// merge: lấy thay đổi của task (so với mốc) áp vào thư mục chính bằng git apply (KHÔNG commit gì vào nhánh chính);
+//        không áp sạch được thì không đụng gì, trả danh sách tệp xung đột.
+async function apWt(op, o = {}) {
+  const top = async (d) => { const r = await git(d, ['rev-parse', '--show-toplevel']); return r.code === 0 ? path.normalize(r.stdout.trim()) : ''; };
+  if (op === 'create') {
+    const root = await top(o.dir);
+    if (!root) return { ok: false, error: 'Thư mục dự án không phải repo git — chế độ worktree cần git.' };
+    const name = String(o.name || '').replace(/[^\w.-]+/g, '-').slice(0, 60) || 'task';
+    const branch = 'cg-task/' + name, wt = path.join(root, '.claude', 'worktrees', 'cg-' + name);
+    const rel = path.relative(root, path.normalize(o.dir));
+    const out = { ok: true, root: wt, path: rel && !rel.startsWith('..') ? path.join(wt, rel) : wt, branch, main: root };
+    if (fs.existsSync(path.join(wt, '.git'))) return out;
+    try { const ex = path.join(root, '.git', 'info', 'exclude'); const s = fs.existsSync(ex) ? fs.readFileSync(ex, 'utf8') : ''; if (!/^\/?\.claude\/worktrees\/?$/m.test(s)) fs.appendFileSync(ex, (s && !s.endsWith('\n') ? '\n' : '') + '.claude/worktrees/\n'); } catch {}
+    await git(root, ['branch', '-D', branch]);
+    let r = await git(root, ['worktree', 'add', '-b', branch, wt, 'HEAD'], { timeout: 180000 });
+    if (r.code !== 0) return { ok: false, error: (r.stderr || r.error || 'git worktree add lỗi').trim().slice(0, 400) };
+    // thay đổi chưa commit (đã theo dõi) của thư mục chính
+    const d = await git(root, ['diff', '--binary', 'HEAD'], { timeout: 60000 });
+    if (d.code === 0 && d.stdout.trim()) { r = await git(wt, ['apply', '--whitespace=nowarn', '-'], { input: d.stdout, timeout: 60000 }); if (r.code !== 0) return { ok: false, error: 'Không chép được thay đổi chưa commit sang worktree: ' + (r.stderr || '').slice(0, 300) }; }
+    // tệp mới chưa theo dõi (bỏ .claude-gui, .claude/worktrees)
+    const u = await git(root, ['ls-files', '--others', '--exclude-standard', '-z'], { timeout: 60000 });
+    for (const f of (u.stdout || '').split('\0').filter(Boolean)) {
+      if (/^(\.claude-gui|\.claude\/worktrees)\//.test(f.replace(/\\/g, '/')) || /(^|\/)\.claude-gui\//.test(f.replace(/\\/g, '/'))) continue;
+      try { const src = path.join(root, f), dst = path.join(wt, f); if (fs.statSync(src).size > 50 * 1024 * 1024) continue; fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.copyFileSync(src, dst); } catch {}
+    }
+    await git(wt, ['add', '-A'], { timeout: 120000 });
+    await git(wt, ['-c', 'user.name=Claude GUI', '-c', 'user.email=claude-gui@localhost', 'commit', '-q', '--no-verify', '--allow-empty', '-m', 'cg: mốc từ thư mục chính'], { timeout: 120000 });
+    const b = await git(wt, ['rev-parse', 'HEAD']);
+    if (b.code === 0) out.base = b.stdout.trim(); // gộp so với mốc này (task lỡ commit trong worktree vẫn lấy đủ)
+    return out;
+  }
+  if (op === 'merge') {
+    const wt = o.root, main = o.main || (await top(o.dir)), base = /^[0-9a-f]{7,40}$/i.test(o.base || '') ? o.base : 'HEAD';
+    if (!wt || !fs.existsSync(wt)) return { ok: false, error: 'Không còn thư mục worktree: ' + wt };
+    await git(wt, ['add', '-A'], { timeout: 120000 });
+    const d = await git(wt, ['diff', '--cached', '--binary', base], { timeout: 60000 });
+    if (d.code !== 0) return { ok: false, error: (d.stderr || 'git diff lỗi').slice(0, 300) };
+    const files = (await git(wt, ['diff', '--cached', '--name-only', base])).stdout.split(/\r?\n/).filter(Boolean);
+    if (!d.stdout.trim()) return { ok: true, files: [], empty: true };
+    const ck = await git(main, ['apply', '--check', '--whitespace=nowarn', '-'], { input: d.stdout, timeout: 60000 });
+    if (ck.code !== 0) {
+      const bad = [...new Set([...(ck.stderr || '').matchAll(/^error: (?:patch failed: )?(.+?)(?::\d+)?(?:: patch does not apply|: already exists in working directory|: does not exist in index|: No such file or directory)?\r?$/gm)].map((x) => x[1].trim()))].slice(0, 20);
+      return { ok: false, conflict: true, files, bad, error: (ck.stderr || '').trim().slice(0, 800) };
+    }
+    const ap = await git(main, ['apply', '--whitespace=nowarn', '-'], { input: d.stdout, timeout: 60000 });
+    if (ap.code !== 0) return { ok: false, error: (ap.stderr || 'git apply lỗi').slice(0, 400), files };
+    return { ok: true, files };
+  }
+  if (op === 'remove') {
+    const main = o.main || (await top(o.dir));
+    if (o.root && main) { await git(main, ['worktree', 'remove', '--force', o.root], { timeout: 60000 }); if (o.branch) await git(main, ['branch', '-D', o.branch]); }
+    return { ok: true };
+  }
+  if (op === 'diff') { const r = await git(o.root, ['diff', 'HEAD', '--stat']); return { ok: true, text: r.stdout }; }
+  return { ok: false, error: 'op?' };
 }
 // thêm .claude-gui/ vào .git/info/exclude của repo chứa thư mục dự án (không commit tệp trao đổi)
 async function apExclude(dir) {
@@ -3961,6 +4038,7 @@ function registerIpc() {
   ipcMain.handle('git:suggest', (_e, top) => repoSuggest(top));
   ipcMain.handle('ap:fs', (_e, op, p, data) => apFs(op, p, data));
   ipcMain.handle('ap:exclude', (_e, dir) => apExclude(dir));
+  ipcMain.handle('ap:wt', (_e, op, o) => apWt(op, o));
   ipcMain.handle('pack:export', (_e, o) => packExport(o || {}));
   ipcMain.handle('fs:exists', (_e, p) => { try { return !!p && fs.existsSync(p); } catch { return false; } });
   ipcMain.handle('pack:open', (_e, file) => (file ? packRead(file) : packOpen()));
