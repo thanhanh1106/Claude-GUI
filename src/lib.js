@@ -208,12 +208,16 @@
     const tab = (lbl, on) => { const b = h('button', { class: on ? 'on' : '', text: lbl }); b.onclick = (e) => { e.stopPropagation(); for (const x of seg.children) x.classList.toggle('on', x === b); view.classList.toggle('hidden', lbl !== 'Sơ đồ'); codeEl.classList.toggle('hidden', lbl === 'Sơ đồ'); }; return b; };
     seg.append(tab('Sơ đồ', true), tab('Mã', false));
     const big = h('button', { class: 'icon-btn sm', title: 'Xem to', html: svg('maximize', 14) });
-    big.onclick = (e) => { e.stopPropagation(); if (!svgText) return; const body = h('div', { class: 'mm-big' }); body.innerHTML = svgText; const m = modal('Sơ đồ', body, [h('button', { class: 'btn', text: 'Đóng', onclick: () => m.close() })], { cls: 'mm-modal' }); };
+    big.onclick = (e) => { e.stopPropagation(); if (svgText) mermaidZoom(svgText); };
     const cp = copyBtn(() => svgText || src, 'Sao chép SVG (chưa vẽ được thì sao chép mã)');
     const box = h('div', { class: 'codeblock mm-box' }, h('div', { class: 'code-bar' }, h('span', { text: 'mermaid' }), h('span', { class: 'spacer' }), seg, big, cp), view, codeEl);
     loadMermaid().then((m) => m.render('cgmm' + (++mmSeq), src)).then((r) => {
       svgText = r.svg;
       view.innerHTML = r.svg;
+      // bấm vào sơ đồ → mở khung xem to (phóng to / thu nhỏ / kéo)
+      view.classList.add('mm-click');
+      view.title = 'Bấm để xem to (lăn chuột phóng to, kéo để di chuyển)';
+      view.onclick = (ev) => { if (!String(getSelection() || '')) { ev.stopPropagation(); mermaidZoom(svgText); } };
     }).catch((e) => {
       const msg = String((e && (e.message || e.str)) || e || 'lỗi').split('\n').slice(0, 3).join(' · ');
       view.innerHTML = '';
@@ -223,6 +227,58 @@
       for (const x of document.querySelectorAll('body > [id^="dcgmm"], body > #d' + 'cgmm' + mmSeq)) x.remove();
     });
     return box;
+  }
+  // Khung xem to sơ đồ: lăn chuột phóng to quanh con trỏ, kéo để di chuyển, nút − / + / Vừa khung / 1:1,
+  // phím + − 0 (vừa khung) 1 (100%), bấm đúp phóng to 2× tại chỗ
+  function mermaidZoom(svgText) {
+    const inner = h('div', { class: 'mmz-inner' });
+    inner.innerHTML = svgText;
+    const el = inner.querySelector('svg');
+    if (!el) return;
+    const vb = el.viewBox && el.viewBox.baseVal;
+    const W = (vb && vb.width) || el.getBBox().width || 800, H = (vb && vb.height) || 600;
+    el.removeAttribute('style'); el.setAttribute('width', W); el.setAttribute('height', H);
+    const stage = h('div', { class: 'mmz-stage' }, inner);
+    const pct = h('button', { class: 'btn sm mmz-pct', title: '100% (phím 1)' });
+    let k = 1, x = 0, y = 0;
+    const MIN = 0.05, MAX = 8;
+    const apply = () => { inner.style.transform = `translate(${x}px, ${y}px) scale(${k})`; pct.textContent = Math.round(k * 100) + '%'; };
+    const zoomAt = (nk, cx, cy) => { nk = Math.min(MAX, Math.max(MIN, nk)); x = cx - (cx - x) * (nk / k); y = cy - (cy - y) * (nk / k); k = nk; apply(); };
+    const center = () => { const r = stage.getBoundingClientRect(); return [r.width / 2, r.height / 2]; };
+    const fit = () => { const r = stage.getBoundingClientRect(); k = Math.min((r.width - 32) / W, (r.height - 32) / H, 2); x = (r.width - W * k) / 2; y = (r.height - H * k) / 2; apply(); };
+    const one = () => { const [cx, cy] = center(); zoomAt(1, cx, cy); };
+    stage.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const r = stage.getBoundingClientRect();
+      if (e.shiftKey && !e.ctrlKey) { x -= e.deltaY; apply(); return; }
+      zoomAt(k * Math.pow(1.0015, -e.deltaY * (e.deltaMode === 1 ? 30 : 1)), e.clientX - r.left, e.clientY - r.top);
+    }, { passive: false });
+    let drag = null;
+    stage.onpointerdown = (e) => { if (e.button !== 0) return; drag = { sx: e.clientX, sy: e.clientY, x, y }; stage.setPointerCapture(e.pointerId); stage.classList.add('grab'); };
+    stage.onpointermove = (e) => { if (!drag) return; x = drag.x + e.clientX - drag.sx; y = drag.y + e.clientY - drag.sy; apply(); };
+    stage.onpointerup = stage.onpointercancel = () => { drag = null; stage.classList.remove('grab'); };
+    stage.ondblclick = (e) => { const r = stage.getBoundingClientRect(); zoomAt(k * 2, e.clientX - r.left, e.clientY - r.top); };
+    const step = (f) => { const [cx, cy] = center(); zoomAt(k * f, cx, cy); };
+    pct.onclick = one;
+    const bar = h('div', { class: 'mmz-bar' },
+      h('button', { class: 'btn sm', text: '−', title: 'Thu nhỏ (phím −)', onclick: () => step(1 / 1.25) }), pct,
+      h('button', { class: 'btn sm', text: '+', title: 'Phóng to (phím +)', onclick: () => step(1.25) }),
+      h('button', { class: 'btn sm', text: 'Vừa khung', title: 'Vừa khung (phím 0)', onclick: fit }),
+      h('span', { class: 'mmz-hint', text: 'Lăn chuột: phóng to / thu nhỏ · Kéo: di chuyển · Bấm đúp: phóng to 2× · Shift+lăn: cuộn ngang' }),
+      h('span', { class: 'spacer' }),
+      copyBtn(() => svgText, 'Sao chép SVG'));
+    const body = h('div', { class: 'mmz' }, bar, stage);
+    const m = modal('', body, [], { cls: 'mm-modal' });
+    const close = () => { document.removeEventListener('keydown', key, true); m.close(); };
+    bar.append(h('button', { class: 'icon-btn sm', title: 'Đóng (Esc)', html: svg('x', 15), onclick: close }));
+    const key = (e) => {
+      if (!body.isConnected) return document.removeEventListener('keydown', key, true);
+      if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+      const act = { Escape: close, '+': () => step(1.25), '=': () => step(1.25), '-': () => step(1 / 1.25), 0: fit, 1: one }[e.key];
+      if (act) { e.preventDefault(); e.stopPropagation(); act(); }
+    };
+    document.addEventListener('keydown', key, true);
+    requestAnimationFrame(fit);
   }
   function copyBtn(getText, title = 'Sao chép') {
     const b = h('button', { class: 'icon-btn sm', title, html: svg('copy', 14) });

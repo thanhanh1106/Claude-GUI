@@ -155,7 +155,17 @@ body.cg-lite .msg, body.cg-lite .turn, body.cg-lite .tool, body.cg-lite .sess { 
 .mm-code { margin: 0; }
 .mm-big { overflow: auto; max-height: 78vh; text-align: center; }
 .mm-big svg { max-width: none; height: auto; }
-.modal.mm-modal { width: min(1100px, 92vw); max-width: none; }
+.modal.mm-modal { width: 96vw; max-width: none; height: 92vh; max-height: none; padding: 10px 12px; display: flex; flex-direction: column; }
+.mm-view.mm-click { cursor: zoom-in; }
+.mmz { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.mmz-bar { display: flex; align-items: center; gap: 6px; }
+.mmz-bar .btn.sm { min-width: 30px; }
+.mmz-pct { min-width: 58px !important; font-variant-numeric: tabular-nums; }
+.mmz-hint { color: var(--muted); font-size: 11.5px; margin-left: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mmz-stage { flex: 1; min-height: 0; position: relative; overflow: hidden; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; cursor: grab; touch-action: none; user-select: none; }
+.mmz-stage.grab { cursor: grabbing; }
+.mmz-inner { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mmz-inner svg { display: block; max-width: none !important; }
 
 /* thu nhỏ khung xem / terminal thành ô nổi (vẫn chạy) */
 .cg-mini { position: fixed !important; width: var(--mini-w) !important; height: var(--mini-h) !important; min-width: 0 !important; transform: scale(var(--mini-s)); transform-origin: 0 0;
