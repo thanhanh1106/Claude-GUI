@@ -13,6 +13,31 @@ if (!fs.existsSync(path.join(dist, file))) {
   console.error(`Không thấy dist/${file}. Hãy chạy "npm run dist" trước.`);
   process.exit(1);
 }
+// Kiểm tra app.asar vừa đóng gói khớp mã nguồn (sửa tệp trong lúc electron-builder đang đóng gói làm lệch vị trí dữ liệu
+// trong asar → bản phát hành treo ngay khi mở, như 1.24.4). Lệch thì dừng, không tạo latest.json / không phát hành.
+{
+  const asarFile = path.join(dist, 'win-unpacked', 'resources', 'app.asar');
+  let asar = null;
+  try { asar = require('@electron/asar'); } catch { console.error('Thiếu @electron/asar — không kiểm tra được app.asar.'); process.exit(1); }
+  const list = ['main.js', 'preload.js', 'pet-preload.js'];
+  const walk = (rel) => { for (const e of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) { const r = rel + '/' + e.name; if (e.isDirectory()) walk(r); else list.push(r); } };
+  walk('src'); walk('assets');
+  const bad = [];
+  for (const rel of list) {
+    if (!fs.existsSync(path.join(root, rel))) continue;
+    let got = null;
+    try { got = asar.extractFile(asarFile, rel.split('/').join(path.sep)); } catch { /* tệp nằm ngoài asar (asarUnpack) */ }
+    if (!got) { const un = path.join(asarFile + '.unpacked', rel); if (fs.existsSync(un)) got = fs.readFileSync(un); }
+    if (!got || !Buffer.from(got).equals(fs.readFileSync(path.join(root, rel)))) bad.push(rel);
+  }
+  // package.json bị electron-builder rút gọn khi đóng gói → chỉ kiểm tra đọc được và đúng phiên bản
+  try { if (JSON.parse(asar.extractFile(asarFile, 'package.json').toString()).version !== pkg.version) bad.push('package.json (sai phiên bản)'); } catch { bad.push('package.json (không đọc được)'); }
+  if (bad.length) {
+    console.error(`app.asar KHÔNG khớp mã nguồn (${bad.length} tệp, vd: ${bad.slice(0, 5).join(', ')}). Có thể tệp bị sửa trong lúc đóng gói — build lại, đừng sửa tệp khi đang build.`);
+    process.exit(1);
+  }
+  console.log(`Đã kiểm tra app.asar: ${list.length} tệp khớp mã nguồn.`);
+}
 const args = process.argv.slice(2);
 const pi = args.indexOf('--publish');
 const publishTo = pi >= 0 ? args[pi + 1] : null;
