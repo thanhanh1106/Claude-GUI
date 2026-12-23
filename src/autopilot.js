@@ -200,6 +200,7 @@
   // =====================================================================
   // Chạy song song: task cùng giai đoạn, không phụ thuộc nhau, đều bật "song song", vùng sửa (touches) không chồng nhau
   // =====================================================================
+  const UNLIM = 999; // "Không giới hạn": chạy hết các task đủ điều kiện cùng lúc
   const INF = new Set(); // `${dự án}:${task}` đang có vòng chạy (tránh chạy trùng)
   const kicks = new Map(); // đánh thức vòng chạy của dự án
   const kick = (p) => { const k = kicks.get(p.id); if (k) { kicks.delete(p.id); k(); } };
@@ -215,7 +216,7 @@
   const convOf = (t) => (t.sid && A() ? A().convs().find((x) => x.sid === t.sid && !x.rs) : null);
   function effMax(p) {
     const P = p.proj;
-    let n = Math.max(1, Math.min(6, +P.maxPar || 1));
+    let n = Math.max(1, Math.min(UNLIM, +P.maxPar || 1));
     if (n > 1 && P.limitReduce !== false) { const L = SC()._h.limits(); if (L.s && L.s.pct >= 85) n = 1; }
     return n;
   }
@@ -912,10 +913,11 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
     lr.onchange = () => { P.limitReduce = lr.checked; api.setSettings({ apLimitReduce: lr.checked }); save(); kick(p); };
     const pc = (+P.maxPar || 1) > 1 ? P.tasks.filter((t) => partners(P, t).length).length : 0;
     el.append(box('Chạy song song',
-      h('div', { class: 'ap-row' }, h('span', { text: 'Số task chạy cùng lúc' }), selOf([1, 2, 3, 4].map((n) => [n, n === 1 ? '1 (tuần tự)' : String(n)]), +P.maxPar || 1, (v) => { P.maxPar = +v; api.setSettings({ apMaxPar: +v }); })),
+      h('div', { class: 'ap-row' }, h('span', { text: 'Số task chạy cùng lúc' }), selOf([...new Set([1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, +P.maxPar || 1, UNLIM])].sort((a, b) => a - b).map((n) => [n, n === 1 ? '1 (tuần tự)' : n >= UNLIM ? 'Không giới hạn' : String(n)]), +P.maxPar || 1, (v) => { P.maxPar = +v; api.setSettings({ apMaxPar: +v }); })),
       h('div', { class: 'ap-row' }, h('span', { text: 'Task trùng vùng sửa' }), selOf([['serial', 'Chạy lần lượt'], ['worktree', 'Worktree riêng']], P.overlap || 'serial', (v) => { P.overlap = v; api.setSettings({ apOverlap: v }); })),
       h('div', { class: 'ap-row' }, h('span', { text: 'Task xin tạm dừng task khác' }), selOf([['auto', 'Tự đồng ý, báo tôi'], ['ask', 'Hỏi tôi trước']], P.pausePol || 'auto', (v) => { P.pausePol = v; api.setSettings({ apPausePol: v }); })),
       h('label', { class: 'ap-ck' }, lr, ' Gần chạm giới hạn 5 giờ (≥ 85%) thì giảm còn 1 task'),
+      (+P.maxPar || 1) >= UNLIM || (+P.maxPar || 1) > 6 ? h('div', { class: 'ap-warn', text: `${(+P.maxPar || 1) >= UNLIM ? 'Không giới hạn: mọi task đủ điều kiện chạy cùng lúc.' : `Tối đa ${P.maxPar} task cùng lúc.`} Mỗi task là một tiến trình Claude CLI riêng (vài trăm MB RAM) và giới hạn sử dụng hết nhanh tương ứng — nên giữ tùy chọn giảm còn 1 task khi gần chạm giới hạn.` }) : null,
       h('div', { class: 'note', text: (+P.maxPar || 1) > 1 ? `${pc}/${P.tasks.length} task có thể chạy song song. Task chỉ chạy cùng lúc khi cùng giai đoạn, không phụ thuộc nhau, đều bật "Song song" và vùng sửa không chồng nhau (chọn "Worktree riêng": task trùng vùng sửa vẫn chạy cùng lúc trong git worktree riêng, xong tự áp về thư mục chính).` : 'Đang chạy tuần tự từng task như trước.' })));
     // nguồn design
     const srcEl = h('div', { class: 'ap-src' }, h('span', { class: 'note', text: 'Đang đọc…' }));

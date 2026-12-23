@@ -53,7 +53,7 @@ Claude GUI chạy **cùng lúc** các task thoả cả bốn điều kiện: **c
 6. **Giai đoạn ghép** sau giai đoạn song song: chạy test tích hợp, nối các phần, sửa lỗi ghép — `parallel: false`, thường có `checkpoint`.
 7. Không chia vụn chỉ để song song: task quá nhỏ tốn chi phí khởi động phiên + đọc context. Mỗi task song song nên đáng ≥ 10–15 phút làm.
 8. Trong **prompt** của task song song, ghi rõ: vùng sửa của task, các task chạy cùng lúc và cái gì của chúng nó đang dùng / sẽ tạo, khi nào cần `post_note` (đổi thứ task khác dùng), khi nào cần `wait_for` (thật sự thiếu kết quả của task khác — hạn chế, ưu tiên `deps`).
-9. Nhiều task song song đốt giới hạn sử dụng nhanh hơn tương ứng; số task chạy cùng lúc do người dùng chọn (mặc định 3) — cứ đánh dấu đúng, GUI tự xếp.
+9. Nhiều task song song đốt giới hạn sử dụng nhanh hơn tương ứng; số task chạy cùng lúc do người dùng chọn (mặc định 3, có thể tới "Không giới hạn") — cứ đánh dấu đúng, GUI tự xếp; nhiều task độc lập thì cứ để chúng cùng giai đoạn, đừng xếp giai đoạn giả chỉ để giới hạn.
 10. Người dùng có thể bật chế độ **worktree riêng**: task trùng vùng sửa vẫn chạy cùng lúc, mỗi task một git worktree, xong thì GUI áp thay đổi về thư mục chính (xung đột thì dừng hỏi người dùng). Đừng dựa vào chế độ này — vẫn chia `touches` tách bạch như trên; worktree chỉ là lưới an toàn.
 
 Ví dụ: t1 (giai đoạn 1, opus) chốt schema + API → giai đoạn 2: t2 server `GameServer/Feature/**`, t3 client `Client/UI/Feature/**`, t4 DB `GameDBServer/Feature/**` + `Migrations/V0412*` cùng `parallel: true` → giai đoạn 3: t5 test tích hợp `parallel: false`, `checkpoint: true`.
