@@ -35,6 +35,7 @@ const DEFAULTS = {
   permissionMode: 'default',
   modeByFolder: {},
   allowBypass: false,
+  autoBypass: true, // việc chạy tự động (dự án tự động, Lịch & hàng đợi) luôn Bỏ qua quyền khi đã bật allowBypass
   guiSkills: true, // nạp bộ skill đi kèm GUI (lên kế hoạch & lập lịch…) bằng --plugin-dir
   // Thư mục & phiên
   recentDirs: [],

@@ -308,7 +308,7 @@
             if (!w || !w.ok) throw new Error(`Bước ${i + 1}: không tạo được nhánh ${node.branch} — ${(w && w.error) || ''}`);
             cwd = w.path;
           }
-          c = await A().createConv({ cwd, model: node.model, effort: node.effort, mode: node.mode, agent: node.agent, addDirs: dirs, title: node.title });
+          c = await A().createConv({ cwd, model: node.model, effort: node.effort, mode: node.mode, auto: true, agent: node.agent, addDirs: dirs, title: node.title });
           if (p.suggest && CG.suggest) CG.suggest.linkChild(c.sid, p.suggest.from, node.title || p.name, node.branch);
         } else {
           resumed = false;
@@ -319,7 +319,7 @@
           await waitIdle(c, 0, alive);
           if (!alive()) { ok = false; break; }
           // chỉ khởi động lại CLI khi effort / quyền thật sự khác (khởi động lại làm mất tác tử phụ đang chạy nền)
-          const mode = node.mode === 'bypassPermissions' && !S().settings.allowBypass ? 'acceptEdits' : node.mode;
+          const mode = A().autoMode(node.mode);
           if (node.effort && node.effort !== c.effort) { c.effort = node.effort; c.respawn = true; }
           if (mode && mode !== c.mode) { c.mode = mode; c.respawn = true; }
         }
@@ -607,6 +607,7 @@
     loadAgents();
     const modelSel = selectEl([['', 'Mặc định'], ...(A().models() || []).filter((m) => m.value !== 'default').map((m) => [m.value, m.displayName || m.value])], n.model);
     const modeSel = selectEl(MODES.map((m) => [m.v, m.label + (m.v === 'bypassPermissions' && !st.allowBypass ? ' (chưa bật trong Cài đặt)' : ''), m.v === 'bypassPermissions' && !st.allowBypass]), n.mode, 'sc-mode');
+    if (A().autoBypassOn()) { modeSel.disabled = true; modeSel.title = 'Đang bật “Việc chạy tự động luôn Bỏ qua quyền” (Cài đặt › Hành vi) — bước này sẽ chạy Bỏ qua quyền, không dừng hỏi quyền.'; }
     const effSel = selectEl([['', 'Mặc định'], ...EFFORTS.map((e) => [e.v, e.label])], n.effort);
     const condSel = selectEl(Object.entries(CONDS), n.cond, 'sc-cond');
     const waitIn = h('input', { type: 'number', min: 1, max: 1440, value: n.waitMin || 10, class: 'sc-wait' });
@@ -641,7 +642,7 @@
       ...onlyCont,
       field('Prompt', ta, attRow, attBox),
       ...onlyNew,
-      h('div', { class: 'two', id: 'sc-opts' }, field('Chế độ quyền', modeSel), field('Effort', effSel)),
+      h('div', { class: 'two', id: 'sc-opts' }, field(A().autoBypassOn() ? 'Chế độ quyền · tự động: Bỏ qua quyền' : 'Chế độ quyền', modeSel), field('Effort', effSel)),
       h('div', { class: 'two', id: 'sc-condbox' }, field('Bước kế tiếp chạy', condSel), waitRow),
       h('div', { class: 'hint', text: 'Chế độ "Hỏi trước" thì bước sẽ dừng chờ bạn bấm cho phép (có thông báo Windows). Chạy qua đêm không ai trông thì chọn "Tự chấp nhận sửa" hoặc "Tự động". Hết giới hạn giữa chừng: kế hoạch tạm dừng và tự chạy tiếp khi giới hạn hồi.' }));
     apply();

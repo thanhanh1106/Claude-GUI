@@ -484,7 +484,10 @@
               if (v && !(await confirmDialog('Bật chế độ Bỏ qua quyền?', 'Ở chế độ này Claude có thể sửa tệp và chạy lệnh mà không hỏi bạn. Chỉ dùng trong môi trường bạn hoàn toàn tin tưởng.', 'Bật', true))) return render();
               await set({ allowBypass: v });
               CG.app.updateComposer();
+              if (v) CG.app.flushAutoPerms();
             })),
+          s.allowBypass ? row('Việc chạy tự động luôn “Bỏ qua quyền”', 'Dự án tự động và Lịch & hàng đợi chạy ở chế độ Bỏ qua quyền, không dừng giữa chừng để hỏi quyền (chạy qua đêm không bị kẹt). Tắt thì mỗi kế hoạch / dự án dùng chế độ quyền riêng của nó.',
+            toggle(s.autoBypass !== false, async (v) => { await set({ autoBypass: v }); if (v) { const n = CG.app.flushAutoPerms(); if (n) toast(`Đã cho phép ${n} yêu cầu quyền đang chờ của việc tự động`); } })) : null,
           row('System prompt bổ sung', 'Được thêm vào cuối system prompt (--append-system-prompt).', text(s.appendSystemPrompt, (v) => set({ appendSystemPrompt: v }), { area: true, rows: 3, placeholder: 'vd: Viết comment code bằng tiếng Anh.' }), { stack: true })),
         gitGroup(s),
         group('Claude CLI', 'Mọi yêu cầu đều chạy qua CLI này nên đăng nhập, settings, hooks, MCP và chính sách của team vẫn được áp dụng.',

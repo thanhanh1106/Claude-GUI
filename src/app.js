@@ -82,6 +82,9 @@
     const resolved = m && m.resolvedModel;
     return (resolved && cs.modelSettings && cs.modelSettings[resolved] && cs.modelSettings[resolved].effortLevel) || S.settings.effort || cs.effortLevel || 'high';
   }
+  // việc chạy tự động (dự án tự động, Lịch & hàng đợi): đã bật "Bỏ qua quyền" + "Việc chạy tự động luôn Bỏ qua quyền" → không dừng hỏi quyền
+  const autoBypassOn = () => !!S.settings.allowBypass && S.settings.autoBypass !== false;
+  const autoMode = (m) => (autoBypassOn() ? 'bypassPermissions' : m === 'bypassPermissions' && !S.settings.allowBypass ? 'acceptEdits' : m);
   const modeFor = (dir) => (S.settings.modeByFolder && S.settings.modeByFolder[(dir || '').toLowerCase()]) || S.settings.permissionMode || 'default';
   const isArchived = (id) => (S.settings.archived || []).includes(id);
 
@@ -1073,6 +1076,12 @@
     // --- permission / question / plan cards
     permRequest(reqId, r) {
       const name = r.tool_name, inp = r.input || {};
+      // đang Bỏ qua quyền (hoặc việc chạy tự động khi bật "luôn Bỏ qua quyền") mà CLI vẫn hỏi → tự cho phép, không treo chờ người
+      if (name !== 'AskUserQuestion' && name !== 'ExitPlanMode' && S.settings.allowBypass && (this.mode === 'bypassPermissions' || (this.managed && autoBypassOn()))) {
+        this.respond(reqId, { behavior: 'allow', updatedInput: inp });
+        this.addToTurn(h('div', { class: 'perm done' }, h('div', { class: 'perm-title' }, icon('zap', 15, 't-ok'), h('span', { text: 'Tự cho phép (Bỏ qua quyền): ' + permTitle(name, inp, this.cwd).replace(/^Claude muốn /, '') }))));
+        return;
+      }
       let card;
       if (name === 'AskUserQuestion') card = this.questionCard(reqId, r);
       else if (name === 'ExitPlanMode') card = this.planCard(reqId, r);
@@ -1140,6 +1149,7 @@
       card.deny = () => doDeny('');
       card.cancel = (label) => { this.respond(reqId, { behavior: 'deny', message: 'Đã hủy', interrupt: true }); this.finishPerm(reqId, card, label || 'Đã hủy', false); };
       card.focus = () => allow.focus();
+      card.allow = () => allow.click();
       // trả lời nhanh từ robot ngoài desktop
       card.quick = { title: '🔐 ' + title, detail: String(inp.command || inp.file_path || inp.url || inp.description || '').slice(0, 160), acts: [{ label: 'Cho phép', p: 1, run: () => allow.click() }, { label: 'Từ chối', run: () => doDeny('') }] };
       return card;
@@ -3779,6 +3789,9 @@
   }
 
   CG.app = {
+    autoMode, autoBypassOn,
+    // vừa bật Bỏ qua quyền cho việc tự động → cho phép luôn các yêu cầu quyền đang treo của phiên tự động
+    flushAutoPerms: () => { if (!autoBypassOn()) return 0; let n = 0; for (const c of S.convs.values()) if (c.managed || c.mode === 'bypassPermissions') for (const card of [...c.perms.values()]) if (card.allow && card.tool !== 'AskUserQuestion' && card.tool !== 'ExitPlanMode') { card.allow(); n++; } return n; },
     loadInfo, refreshSessions, renderSidebar, updateComposer, refreshDetails, applyViewMode, newSession, openSession, usageRows, fetchUsage,
     showUsageDialog, toggleTerminal, setModel, setEffort, openSide, closeSide,
     planLimits, fmtReset, models, activate, toggleDetails,
@@ -3789,7 +3802,7 @@
       const conv = new Conv({ key: id, sid: id, cwd: o.cwd });
       if (o.model) conv.model = o.model;
       if (o.effort) conv.effort = o.effort;
-      if (o.mode) conv.mode = o.mode === 'bypassPermissions' && !S.settings.allowBypass ? 'acceptEdits' : o.mode;
+      if (o.mode || o.auto) conv.mode = o.auto ? autoMode(o.mode || 'acceptEdits') : o.mode === 'bypassPermissions' && !S.settings.allowBypass ? 'acceptEdits' : o.mode;
       if (o.agent) conv.agent = o.agent;
       if (o.addDirs && o.addDirs.length) conv.addDirs = o.addDirs;
       if (o.allowedTools && o.allowedTools.length) conv.allowedTools = o.allowedTools;

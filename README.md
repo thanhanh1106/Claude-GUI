@@ -4,7 +4,7 @@ Giao diện desktop cho Claude Code, bố cục theo bản Claude Code desktop m
 
 ## Dùng
 
-- Chạy `dist\ClaudeGUI-1.24.5-portable.exe` (không cần cài). Máy chỉ cần có `claude` CLI đã đăng nhập.
+- Chạy `dist\ClaudeGUI-1.24.6-portable.exe` (không cần cài). Máy chỉ cần có `claude` CLI đã đăng nhập.
 - Nếu `claude` không nằm trong PATH: Cài đặt (`Ctrl ,`) → Claude Code → "Đường dẫn Claude CLI".
 
 ## Tính năng
@@ -81,6 +81,7 @@ Giao diện desktop cho Claude Code, bố cục theo bản Claude Code desktop m
 - **Xem to sơ đồ Mermaid (1.24.3)**: bấm vào sơ đồ (hoặc nút ⤢) mở khung gần toàn màn hình — lăn chuột phóng to / thu nhỏ quanh con trỏ, kéo để di chuyển, bấm đúp phóng to 2×, Shift+lăn cuộn ngang; nút − / % / + / Vừa khung, phím + − 0 (vừa khung) 1 (100%) Esc. Sơ đồ lớn giờ đọc được từng khối.
 - **Dự án tự động chạy task song song (1.24.4)**: phiên điều phối đánh giá task nào chạy cùng lúc được (cùng giai đoạn, không phụ thuộc nhau, vùng sửa `touches` không chồng nhau) và đánh dấu `parallel`; hàng đợi chạy tối đa 1–4 task một lúc (tự giảm về 1 khi giới hạn 5 giờ ≥ 85%). Các task nối thông tin qua công cụ của claude-gui: `read_board` / `post_note` (bảng tin chung, ghi ra RUN/board.md), `wait_for` (chờ tin hoặc task khác xong), `request_pause` / `resume_task` (task này xin tạm dừng task kia ở điểm an toàn rồi cho chạy tiếp — tự đồng ý hoặc hỏi bạn). Trùng vùng sửa thì chạy lần lượt, hoặc chọn chế độ worktree: task chạy trong git worktree riêng, xong tự áp thay đổi về thư mục chính (xung đột thì dừng cho bạn chọn). Trang dự án có dòng thời gian song song, bảng tin, nút tạm dừng / cho chạy tiếp / nhắn task, sửa vùng sửa và cờ song song ngay trong chi tiết task. Bộ skill claude-gui 1.1.0: lap-ke-hoach biết chia task song song, lam-task biết phối hợp khi chạy cùng lúc.
 - **Sửa bản 1.24.4 không mở được (1.24.5)**: gói app.asar của 1.24.4 bị hỏng lúc đóng gói nên app treo ngay khi mở; 1.24.5 đóng gói lại (nội dung như 1.24.4). Script phát hành giờ kiểm tra app.asar khớp mã nguồn trước khi phát hành. Máy đã lên 1.24.4: tắt tiến trình Claude GUI đang treo trong Task Manager rồi tải lại bản mới từ trang tải.
+- **Việc chạy tự động không dừng hỏi quyền (1.24.6)**: bật "Cho phép chế độ Bỏ qua quyền" thì dự án tự động và Lịch & hàng đợi luôn chạy Bỏ qua quyền (tùy chọn mới "Việc chạy tự động luôn Bỏ qua quyền", mặc định bật — trước đây chúng mặc định "Tự chấp nhận sửa" nên vẫn bị hỏi khi lệnh Bash ghi vào .git / .claude và treo cả đêm). Bật tùy chọn này thì các yêu cầu quyền đang treo của việc tự động được cho phép luôn; phiên đang Bỏ qua quyền mà CLI vẫn hỏi thì GUI tự cho phép.
 - Máy chạy phiên phải đang bật (không ngủ) và mở Claude GUI.
 
 **Hỏi người thật qua Lark** (Cài đặt → Lark) — Claude soạn câu hỏi cho game designer / người khác, bạn duyệt rồi bot gửi, câu trả lời quay về đúng phiên:

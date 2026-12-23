@@ -379,6 +379,9 @@
     // vòng mới: không task nào đang chạy → yêu cầu tạm dừng giữa các task (trừ của người dùng) đã hết hiệu lực
     for (const t of P.tasks) if ((t.pauseBy || []).length && !INF.has(p.id + ':' + t.id)) t.pauseBy = t.pauseBy.filter((x) => x.by === 'user');
     P.pauseAsk = [];
+    // task bị "Dừng" giữa chừng: bấm chạy tiếp là làm tiếp trong phiên cũ. Để nguyên 'part' thì pickNext bỏ qua, cả dự án đứng
+    for (const t of P.tasks) if (t.st === 'part') t.st = t.sid ? 'pause' : 'wait';
+    const drainTo = Date.now() + 15000;
     const my = Math.random().toString(36).slice(2);
     running.set(p.id, my);
     again.delete(p.id);
@@ -423,6 +426,8 @@
         if (!active.size) {
           if (stopLaunch) break;
           const left = P.tasks.filter((x) => !isDone(x));
+          // vừa Dừng xong bấm chạy tiếp ngay: vòng cũ của task chưa thoát hẳn → đợi, đừng báo kẹt
+          if (Date.now() < drainTo && left.some((x) => INF.has(p.id + ':' + x.id))) { await sleep(300); continue; }
           if (!left.length) {
             r.state = 'done'; r.endAt = Date.now(); r.note = '';
             log(p, 'Xong toàn bộ task');
@@ -494,7 +499,7 @@ Nếu thấy kế hoạch sai: dùng skill claude-gui:xin-doi-lich (ghi ${join(P
   const accOf = (text) => { const m = /Đạt tiêu chí\s*:\s*\**\s*(có|một phần|không)/i.exec(text || ''); return m ? m[1].toLowerCase() : ''; };
   // phiên mở lại từ lịch sử không mang quyền / MCP / thư mục thêm của dự án → đặt lại (khởi động lại CLI nếu khác)
   function applyProj(c, P, t) {
-    const want = { model: t.model, effort: t.effort, mode: P.mode, allowedTools: P.mcp || [], addDirs: P.addDirs || [] };
+    const want = { model: t.model, effort: t.effort, mode: A().autoMode(P.mode), allowedTools: P.mcp || [], addDirs: P.addDirs || [] };
     for (const [k, v] of Object.entries(want)) {
       if (v === undefined || v === null || v === '') continue;
       if (JSON.stringify(c[k] || (Array.isArray(v) ? [] : '')) !== JSON.stringify(v)) { c[k] = Array.isArray(v) ? [...v] : v; c.respawn = true; }
@@ -562,7 +567,7 @@ Nếu thấy kế hoạch sai: dùng skill claude-gui:xin-doi-lich (ghi ${join(P
     }
     const inWt = t.wt && !t.wt.merged;
     if (!resume) t.recent = [];
-    if (!c) c = await A().createConv({ cwd: inWt ? t.wt.path : P.dir, model: t.model, effort: t.effort, mode: P.mode, addDirs: inWt ? [...(P.addDirs || []), P.dir] : P.addDirs, allowedTools: P.mcp });
+    if (!c) c = await A().createConv({ cwd: inWt ? t.wt.path : P.dir, model: t.model, effort: t.effort, mode: P.mode, auto: true, addDirs: inWt ? [...(P.addDirs || []), P.dir] : P.addDirs, allowedTools: P.mcp });
     c.spawnOpts = { ...(c.spawnOpts || {}), projTask: true };
     segOpen(t, 'run');
     if (!resume) c.title = `🤖 ${p.name} · ${i + 1}. ${t.title}`.slice(0, 100);
@@ -673,7 +678,7 @@ Nếu thấy kế hoạch sai: dùng skill claude-gui:xin-doi-lich (ghi ${join(P
     const P = p.proj;
     let c = P.plannerSid ? await A().convFor(P.plannerSid).catch(() => null) : null;
     if (!c) {
-      c = await A().createConv({ cwd: P.dir, model: 'opus', effort: 'high', mode: P.mode, addDirs: P.addDirs, allowedTools: P.mcp });
+      c = await A().createConv({ cwd: P.dir, model: 'opus', effort: 'high', mode: P.mode, auto: true, addDirs: P.addDirs, allowedTools: P.mcp });
       c.title = `📐 Điều phối · ${p.name}`;
       P.plannerSid = c.sid;
       if (A().renderSidebar) A().renderSidebar();
@@ -751,7 +756,7 @@ Task đã xong mà bị ảnh hưởng → thêm task sửa lại (không mở l
     P.hold = { kind: 'check', phase }; save(); render();
     log(p, `Kiểm tra design trước ${phaseName(P, phase)}`);
     const tools = [...new Set([...(P.mcp || []), 'mcp__figma__get_metadata', 'mcp__gdd__get_changes'])];
-    const c = await A().createConv({ cwd: P.dir, model: 'haiku', effort: 'low', mode: 'acceptEdits', addDirs: P.addDirs, allowedTools: tools });
+    const c = await A().createConv({ cwd: P.dir, model: 'haiku', effort: 'low', mode: 'acceptEdits', auto: true, addDirs: P.addDirs, allowedTools: tools });
     c.title = `🔎 Kiểm tra design · ${p.name}`;
     if (A().renderSidebar) A().renderSidebar();
     const t0 = Date.now();
@@ -938,7 +943,9 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
     const modeSel = h('select', { class: 'gp-sel' }, MODES.filter((m) => m.v !== 'plan' && (m.v !== 'bypassPermissions' || S().settings.allowBypass)).map((m) => h('option', { value: m.v, text: m.label, selected: P.mode === m.v })));
     modeSel.onchange = () => { P.mode = modeSel.value; save(); };
     el.append(box('MCP được cho phép khi chạy', mcpList, add, h('div', { class: 'note', text: 'Chỉ nên cho phép công cụ chỉ đọc (lấy design). Công cụ khác vẫn hỏi bạn khi cần.' })));
-    el.append(box('Quyền khi chạy', modeSel, h('div', { class: 'note', text: 'Lệnh ngoài danh sách cho phép vẫn hỏi → robot gọi bạn.' })));
+    const ab = A().autoBypassOn();
+    if (ab) { modeSel.disabled = true; modeSel.value = 'bypassPermissions'; }
+    el.append(box('Quyền khi chạy', modeSel, h('div', { class: 'note', text: ab ? 'Đang bật “Việc chạy tự động luôn Bỏ qua quyền” (Cài đặt › Hành vi) → mọi task chạy Bỏ qua quyền, không dừng hỏi quyền.' : 'Lệnh ngoài danh sách cho phép vẫn hỏi → robot gọi bạn.' })));
     if ((P.board || []).length) el.append(box('Bảng tin giữa các task', h('div', { class: 'ap-log' }, P.board.slice(-12).reverse().map((x) => h('div', {}, fmtNote(x)))), h('a', { class: 'gp-link', text: 'Mở board.md', onclick: () => CG.viewer && CG.viewer.openFile(join(P.run, 'board.md')) })));
     if ((P.log || []).length) el.append(box('Nhật ký', h('div', { class: 'ap-log' }, P.log.slice(-10).reverse().map((x) => h('div', {}, h('span', { text: SC()._h.fmtTime(x.t).slice(0, 5) }), ' ', x.text)))));
     return el;
