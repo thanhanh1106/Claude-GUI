@@ -8,7 +8,7 @@ CGLive.add('garage', (() => {
   const k0 = .66, CX = 3.67, CY = 13.95, TG = [(-23.45 - CX) * k0, (23.45 - CX) * k0, -(26.85 - CY) * k0, (26.85 + CY) * k0, 6.8 * k0]; // hầm: x trái, x phải, z sau, z trước, cao
 
   return {
-    name: 'Hầm xe', calm: 60, hy: .60, def: { xe: 'bugatti', son: 'goc', look: 'trang', mo: false, pha: true }, DEN,
+    name: 'Hầm xe', calm: 60, hy: .60, chat: { x: .24, y: .56, s: .64 }, def: { xe: 'bugatti', son: 'goc', look: 'trang', mo: false, pha: true }, DEN,
     note: 'Xe thật trong hầm bê tông, sàn ướt soi bóng. Sửa mã thì kích xe tháo bánh, chạy lệnh thì nổ máy đốt lốp, chờ bạn thì bật đèn cảnh báo. Rê chuột để đi quanh xe.',
     ui: ({ o }) => [{ t: 'seg', k: 'xe', l: 'Xe', list: Object.entries(K.XEMH) }, { t: 'dots', k: 'son', l: 'Màu xe', m: K.SONMH }, { t: 'dots', k: 'look', l: 'Đèn hầm', m: DEN, repaint: true }, { t: 'switch', k: 'pha', l: 'Bật đèn pha' }, ...(o.xe === 'bugatti' ? [{ t: 'switch', k: 'mo', l: 'Mở cửa và nắp ca-pô' }] : [])],
     swatch: (v) => (v.length === 3 ? `linear-gradient(135deg, ${v[1]} 62%, ${v[2]} 64%)` : `radial-gradient(circle at 50% 30%, ${v[1]}, ${v[5]} 45%, ${v[3]} 90%)`),

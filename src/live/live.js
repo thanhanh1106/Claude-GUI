@@ -79,7 +79,8 @@
     if (k === 'cosmos') { root.setProperty('--calm', '60%'); return cur.inst.anchor(hero ? { x: (m.left + m.width * .5) / W, y: .4, s: .74 } : right > 150 ? { x: (m.right - right * .42) / W, y: .3, s: .5 } : { x: (m.left + m.width * .74) / W, y: .3, s: .46 }); }
     if (k !== 'matrix') {
       root.setProperty('--calm', (L.SCENES[k].calm || 60) + '%');
-      const b = hero ? { x: (m.left + m.width / 2) / W, y: L.SCENES[k].hy || .44, s: Math.min(.8, (m.width / H) * .6), hero: 1 } : right > 150 ? { x: (m.right - right / 2) / W, y: .46, s: Math.min(.78, (right * 1.25) / H) } : { x: (m.left + m.width * .74) / W, y: .4, s: .5 };
+      // lúc trò chuyện: cảnh có ghi chỗ đứng riêng (chat) thì đứng to ở mé phải, phần khuất sau chữ đã có lớp phủ làm dịu
+      const C = L.SCENES[k].chat, b = !hero && C ? { x: (m.right - m.width * C.x) / W, y: C.y, s: Math.min(C.s, (m.width / H) * .72) } : hero ? { x: (m.left + m.width / 2) / W, y: L.SCENES[k].hy || .44, s: Math.min(.8, (m.width / H) * .6), hero: 1 } : right > 150 ? { x: (m.right - right / 2) / W, y: .46, s: Math.min(.78, (right * 1.25) / H) } : { x: (m.left + m.width * .74) / W, y: .4, s: .5 };
       return cur.inst.anchor({ ...b, nar: !hero && right <= 150, l: m.left / W, r: m.right / W, fl: (hero ? m.left : m.right - Math.max(right, m.width * .3)) / W });
     }
     const o = opt('matrix'), mid = M().place === 'center', wide = o.model === 'mine' ? isWide(mine) : o.model === 'dragon' || o.model === 'koi'; root.setProperty('--calm', right < 190 || mid ? '52%' : '68%');
