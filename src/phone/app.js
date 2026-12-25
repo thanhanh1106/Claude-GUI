@@ -55,7 +55,7 @@
   let netT = 0;
   function net() { clearTimeout(netT); const el = $app.querySelector('.net'); if (online) { if (el) el.remove(); const d = $app.querySelector('.hd .dot'); if (d) d.className = 'dot on'; return; } netT = setTimeout(() => { if (online || PAIR || $app.querySelector('.net')) return; $app.append(h('div', { class: 'net', role: 'status' }, h('div', {}, h('span', { class: 'spin' }), 'Mất kết nối, đang nối lại'))); const d = $app.querySelector('.hd .dot'); if (d) d.className = 'dot off'; }, 1800); }
   let toastT = 0;
-  function toast(t, bad) { const o = $app.querySelector('.toast'); if (o) o.remove(); $app.append(h('div', { class: 'toast', role: 'status' }, h('div', { class: bad ? 'bad' : '', text: t }))); clearTimeout(toastT); toastT = setTimeout(() => { const x = $app.querySelector('.toast'); if (x) x.remove(); }, bad ? 5200 : 2600); }
+  function toast(t, bad) { const o = $app.querySelector('.toast'); if (o) o.remove(); ($app.querySelector('.vw.rot') || $app).append(h('div', { class: 'toast', role: 'status' }, h('div', { class: bad ? 'bad' : '', text: t }))); clearTimeout(toastT); toastT = setTimeout(() => { const x = $app.querySelector('.toast'); if (x) x.remove(); }, bad ? 5200 : 2600); }
   const fail = (e) => { buzz(60); toast(e.message, true); };
 
   // ---------- giao diện: chủ đề, cỡ chữ, bàn phím ảo ----------
@@ -314,7 +314,7 @@
     }
   }
   const toEnd = () => { const X = C; X.sc.scrollTop = X.sc.scrollHeight; requestAnimationFrame(() => { if (C === X && X.stick) X.sc.scrollTop = X.sc.scrollHeight; }); };
-  function bubble(i, wait) { const c = h('div', { class: 'cl', text: i.x || '' }), e = h('div', { class: 'u' + (wait ? ' wait' : '') }, i.img ? h('div', { class: 'img' }, I('img', 17), i.img > 1 ? i.img + ' ảnh' : 'Ảnh') : null, i.x ? c : null); requestAnimationFrame(() => { if (c.scrollHeight > c.clientHeight + 6) e.append(h('button', { class: 'btn t', style: 'min-height:36px;padding:4px 0 0', text: 'Xem hết', onclick: (ev) => { c.style.maxHeight = 'none'; ev.currentTarget.remove(); } })); }); return e; }
+  function bubble(i, wait) { let x = i.x || '', at = []; const m = /(?:^|\n\n)Tệp đính kèm:\n((?:- .+(?:\n|$))+)$/.exec(x); if (m) { x = x.slice(0, m.index); at = m[1].trim().split('\n').map((l) => l.slice(2)); } const c = h('div', { class: 'cl', text: x }), e = h('div', { class: 'u' + (wait ? ' wait' : '') }, at.map((p) => h('div', { class: 'img' }, I('file', 17), h('span', { class: 'el', text: base(p) }))), i.img ? h('div', { class: 'img' }, I('img', 17), i.img > 1 ? i.img + ' ảnh' : 'Ảnh') : null, x ? c : null); requestAnimationFrame(() => { if (c.scrollHeight > c.clientHeight + 6) e.append(h('button', { class: 'btn t', style: 'min-height:36px;padding:4px 0 0', text: 'Xem hết', onclick: (ev) => { c.style.maxHeight = 'none'; ev.currentTarget.remove(); } })); }); return e; }
   function answer(i) { const p = split(i.x); if (!p.t && !p.lark) return null; const e = h('div', { class: 'a' }); md(e, p.t); if (p.lark) e.append(h('p', { class: 'mut', text: `Có tin Lark soạn sẵn${p.lark.trim() ? ' cho ' + p.lark : ''}, đang chờ bạn bấm gửi trên máy tính.` })); return { el: e, nx: p.nx }; }
   function group(g, res, live) {
     const bad = g.filter((t) => (res.get(t.id) || {}).ok === false).length, last = g[g.length - 1], id = g[0].id, open = C.exp && C.exp.has(id);
@@ -391,13 +391,15 @@
   const EH = { low: 'Trả lời nhanh, ít suy nghĩ.', medium: 'Việc thường ngày.', high: 'Suy nghĩ kỹ, hợp việc code.', xhigh: 'Việc khó, chậm hơn và tốn hơn.', max: 'Kỹ nhất, tốn giới hạn nhiều nhất.' };
   // o: { m, e } — đổi tới đâu gọi on() tới đó
   function tune(o, on) {
-    const all = H.opt.models, main = all.filter((x) => !x.old), few = main.length <= 4 && all.length === main.length;
+    const all = H.opt.models, main = all.filter((x) => !x.old), few = main.length <= 5, old = few ? all.filter((x) => x.old) : [];
     const mh = h('div', { class: 'hint' }), eh = h('div', { class: 'hint' }), ok = (e) => { const x = optOf(o.m); return !x || !x.e || x.e.includes(e); };
-    const ms = h('div', { class: few ? 'seg' : 'dirs', role: 'group', 'aria-label': 'Model' }, all.map((x) => h('button', { class: few ? '' : 'chip', 'data-v': x.v, text: x.n, onclick: () => { o.m = x.v; if (!ok(o.e)) { const L = H.opt.efforts.filter(ok); if (L.length) o.e = L[L.length - 1]; } paint(); on(); } })));
+    const ms = h('div', { class: few ? 'seg' + (main.length > 4 ? ' e5' : '') : 'dirs', role: 'group', 'aria-label': 'Model' }, (few ? main : all).map((x) => h('button', { class: few ? '' : 'chip', 'data-v': x.v, text: x.n, onclick: () => pick(x.v) })));
+    const ob = h('div', { class: 'dirs', role: 'group', 'aria-label': 'Model khác', style: old.some((x) => x.v === o.m) ? '' : 'display:none' }, old.map((x) => h('button', { class: 'chip', 'data-v': x.v, text: x.n, onclick: () => pick(x.v) }))), ot = old.length ? h('button', { class: 'btn t', style: 'min-height:40px;padding:4px 2px', text: `Model khác (${old.length})`, onclick: () => { ob.style.display = ob.style.display ? '' : 'none'; } }) : null;
     const es = h('div', { class: 'seg e5', role: 'group', 'aria-label': 'Effort' }, H.opt.efforts.map((v) => h('button', { 'data-v': v, text: EL[v] || v, onclick: () => { o.e = v; paint(); on(); } })));
-    const paint = () => { for (const [g, v] of [[ms, o.m], [es, o.e]]) for (const b of g.children) { const y = b.dataset.v === v; b.classList.toggle('on', y); b.setAttribute('aria-pressed', y); } for (const b of es.children) b.disabled = !ok(b.dataset.v); const x = optOf(o.m); mh.textContent = (x && x.d) || ''; eh.textContent = noEff(o.m) ? 'Model này không có mức Effort.' : EH[o.e] || ''; };
+    const pick = (v) => { o.m = v; if (!ok(o.e)) { const L = H.opt.efforts.filter(ok); if (L.length) o.e = L[L.length - 1]; } paint(); on(); };
+    const paint = () => { for (const [g, v] of [[ms, o.m], [ob, o.m], [es, o.e]]) for (const b of g.children) { const y = b.dataset.v === v; b.classList.toggle('on', y); b.setAttribute('aria-pressed', y); } for (const b of es.children) b.disabled = !ok(b.dataset.v); const x = optOf(o.m); mh.textContent = (x && x.d) || ''; eh.textContent = noEff(o.m) ? 'Model này không có mức Effort.' : EH[o.e] || ''; };
     paint(); if (!few) requestAnimationFrame(() => { const x = ms.querySelector('.on'); if (x) ms.scrollLeft = x.offsetLeft - ms.clientWidth / 2 + x.offsetWidth / 2; });
-    return [h('div', { class: 'lb', text: 'Model' }), ms, mh, h('div', { class: 'lb', text: 'Effort' }), es, eh];
+    return [h('div', { class: 'lb', text: 'Model' }), ms, mh, ot, ob, h('div', { class: 'lb', text: 'Effort' }), es, eh];
   }
   // tắt "duyệt từ điện thoại" trên máy tính thì cũng không nới quyền từ đây được
   const modeList = () => H.opt.modes.filter((m) => H.perm !== false || m.v === 'default' || m.v === 'plan');
@@ -416,7 +418,7 @@
     ok.onclick = async () => {
       const text = ta.value.trim(), t0 = ok.textContent; ok.disabled = true; ok.textContent = 'Đang mở session…';
       try {
-        const r = await api('new', { dir: o.d, text, imgs: X.imgs, model: o.m, effort: o.e, ...(o.q ? { mode: o.q } : {}) }); LS.set('draft.new', ''); LS.set('last', { m: o.m, e: o.e, d: o.d, q: o.q === 'bypassPermissions' ? '' : o.q }); closeSheet();
+        const r = await api('new', { dir: o.d, text, imgs: X.imgs, model: o.m, effort: noEff(o.m) ? undefined : o.e, ...(o.q ? { mode: o.q } : {}) }); LS.set('draft.new', ''); LS.set('last', { m: o.m, e: o.e, d: o.d, q: o.q === 'bypassPermissions' ? '' : o.q }); closeSheet();
         C = { sid: r.sid, items: null, stick: true, live: null, pend: text || X.imgs.length ? [{ k: 'u', x: text, img: X.imgs.length, first: true }] : [] }; go('#/s/' + r.sid);
       } catch (e) { ok.disabled = false; ok.textContent = t0; fail(e); }
     };

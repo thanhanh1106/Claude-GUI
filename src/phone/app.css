@@ -160,7 +160,7 @@ p { margin: 0; }
 .snd.stop { background: var(--text); color: var(--bg); }
 .snd.sure { width: 92px; background: var(--err); color: var(--bg); }
 .snd:disabled { background: var(--surface-2); color: var(--faint); opacity: 1; }
-.ims { display: flex; gap: 8px; padding: 2px 4px 9px; overflow-x: auto; }
+.ims { display: flex; gap: 8px; padding: 8px 8px 9px 4px; overflow-x: auto; }
 .ims > div { position: relative; flex: none; } .ims img { width: 62px; height: 62px; object-fit: cover; border-radius: 12px; display: block; }
 .ims button { position: absolute; top: -7px; right: -7px; width: 28px; height: 28px; border-radius: 50%; background: var(--text); color: var(--bg); display: grid; place-items: center; border: 2px solid var(--bg); }
 

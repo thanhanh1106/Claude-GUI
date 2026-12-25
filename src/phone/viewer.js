@@ -58,7 +58,7 @@ window.CGViewer = (X) => {
     if (f.k === 'html' && !o.src) return html(f, v);
     const foot = (...k) => el.append(h('div', { class: 'ft2' }, k)), say = h('button', { class: 'btn', onclick: () => comment(f) }, I('say', 20), 'Góp ý'), yes = h('button', { class: 'btn p', onclick: () => approve(f) }, I('check', 20, 2.2), 'Duyệt');
     const put = (i, l, fn) => { const b = act(i, l, fn); acts.append(b); return b; };
-    if (f.k === 'md') { let z = +(localStorage.getItem('cg.mdz') || 1); const d = h('div', { class: 'doc a' }); X.md(d, f.text, f); d.style.fontSize = z + 'em'; body.replaceChildren(d, f.cut ? note(f) : ''); put('aa', 'Cỡ chữ', () => { z = z >= 1.29 ? 0.9 : Math.round((z + 0.2) * 10) / 10; d.style.fontSize = z + 'em'; try { localStorage.setItem('cg.mdz', z); } catch {} }); put('dl', 'Lưu về điện thoại', () => save(f)); foot(say, yes); }
+    if (f.k === 'md' && !o.src) { let z = +(localStorage.getItem('cg.mdz') || 1); const d = h('div', { class: 'doc a' }); X.md(d, f.text, f); d.style.fontSize = z + 'em'; body.replaceChildren(d, f.cut ? note(f) : ''); put('aa', 'Cỡ chữ', () => { z = z >= 1.29 ? 0.9 : Math.round((z + 0.2) * 10) / 10; d.style.fontSize = z + 'em'; try { localStorage.setItem('cg.mdz', z); } catch {} }); put('dl', 'Lưu về điện thoại', () => save(f)); foot(say, yes); }
     else if (f.k === 'pdf') { put('zoom', 'Phóng to', () => v.zoom && v.zoom()); put('dl', 'Lưu về điện thoại', () => save(f)); foot(say, yes); pdf(f, v, body, bad); }
     else if (f.k === 'img') { const im = h('img', { src: `/api/raw?sid=${X.sid()}&p=${encodeURIComponent(f.p)}`, alt: f.n }), w = h('div', { class: 'pim' }, im), z = () => { const on = w.classList.toggle('big'); if (on) { body.scrollLeft = (body.scrollWidth - body.clientWidth) / 2; body.scrollTop = (body.scrollHeight - body.clientHeight) / 2; } }; im.onclick = z; im.onerror = () => bad('Điện thoại không đọc được ảnh này.'); body.replaceChildren(w); put('zoom', 'Phóng to', z); put('dl', 'Lưu về điện thoại', () => save(f)); foot(say, yes); }
     else if (f.k === 'vid' || f.k === 'aud') { body.replaceChildren(h('div', { class: 'pim' }, h(f.k === 'vid' ? 'video' : 'audio', { src: f.u, controls: true, playsinline: true, preload: 'metadata' }))); put('dl', 'Lưu về điện thoại', () => save(f)); foot(say, yes); }
@@ -66,7 +66,7 @@ window.CGViewer = (X) => {
     else {
       let mode = o.diff ? 'diff' : 'src'; const canDiff = f.add != null;
       const src = () => { const L = f.text.split('\n'), max = 5000, d = h('div', { class: 'src' }); L.slice(0, max).forEach((l) => d.append(h('div', { text: l.replace(/\r$/, '') || ' ' }))); body.replaceChildren(d, L.length > max || f.cut ? note(f) : ''); if (f.line && d.children[f.line - 1]) { const x = d.children[f.line - 1]; x.className = 'on'; requestAnimationFrame(() => { body.scrollTop = Math.max(0, x.offsetTop - body.clientHeight / 3); }); } };
-      const paint = () => { ttl.lastChild.textContent = mode === 'diff' ? `Các lần sửa, ${dl(f)}` : f.k === 'html' ? 'Mã nguồn' : `Cả tệp${canDiff ? ', ' + dl(f) : ''}`; if (sw) sw.classList.toggle('on', mode === 'diff'); if (mode === 'diff') diff(f, body, bad); else src(); };
+      const paint = () => { ttl.lastChild.textContent = mode === 'diff' ? `Các lần sửa, ${dl(f)}` : f.k === 'html' && !canDiff ? 'Mã nguồn' : `Cả tệp${canDiff ? ', ' + dl(f) : ''}`; if (sw) sw.classList.toggle('on', mode === 'diff'); if (mode === 'diff') diff(f, body, bad); else src(); };
       const sw = canDiff ? put('diff', 'Chỉ xem chỗ đã sửa', () => { mode = mode === 'diff' ? 'src' : 'diff'; body.scrollTop = 0; paint(); }) : null; put('dl', 'Lưu về điện thoại', () => save(f)); foot(say); paint();
     }
   }
@@ -95,10 +95,10 @@ window.CGViewer = (X) => {
   // ---------- PDF: điện thoại không xem được PDF trong khung nên tự vẽ từng trang ----------
   let lib = null;
   async function pdf(f, v, body, bad) {
-    let doc; const old = () => bad(h('span', {}, 'Trình duyệt này quá cũ để đọc PDF tại đây. ', h('a', { href: f.u, target: '_blank', rel: 'noopener', text: 'Mở bằng trình đọc của điện thoại' })));
+    let doc, task; const old = () => bad(h('span', {}, 'Trình duyệt này quá cũ để đọc PDF tại đây. ', h('a', { href: f.u, target: '_blank', rel: 'noopener', text: 'Mở bằng trình đọc của điện thoại' })));
     try { lib = lib || (await import('/pdfjs/pdf.min.mjs')); lib.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs'; } catch { return old(); }
-    try { doc = await lib.getDocument({ url: f.u, cMapUrl: '/pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: '/pdfjs/fonts/', wasmUrl: '/pdfjs/wasm/', useWasm: false, enableXfa: false }).promise; } catch (e) { return V === v && bad(e && e.name === 'PasswordException' ? 'PDF này có mật khẩu, hãy mở trên máy tính.' : 'Tệp PDF này bị hỏng hoặc chưa ghi xong.'); }
-    v.off = () => { io.disconnect(); doc.destroy().catch(() => {}); }; const io = new IntersectionObserver((es) => { for (const e of es) { const P = e.target._p; P.on = e.isIntersecting; if (P.on) draw(P); else if (P.cv && Math.abs(P.i - now) > 4) { P.cv.width = 0; P.cv.remove(); P.cv = null; P.k = 0; } } }, { root: body, rootMargin: '700px 0px' });
+    try { task = lib.getDocument({ url: f.u, cMapUrl: '/pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: '/pdfjs/fonts/', wasmUrl: '/pdfjs/wasm/', useWasm: false, enableXfa: false }); doc = await task.promise; } catch (e) { return V === v && bad(e && e.name === 'PasswordException' ? 'PDF này có mật khẩu, hãy mở trên máy tính.' : 'Tệp PDF này bị hỏng hoặc chưa ghi xong.'); }
+    v.off = () => { io.disconnect(); task.destroy().catch(() => {}); }; const io = new IntersectionObserver((es) => { for (const e of es) { const P = e.target._p; P.on = e.isIntersecting; if (P.on) draw(P); else if (P.cv && Math.abs(P.i - now) > 4) { P.cv.width = 0; P.cv.remove(); P.cv = null; P.k = 0; } } }, { root: body, rootMargin: '700px 0px' });
     if (V !== v) return v.off();
     const first = await doc.getPage(1), v1 = first.getViewport({ scale: 1 }), box = h('div', { class: 'pdf' }), num = h('div', { class: 'pgn' }), Ps = []; let z = 1, now = 1;
     for (let i = 1; i <= doc.numPages; i++) { const el = h('div', { class: 'p', style: `aspect-ratio:${v1.width}/${v1.height}` }), P = { i, el, cv: null, k: 0, on: false }; el._p = P; Ps.push(P); box.append(el); }

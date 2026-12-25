@@ -34,7 +34,7 @@
   const eff = (m, e) => e || A().defaultEffort(m);
   // danh sách cho điện thoại chọn
   function options() {
-    const st = S().settings || {}, md = A().models().slice(0, 24).map((m) => ({ v: m.value, n: m.value === 'default' ? 'Mặc định' : cut(m.displayName || m.value, 40), d: cut(m.value === 'default' ? `Theo cài đặt trên máy tính: ${A().modelLabel('default')}` : String(m.description || '').replace(/^.*?·\s*/, ''), 110), e: (A().modelInfo(m.value) || {}).supportedEffortLevels || null, old: /^claude-/.test(m.value) ? 1 : 0 }));
+    const st = S().settings || {}, md = A().models().slice(0, 24).map((m) => ({ v: m.value, n: m.value === 'default' ? 'Mặc định' : cut(m.displayName || m.value, 40), d: cut(m.value === 'default' ? `Theo cài đặt trên máy tính: ${A().modelLabel('default')}` : String(m.description || '').replace(/^.*?·\s*/, ''), 110), e: (A().modelInfo(m.value) || {}).supportedEffortLevels || (S().info && (S().info.models || []).length ? [] : null), old: /^claude-/.test(m.value) ? 1 : 0 }));
     return { models: md, modes: modesOk().map((m) => ({ v: m.v, n: m.label, d: m.desc, x: m.danger ? 1 : 0 })), efforts: EFFORTS.map((e) => e.v), m: st.model || 'default', e: eff(st.model || 'default', st.effort) };
   }
   const prefOf = (it, c) => { const st = S().settings || {}, pf = c || A().sessPrefOf(it.id) || {}, m = pf.model || st.model || 'default', x = c ? A().ctxPct(c) : 0; return { m, mn: cut(A().modelLabel(m), 40), e: eff(m, pf.effort || (c ? '' : st.effort)), q: modeNow(c, it.cwd), ...(x ? { cx: Math.round(x * 100) } : {}) }; };
@@ -106,7 +106,7 @@
     if (op === 'chat') {
       const it = A().sessionItems(true).find((x) => x.id === d.sid), c = convNow(d.sid);
       if (!it && !c) return { ok: false, error: 'Không còn session này trên máy tính' };
-      return { ok: true, sid: d.sid, title: (c && c.title) || (it && it.title) || '', dir: (c && c.cwd) || (it && it.cwd) || '', busy: !!(c && c.busy), ...prefOf(it || { id: d.sid, cwd: c.cwd }, c) };
+      return { ok: true, sid: d.sid, title: (c && c.title) || (it && it.title) || 'Session mới', dir: (c && c.cwd) || (it && it.cwd) || '', busy: !!(c && c.busy), ...prefOf(it || { id: d.sid, cwd: c.cwd }, c) };
     }
     // tìm: tên việc (mọi session) rồi tới nội dung chat; chỉ trả session đang có trong danh sách của máy này
     if (op === 'find') {
