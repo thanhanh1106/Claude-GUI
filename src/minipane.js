@@ -43,7 +43,7 @@
   function label(p) {
     if (p.kind === 'term') return ($('#term-title') && $('#term-title').textContent) || 'Terminal';
     const t = CG.viewer && CG.viewer.state && CG.viewer.state.cur;
-    if (!t) return 'Khung xem';
+    if (!t) return 'Preview';
     return t.kind === 'web' ? (t.title || t.url || 'Trang web') : t.kind === 'panel' ? t.label : String(t.path || '').split(/[\\/]/).pop();
   }
   function shrink(p) {

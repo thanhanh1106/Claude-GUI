@@ -110,7 +110,7 @@ module.exports = ({ ipcMain, app, net, dialog, getWin, run, runCli, getSettings,
     if (has(d, 'themes') || /theme/i.test((entry && entry.category) || '')) t.push('theme');
     if (has(d, 'skills') || fs.existsSync(path.join(d, 'SKILL.md')) || (man && man.skills)) t.push('skill');
     if (has(d, 'commands') || (man && man.commands)) t.push('lệnh');
-    if (has(d, 'agents') || (man && man.agents)) t.push('tác tử');
+    if (has(d, 'agents') || (man && man.agents)) t.push('agent');
     if (fs.existsSync(path.join(d, '.mcp.json')) || (man && man.mcpServers)) t.push('MCP');
     if (fs.existsSync(path.join(d, '.lsp.json')) || (man && man.lspServers)) t.push('LSP');
     return t;

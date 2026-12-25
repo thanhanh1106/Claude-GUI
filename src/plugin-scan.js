@@ -7,7 +7,7 @@ const NAME_RE = /^[A-Za-z0-9][\w.-]{0,80}$/, REPO_RE = /^[A-Za-z0-9][\w-]{0,38}\
 const OFFICIAL = { 'claude-plugins-official': 'anthropics/claude-plugins-official' };
 // github.com/<đây>/… không phải tên người dùng
 const NOT_OWNER = new Set('topics features sponsors orgs about login join marketplace collections trending search settings explore apps enterprise pricing security site contact customer-stories readme new notifications user-attachments assets stars users codespaces copilot'.split(' '));
-const KIND = { mcp_server: 'MCP', skill: 'skill', command: 'lệnh', hook: 'hook', agent: 'tác tử', lsp_server: 'LSP', theme: 'theme', mod: 'mod' };
+const KIND = { mcp_server: 'MCP', skill: 'skill', command: 'lệnh', hook: 'hook', agent: 'agent', lsp_server: 'LSP', theme: 'theme', mod: 'mod' };
 const MAX_REPOS = 400;
 
 module.exports = ({ net }) => {

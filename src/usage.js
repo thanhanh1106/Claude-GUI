@@ -125,10 +125,10 @@
       const save = s.cost - s.asSonnet;
       view.append(
         h('div', { class: 'us-tiles' },
-          tile('Chi phí quy đổi (giá API)', usd(s.cost), `${s.turns} lượt · ${Object.keys(s.sessions).length} phiên`),
+          tile('Chi phí quy đổi (giá API)', usd(s.cost), `${s.turns} turn · ${Object.keys(s.sessions).length} session`),
           tile('Token', fmtTok(totTok), `vào ${fmtTok(s.tok.i)} · ra ${fmtTok(s.tok.o)} · cache đọc ${fmtTok(s.tok.cr)}`),
           tile('Nếu phần Opus/Fable chạy bằng Sonnet', usd(s.asSonnet), s.heavy > 0 ? `rẻ hơn ${usd(save)} (${Math.round((save / Math.max(s.cost, 1e-9)) * 100)}%) — chất lượng có thể khác` : 'Chưa dùng Opus/Fable')),
-        h('div', { class: 'us-note', text: 'Gói Max/Pro không trừ tiền theo số này — đây là chi phí quy đổi theo giá API để so sánh mức dùng giữa các model, dự án và phiên. Số liệu chỉ tính các lượt chạy qua Claude GUI trên máy này (từ bản 1.16.0).' }),
+        h('div', { class: 'us-note', text: 'Gói Max/Pro không trừ tiền theo số này — đây là chi phí quy đổi theo giá API để so sánh mức dùng giữa các model, dự án và session. Số liệu chỉ tính các turn chạy qua Claude GUI trên máy này (từ bản 1.16.0).' }),
       );
       if (days > 1) view.append(h('div', { class: 'us-sec', text: 'Theo ngày' }), dayChart(s.perDay));
       const models = Object.values(s.models).sort((a, b) => b.c - a.c);
@@ -137,17 +137,17 @@
         h('thead', {}, h('tr', {}, ...['Model', 'Vào', 'Ra', 'Cache đọc', 'Cache ghi', 'Chi phí', 'Nếu Sonnet', ''].map((t) => h('th', { text: t })))),
         h('tbody', {}, ...models.map((x) => h('tr', {},
           h('td', { text: prettyModel(x.name) }), h('td', { text: fmtTok(x.i) }), h('td', { text: fmtTok(x.o) }), h('td', { text: fmtTok(x.cr) }), h('td', { text: fmtTok(x.cw) }),
-          h('td', { class: 'num', text: usd(x.c) }), h('td', { class: 'num muted', text: x.fam === 'opus' || x.fam === 'fable' ? usd(priceOf(x, 'sonnet')) : '—' }), h('td', { class: 'us-bc' }, bar(x.c / maxM)))))) : h('div', { class: 'us-empty', text: 'Chưa có lượt nào trong khoảng này.' }));
+          h('td', { class: 'num', text: usd(x.c) }), h('td', { class: 'num muted', text: x.fam === 'opus' || x.fam === 'fable' ? usd(priceOf(x, 'sonnet')) : '—' }), h('td', { class: 'us-bc' }, bar(x.c / maxM)))))) : h('div', { class: 'us-empty', text: 'Chưa có turn nào trong khoảng này.' }));
       const projs = Object.values(s.projects).sort((a, b) => b.c - a.c).slice(0, 12);
       const maxP = Math.max(...projs.map((x) => x.c), 1e-9);
       if (projs.length) view.append(h('div', { class: 'us-sec', text: 'Theo dự án' }), h('table', { class: 'us-tab-t' },
-        h('thead', {}, h('tr', {}, ...['Dự án', 'Phiên', 'Lượt', 'Chi phí', ''].map((t) => h('th', { text: t })))),
+        h('thead', {}, h('tr', {}, ...['Dự án', 'Session', 'Turn', 'Chi phí', ''].map((t) => h('th', { text: t })))),
         h('tbody', {}, ...projs.map((x) => h('tr', { title: x.cwd || '' }, h('td', { text: basename(x.cwd) || '(không rõ)' }), h('td', { text: String(x.sess.size) }), h('td', { text: String(x.n) }), h('td', { class: 'num', text: usd(x.c) }), h('td', { class: 'us-bc' }, bar(x.c / maxP)))))));
       const sess = Object.values(s.sessions).sort((a, b) => b.c - a.c).slice(0, 10);
-      if (sess.length) view.append(h('div', { class: 'us-sec', text: 'Phiên tốn nhất' }), h('table', { class: 'us-tab-t' },
-        h('thead', {}, h('tr', {}, ...['Phiên', 'Dự án', 'Model', 'Lượt', 'Token', 'Chi phí'].map((t) => h('th', { text: t })))),
+      if (sess.length) view.append(h('div', { class: 'us-sec', text: 'Session tốn nhất' }), h('table', { class: 'us-tab-t' },
+        h('thead', {}, h('tr', {}, ...['Session', 'Dự án', 'Model', 'Turn', 'Token', 'Chi phí'].map((t) => h('th', { text: t })))),
         h('tbody', {}, ...sess.map((x) => {
-          const tr = h('tr', { class: 'us-click', title: 'Mở phiên này' }, h('td', { text: x.t || x.sid.slice(0, 8) }), h('td', { text: basename(x.cwd) }), h('td', { text: [...x.fams].map((f) => (PRICE[f] || { label: f }).label).join(', ') }), h('td', { text: String(x.n) }), h('td', { text: fmtTok(x.tok) }), h('td', { class: 'num', text: usd(x.c) }));
+          const tr = h('tr', { class: 'us-click', title: 'Mở session này' }, h('td', { text: x.t || x.sid.slice(0, 8) }), h('td', { text: basename(x.cwd) }), h('td', { text: [...x.fams].map((f) => (PRICE[f] || { label: f }).label).join(', ') }), h('td', { text: String(x.n) }), h('td', { text: fmtTok(x.tok) }), h('td', { class: 'num', text: usd(x.c) }));
           tr.onclick = () => { if (CG.app && CG.app.openSession) { m.close(); CG.app.openSession({ id: x.sid, cwd: x.cwd, title: x.t }); } };
           return tr;
         }))));

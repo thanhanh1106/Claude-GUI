@@ -299,15 +299,15 @@
 
   // ---------- Hằng số ----------
   const MODES = [
-    { v: 'default', label: 'Hỏi trước', desc: 'Hỏi trước khi sửa tệp và chạy lệnh', icon: 'hand', cls: '' },
-    { v: 'acceptEdits', label: 'Tự chấp nhận sửa', desc: 'Tự động chấp nhận sửa tệp và các lệnh tệp phổ biến', icon: 'edit', cls: 'edits' },
-    { v: 'plan', label: 'Lập kế hoạch', desc: 'Khám phá và đề xuất kế hoạch, không sửa mã nguồn', icon: 'map', cls: 'plan' },
-    { v: 'auto', label: 'Tự động', desc: 'Bộ phân loại chạy nền tự kiểm tra từng thao tác', icon: 'sparkles', cls: 'auto' },
-    { v: 'bypassPermissions', label: 'Bỏ qua quyền', desc: 'Không hỏi gì cả — chỉ dùng khi bạn hoàn toàn tin tưởng', icon: 'zap', cls: 'warn', danger: true },
+    { v: 'default', label: 'Ask', desc: 'Hỏi trước khi sửa tệp và chạy lệnh', icon: 'hand', cls: '' },
+    { v: 'acceptEdits', label: 'Accept edits', desc: 'Tự động chấp nhận sửa tệp và các lệnh tệp phổ biến', icon: 'edit', cls: 'edits' },
+    { v: 'plan', label: 'Plan mode', desc: 'Khám phá và đề xuất plan, không sửa mã nguồn', icon: 'map', cls: 'plan' },
+    { v: 'auto', label: 'Auto', desc: 'Bộ phân loại chạy nền tự kiểm tra từng thao tác', icon: 'sparkles', cls: 'auto' },
+    { v: 'bypassPermissions', label: 'Bypass permissions', desc: 'Không hỏi gì cả — chỉ dùng khi bạn hoàn toàn tin tưởng', icon: 'zap', cls: 'warn', danger: true },
   ];
   const EFFORTS = [
-    { v: 'low', label: 'Thấp' }, { v: 'medium', label: 'Vừa' }, { v: 'high', label: 'Cao' },
-    { v: 'xhigh', label: 'Rất cao' }, { v: 'max', label: 'Tối đa' },
+    { v: 'low', label: 'Low' }, { v: 'medium', label: 'Medium' }, { v: 'high', label: 'High' },
+    { v: 'xhigh', label: 'Extra high' }, { v: 'max', label: 'Max' },
   ];
   const effortLabel = (v) => (EFFORTS.find((e) => e.v === v) || {}).label || v;
 
@@ -316,8 +316,8 @@
     Read: ['file', 'Đọc'], Write: ['filePlus', 'Ghi tệp'], Edit: ['edit', 'Sửa'], MultiEdit: ['edit', 'Sửa'], NotebookEdit: ['edit', 'Sửa notebook'],
     Glob: ['search', 'Tìm tệp'], Grep: ['search', 'Tìm kiếm'], LS: ['folder', 'Liệt kê'],
     WebFetch: ['globe', 'Tải trang'], WebSearch: ['globe', 'Tìm trên web'],
-    Task: ['bot', 'Tác tử phụ'], Agent: ['bot', 'Tác tử phụ'], TodoWrite: ['todo', 'Danh sách việc'],
-    Skill: ['sparkles', 'Kỹ năng'], AskUserQuestion: ['help', 'Câu hỏi'], ExitPlanMode: ['map', 'Kế hoạch'], EnterPlanMode: ['map', 'Lập kế hoạch'],
+    Task: ['bot', 'Subagent'], Agent: ['bot', 'Subagent'], TodoWrite: ['todo', 'Danh sách việc'],
+    Skill: ['sparkles', 'Kỹ năng'], AskUserQuestion: ['help', 'Câu hỏi'], ExitPlanMode: ['map', 'Plan'], EnterPlanMode: ['map', 'Plan mode'],
     ToolSearch: ['search', 'Nạp công cụ'], Monitor: ['eye', 'Theo dõi'],
   };
   function toolMeta(name) {
@@ -484,7 +484,7 @@
       case 'TodoWrite': f.append(todoView(inp.todos)); break;
       case 'ExitPlanMode': f.append(mdEl(inp.plan || '')); break;
       case 'Task': case 'Agent':
-        f.append(h('div', { class: 'lbl', text: 'Yêu cầu cho tác tử' }), preBlock(inp.prompt || '', '', 3000));
+        f.append(h('div', { class: 'lbl', text: 'Yêu cầu cho agent' }), preBlock(inp.prompt || '', '', 3000));
         break;
       case 'WebFetch': f.append(preBlock(`${inp.url}\n\n${inp.prompt || ''}`.trim())); break;
       case 'Read': f.append(preBlock(inp.file_path || '')); break;
@@ -532,7 +532,7 @@
   function suggestionLabel(sugs) {
     const s = sugs && sugs[0];
     if (!s) return '';
-    if (s.type === 'setMode') return s.mode === 'acceptEdits' ? 'Cho phép mọi chỉnh sửa trong phiên' : `Chuyển sang chế độ ${s.mode}`;
+    if (s.type === 'setMode') return s.mode === 'acceptEdits' ? 'Cho phép mọi chỉnh sửa trong session' : `Chuyển sang chế độ ${s.mode}`;
     if (s.type === 'addRules' || s.type === 'replaceRules') {
       const r = (s.rules || [])[0];
       if (r) return `Luôn cho phép ${r.toolName}${r.ruleContent ? `(${r.ruleContent})` : ''}`;

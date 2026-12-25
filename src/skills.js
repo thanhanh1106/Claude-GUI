@@ -62,7 +62,7 @@
       h('button', { class: 'btn primary sm', onclick: () => editor(null) }, icon('plus', 14), 'Skill mới'),
       h('button', { class: 'icon-btn sm', title: 'Đọc lại', html: svg('refresh', 15), onclick: () => { U.usage = null; load(true); } }),
       h('div', { class: 'spacer' }),
-      h('span', { class: 'skp-scope', title: 'Skill của dự án lấy theo thư mục của phiên đang mở' }, 'Dự án: ', h('code', { text: U.cwd || '(chưa mở phiên)' })),
+      h('span', { class: 'skp-scope', title: 'Skill của dự án lấy theo thư mục của session đang mở' }, 'Dự án: ', h('code', { text: U.cwd || '(chưa mở session)' })),
       h('button', { class: 'icon-btn', title: 'Đóng (Esc)', html: svg('x', 16), onclick: closePage })));
     U.listEl = h('div', { class: 'skp-items' });
     const search = h('input', { type: 'text', class: 'text-input', placeholder: 'Tìm theo tên / mô tả…', value: U.q, spellcheck: false });
@@ -119,8 +119,8 @@
     const acts = h('div', { class: 'skp-acts' },
       it.ro ? h('button', { class: 'btn sm', onclick: () => copyToMe(it) }, icon('copy', 13), 'Sao chép thành skill cá nhân để sửa')
         : h('button', { class: 'btn primary sm', onclick: () => editor(it) }, icon('pencil', 13), 'Sửa'),
-      h('button', { class: 'btn sm', title: `Chèn ${call} vào ô chat của phiên đang mở`, onclick: () => useNow(it) }, icon('play', 13), 'Dùng trong phiên đang mở'),
-      h('button', { class: 'btn sm', onclick: () => { closePage(); CG.viewer && CG.viewer.openFile(it.file); } }, icon('file', 13), 'Mở ở khung xem'),
+      h('button', { class: 'btn sm', title: `Chèn ${call} vào ô chat của session đang mở`, onclick: () => useNow(it) }, icon('play', 13), 'Dùng trong session đang mở'),
+      h('button', { class: 'btn sm', onclick: () => { closePage(); CG.viewer && CG.viewer.openFile(it.file); } }, icon('file', 13), 'Mở ở Preview'),
       h('button', { class: 'btn sm', onclick: () => api.showItem(it.file) }, icon('folderOpen', 13), 'Thư mục'),
       it.ro ? null : h('button', { class: 'btn sm ghost skp-del', onclick: () => del(it) }, icon('trash', 13), 'Xoá'));
     m.append(
@@ -146,7 +146,7 @@
   }
   function useNow(it) {
     const c = S().active;
-    if (!c) return toast('Chưa mở phiên nào.', true);
+    if (!c) return toast('Chưa mở session nào.', true);
     closePage();
     const inp = $('#input');
     inp.value = `/${it.name} ` + inp.value.replace(/^\/\S+\s*/, '');
@@ -275,7 +275,7 @@
       const r = await api.skSave(isNew ? { isNew: true, name, scope: rMe.checked ? 'me' : 'proj', cwd: U.cwd, text, copyFrom: E.pre && E.pre.copyFrom } : { file: it.file, text });
       save.disabled = false;
       if (!r.ok) return toast('Không lưu được: ' + r.error, true);
-      toast(isNew ? `Đã tạo skill — phiên mở sau gọi được /${name}.` : 'Đã lưu.');
+      toast(isNew ? `Đã tạo skill — session mở sau gọi được /${name}.` : 'Đã lưu.');
       dirty = false;
       U.edit = null;
       U.sel = r.file;
@@ -285,13 +285,13 @@
     cancel.onclick = async () => { if (dirty && !(await confirmDialog('Bỏ thay đổi?', 'Những gì bạn vừa sửa chưa được lưu.', 'Bỏ', true))) return; U.edit = null; renderList(); view(); };
     m.append(
       h('h2', { class: 'skp-title', text: isNew ? (E.pre ? 'Sao chép thành skill cá nhân' : 'Skill mới') : 'Sửa · ' + (it.kind === 'command' ? '/' : '') + it.name }),
-      h('div', { class: 'skp-meta' }, h('span', { text: isNew ? 'Lưu xong: các phiên mở sau gọi được ngay; phiên đang mở có thể cần mở lại mới nạp.' : it.file })),
+      h('div', { class: 'skp-meta' }, h('span', { text: isNew ? 'Lưu xong: các session mở sau gọi được ngay; session đang mở có thể cần mở lại mới nạp.' : it.file })),
       ai,
       h('div', { class: 'skp-box skp-ed' },
         h('label', { text: 'Tên' }), h('div', {}, nameIn, h('div', { class: 'skp-hint' }, 'chữ thường, số, gạch ngang — cũng là lệnh gọi tay ', callHint)),
         isNew ? h('label', { text: 'Lưu ở' }) : null,
         isNew ? h('div', { class: 'skp-radio' },
-          h('label', {}, rProj, ' Dự án ', h('code', { text: hasProj ? U.cwd.replace(/[\\/]+$/, '') + '\\.claude\\skills' : '(chưa mở phiên)' }), h('span', { class: 'muted', text: ' — commit vào repo thì đồng đội cũng có' })),
+          h('label', {}, rProj, ' Dự án ', h('code', { text: hasProj ? U.cwd.replace(/[\\/]+$/, '') + '\\.claude\\skills' : '(chưa mở session)' }), h('span', { class: 'muted', text: ' — commit vào repo thì đồng đội cũng có' })),
           h('label', {}, rMe, ' Cá nhân ', h('code', { text: '~\\.claude\\skills' }), h('span', { class: 'muted', text: ' — mọi dự án, chỉ máy này' }))) : null,
         h('label', { text: 'Mô tả' }), h('div', {}, desc, h('div', { class: 'skp-hint row' }, h('span', { text: 'Ghi rõ skill làm gì + "Dùng khi …" (các câu người dùng hay nói). Claude chỉ thấy mô tả này khi quyết định có dùng skill hay không.' }), cnt)),
         h('label', { text: 'Tuỳ chọn' }), h('div', { class: 'skp-radio' }, h('label', {}, manual, ' Chỉ chạy khi tôi gọi ', h('code', { text: '/tên' }), ' (Claude không tự dùng)')),

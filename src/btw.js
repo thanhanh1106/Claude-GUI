@@ -22,22 +22,22 @@
   const RULE = 'This is a side question ("/btw") asked while the main conversation continues elsewhere. Answer briefly and directly from the conversation so far and by reading files if needed. Do not modify any files and do not continue the main task — just answer the question. The main session may still be running right now: a tool call at the end of the transcript that looks interrupted or has no result is most likely still in progress in the main session (the copy you see was taken mid-turn) — describe it as "đang chạy", not as failed or interrupted. Reply in the same language as the question.';
 
   function build() {
-    const input = h('textarea', { class: 'btw-in', rows: 1, placeholder: 'Hỏi bên lề… (Enter gửi · Esc đóng)', spellcheck: 'false' });
-    const model = h('select', { class: 'btw-model', title: 'Model trả lời câu hỏi bên lề' },
-      h('option', { value: '', text: 'Theo phiên chính' }), h('option', { value: 'sonnet', text: 'Sonnet (rẻ hơn)' }), h('option', { value: 'haiku', text: 'Haiku (rẻ nhất)' }));
+    const input = h('textarea', { class: 'btw-in', rows: 1, placeholder: 'Side question… (Enter gửi · Esc đóng)', spellcheck: 'false' });
+    const model = h('select', { class: 'btw-model', title: 'Model trả lời Side question' },
+      h('option', { value: '', text: 'Theo session chính' }), h('option', { value: 'sonnet', text: 'Sonnet (rẻ hơn)' }), h('option', { value: 'haiku', text: 'Haiku (rẻ nhất)' }));
     model.value = (S().settings || {}).btwModel || '';
     model.onchange = () => { CG.saveSettings && CG.saveSettings({ btwModel: model.value }); if (B.conv && !B.conv.count) B.conv.model = model.value || (B.parent && B.parent.model) || 'default'; };
     const acts = h('div', { class: 'btw-acts hidden' },
-      h('button', { class: 'btn xs', text: 'Chèn vào chat', title: 'Đưa câu trả lời cuối vào ô nhập của phiên chính', onclick: () => { const t = lastAnswer(); if (t && CG.app) { CG.app.insertText(t); toast('Đã chèn vào ô nhập'); } } }),
-      h('button', { class: 'btn xs', text: 'Gửi vào phiên chính', title: 'Gửi câu hỏi + câu trả lời thành tin nhắn ở phiên chính (đang chạy thì Claude đọc ở bước kế tiếp)', onclick: () => { const t = lastAnswer(); if (t && B.parent) { const msg = `Ghi chú từ câu hỏi bên lề:\nHỏi: ${B.lastQ || ''}\nĐáp: ${t}`; B.parent.send(msg, msg); toast('Đã gửi vào phiên chính'); } } }),
-      h('button', { class: 'btn xs', text: 'Mở thành phiên riêng', title: 'Giữ cuộc hỏi này thành một phiên bình thường trong danh sách (đủ công cụ, hỏi tiếp thoải mái)', onclick: detach }),
+      h('button', { class: 'btn xs', text: 'Chèn vào chat', title: 'Đưa câu trả lời cuối vào ô nhập của session chính', onclick: () => { const t = lastAnswer(); if (t && CG.app) { CG.app.insertText(t); toast('Đã chèn vào ô nhập'); } } }),
+      h('button', { class: 'btn xs', text: 'Gửi vào session chính', title: 'Gửi câu hỏi + câu trả lời thành tin nhắn ở session chính (đang chạy thì Claude đọc ở bước kế tiếp)', onclick: () => { const t = lastAnswer(); if (t && B.parent) { const msg = `Ghi chú từ Side question:\nHỏi: ${B.lastQ || ''}\nĐáp: ${t}`; B.parent.send(msg, msg); toast('Đã gửi vào session chính'); } } }),
+      h('button', { class: 'btn xs', text: 'Mở thành session riêng', title: 'Giữ cuộc hỏi này thành một session bình thường trong danh sách (đủ công cụ, hỏi tiếp thoải mái)', onclick: detach }),
       h('button', { class: 'btn xs', text: 'Chép', onclick: () => { const t = lastAnswer(); if (t) { navigator.clipboard.writeText(t); toast('Đã chép câu trả lời'); } } }),
       h('span', { class: 'btw-meta' }));
     const el = h('div', { id: 'btw', class: 'hidden' },
-      h('div', { class: 'btw-head' }, icon('message', 14), h('b', { text: 'Hỏi bên lề' }), h('span', { class: 'btw-sub', text: 'đọc được phiên chính, không ghi vào đó' }), h('span', { class: 'spacer' }), model,
+      h('div', { class: 'btw-head' }, icon('message', 14), h('b', { text: 'Side question' }), h('span', { class: 'btw-sub', text: 'đọc được session chính, không ghi vào đó' }), h('span', { class: 'spacer' }), model,
         h('button', { class: 'icon-btn sm', title: 'Đóng (Esc)', html: svg('x', 13), onclick: close })),
       h('div', { class: 'btw-body' }, h('div', { id: 'btw-convs' }), h('div', { class: 'btw-empty' },
-        h('div', { text: 'Claude đọc toàn bộ phiên chính tới lúc hỏi (kể cả lượt đang chạy) để trả lời. Phiên chính không bị dừng, không bị thêm gì. Chỉ đọc — không sửa tệp, không chạy lệnh.' }),
+        h('div', { text: 'Claude đọc toàn bộ session chính tới lúc hỏi (kể cả turn đang chạy) để trả lời. Session chính không bị dừng, không bị thêm gì. Chỉ đọc — không sửa tệp, không chạy lệnh.' }),
         h('div', { class: 'btw-ctx' }),
         h('div', { class: 'btw-sugs' }, SUGS.map((q) => h('button', { class: 'btw-sug', text: q, onclick: () => ask(q) }))))),
       acts, input);
@@ -56,16 +56,16 @@
   }
   function open() {
     const p = S().active;
-    if (!p || !p.started || !p.sid || p.rs) return toast('Mở một phiên đã có hội thoại rồi mới hỏi bên lề được.', true);
+    if (!p || !p.started || !p.sid || p.rs) return toast('Mở một session đã có hội thoại rồi mới hỏi được.', true);
     if (p.btw || p.nb) return;
     if (!B.el) build();
     if (B.parent !== p) dispose(); // đổi phiên chính → bỏ cuộc hỏi bên lề cũ
     B.parent = p;
     const big = (p.ctx || 0) > 190000;
     const hk = B.model.querySelector('option[value=haiku]');
-    hk.disabled = big; hk.textContent = big ? 'Haiku — ngữ cảnh quá lớn' : 'Haiku (rẻ nhất)';
+    hk.disabled = big; hk.textContent = big ? 'Haiku — context quá lớn' : 'Haiku (rẻ nhất)';
     if (big && B.model.value === 'haiku') B.model.value = 'sonnet';
-    B.el.querySelector('.btw-ctx').textContent = (p.ctx ? `Ngữ cảnh phiên chính: ${Math.round(p.ctx / 1000)}k token · ` : '') + 'phần đã có được đọc lại từ cache nên rẻ hơn gửi mới.';
+    B.el.querySelector('.btw-ctx').textContent = (p.ctx ? `Context session chính: ${Math.round(p.ctx / 1000)}k token · ` : '') + 'phần đã có được đọc lại từ cache nên rẻ hơn gửi mới.';
     B.el.classList.remove('hidden');
     syncBtn(S().active);
     B.el.querySelector('.btw-empty').classList.toggle('hidden', !!(B.conv && B.conv.count));
@@ -90,7 +90,7 @@
     const a = sids().filter((x) => x !== c.sid);
     try { localStorage.setItem(KEY, JSON.stringify(a)); } catch {}
     api.stop(c.key);
-    const t = '💬 ' + (B.firstQ || 'Hỏi bên lề').slice(0, 60);
+    const t = '💬 ' + (B.firstQ || 'Side question').slice(0, 60);
     c.title = t;
     if (api.renameSession) await api.renameSession(c.sid, t).catch(() => {});
     if (CG.suggest && CG.suggest.linkChild && B.parent) { try { CG.suggest.linkChild(c.sid, B.parent.sid, t); } catch {} }
@@ -114,8 +114,8 @@
     b.classList.toggle('busy', !!c.busy && !on);
     b.classList.toggle('on', !!on);
     b.innerHTML = '';
-    b.append(icon('message', 14), c.busy ? h('span', { text: 'Hỏi bên lề' }) : '');
-    b.title = 'Hỏi bên lề (Ctrl+;) — hỏi về phiên này mà không làm gián đoạn';
+    b.append(icon('message', 14), c.busy ? h('span', { text: 'Side question' }) : '');
+    b.title = 'Side question (Ctrl+;) — hỏi về session này mà không làm gián đoạn';
   }
   // Đóng là bỏ (giống bản gốc): dừng tiến trình, gỡ khỏi danh sách phiên trong app. Tệp jsonl vẫn còn (đã ẩn).
   function dispose() {
@@ -135,8 +135,8 @@
     if (!c) {
       const p = B.parent;
       // lượt đầu của phiên mới: CLI chỉ ghi hội thoại ra đĩa khi bắt đầu gọi model (khởi động + nạp MCP có thể mất ~30 giây)
-      if (p.busy && !p.turnText && !p.turnTools && !(p.cost > 0) && p.count <= 3) return toast('Phiên chính đang khởi động, chưa có hội thoại để đọc — đợi Claude bắt đầu trả lời rồi hỏi nhé.', true);
-      c = await CG.app.createConv({ cwd: p.cwd, model: B.model.value || p.model, effort: 'low', mode: 'default', title: '💬 Hỏi bên lề' });
+      if (p.busy && !p.turnText && !p.turnTools && !(p.cost > 0) && p.count <= 3) return toast('Session chính đang khởi động, chưa có hội thoại để đọc — đợi Claude bắt đầu trả lời rồi hỏi nhé.', true);
+      c = await CG.app.createConv({ cwd: p.cwd, model: B.model.value || p.model, effort: 'low', mode: 'default', title: '💬 Side question' });
       c.btw = true;
       c.btwParent = p.sid;
       c.addDirs = p.addDirs || [];
@@ -162,7 +162,7 @@
     if (c !== B.conv || !B.el) return;
     const b = B.el.querySelector('.btw-body'); b.scrollTop = b.scrollHeight;
     const m = B.el.querySelector('.btw-meta');
-    if (m) m.textContent = c.busy ? 'đang đọc phiên…' : [c.model && c.model !== 'default' ? c.model : '', B.t0 ? Math.max(1, Math.round((Date.now() - B.t0) / 1000)) + ' giây' : '', c.cost ? '≈ $' + c.cost.toFixed(2) : ''].filter(Boolean).join(' · ');
+    if (m) m.textContent = c.busy ? 'đang đọc session…' : [c.model && c.model !== 'default' ? c.model : '', B.t0 ? Math.max(1, Math.round((Date.now() - B.t0) / 1000)) + ' giây' : '', c.cost ? '≈ $' + c.cost.toFixed(2) : ''].filter(Boolean).join(' · ');
   }
   function onActivate(conv) { if (B.el && !B.el.classList.contains('hidden') && conv !== B.parent && conv !== B.conv) close(); }
 

@@ -418,7 +418,7 @@ async function xsCall(key, name, a) {
   if (name === 'start_session') {
     if (settings.spawnSessions === false) return { error: 'The user turned off opening new sessions.' };
     const list = (Array.isArray(a.sessions) ? a.sessions : []).filter((s) => s && typeof s.prompt === 'string' && s.prompt.trim())
-      .map((s) => ({ title: String(s.title || '').slice(0, 120) || 'Phiên phụ', prompt: s.prompt.slice(0, 40000), model: s.model, effort: s.effort, cwd: s.cwd }));
+      .map((s) => ({ title: String(s.title || '').slice(0, 120) || 'Session phụ', prompt: s.prompt.slice(0, 40000), model: s.model, effort: s.effort, cwd: s.cwd }));
     if (!list.length) return { error: 'sessions is empty — each item needs a title and a self-contained prompt.' };
     const r = await xsAsk('start', { key, sessions: list.slice(0, 10) }, 15 * 60e3);
     return r.error ? { error: r.error } : r.text;
@@ -430,10 +430,10 @@ async function xsCall(key, name, a) {
   }
   const r = await xsAsk('resolve', { key, session: String(a.session || '') });
   if (r.error) return r.error;
-  if (name === 'read_session') return sessionTailText(r.id, a.last_turns) || 'Không đọc được phiên này.';
+  if (name === 'read_session') return sessionTailText(r.id, a.last_turns) || 'Không đọc được session này.';
   if (name === 'send_to_session') {
     const s = await xsAsk('send', { key, id: r.id, message: String(a.message || '').slice(0, 20000) });
-    return s.error || `Đã chuyển tin nhắn tới phiên "${r.title}". Người dùng sẽ xem và quyết định gửi cho Claude ở phiên đó.`;
+    return s.error || `Đã chuyển tin nhắn tới session "${r.title}". Người dùng sẽ xem và quyết định gửi cho Claude ở session đó.`;
   }
   return 'Không có công cụ ' + name;
 }
@@ -546,12 +546,12 @@ async function prInfo(cwd) {
 async function prFixContext(cwd) {
   const R = await repoCtx(cwd);
   if (!R) return { error: 'Không phải repo git' };
-  if (R.kind === 'github') return { prompt: `PR của nhánh ${R.branch} có CI lỗi hoặc góp ý review. Dùng GitHub CLI: \`gh pr checks\`, \`gh run view --log-failed\`, \`gh pr view --comments\` để đọc lỗi CI và các góp ý chưa xử lý, rồi sửa code, chạy lại test liên quan, commit và push lên nhánh ${R.branch}. Trả lời ngắn từng góp ý đã sửa thế nào.` };
+  if (R.kind === 'github') return { prompt: `PR của branch ${R.branch} có CI lỗi hoặc góp ý review. Dùng GitHub CLI: \`gh pr checks\`, \`gh run view --log-failed\`, \`gh pr view --comments\` để đọc lỗi CI và các góp ý chưa xử lý, rồi sửa code, chạy lại test liên quan, commit và push lên branch ${R.branch}. Trả lời ngắn từng góp ý đã sửa thế nào.` };
   if (R.kind !== 'gitlab') return { error: 'Repo không thuộc GitHub hoặc GitLab đã cấu hình' };
   const pid = encodeURIComponent(R.path);
   const info = await prInfo(cwd);
-  if (!info.num) return { error: 'Nhánh chưa có merge request' };
-  let txt = `Merge request !${info.num} (${info.title}) của nhánh ${R.branch} → ${info.target}. Hãy sửa các lỗi CI và góp ý review dưới đây, chạy lại build / test liên quan, commit và push lên nhánh ${R.branch}. Trả lời ngắn từng góp ý đã sửa thế nào.\n`;
+  if (!info.num) return { error: 'Branch chưa có merge request' };
+  let txt = `Merge request !${info.num} (${info.title}) của branch ${R.branch} → ${info.target}. Hãy sửa các lỗi CI và góp ý review dưới đây, chạy lại build / test liên quan, commit và push lên branch ${R.branch}. Trả lời ngắn từng góp ý đã sửa thế nào.\n`;
   if (info.ciId && /fail/i.test(info.ci)) {
     try {
       const jobs = await glApi(`/projects/${pid}/pipelines/${info.ciId}/jobs?scope[]=failed&per_page=20`);
@@ -575,7 +575,7 @@ async function prMergeWhenReady(cwd) {
   if (R.kind === 'github') { const r = await run('gh', ['pr', 'merge', '--auto', '--squash'], { cwd: R.top, timeout: 30000 }); return r.code === 0 ? { ok: true } : { ok: false, error: (r.stderr || r.error || '').trim().slice(0, 300) }; }
   if (R.kind !== 'gitlab') return { ok: false, error: 'Repo không thuộc GitHub hoặc GitLab đã cấu hình' };
   const info = await prInfo(cwd);
-  if (!info.num) return { ok: false, error: 'Nhánh chưa có merge request' };
+  if (!info.num) return { ok: false, error: 'Branch chưa có merge request' };
   const pid = encodeURIComponent(R.path);
   try { await glApi(`/projects/${pid}/merge_requests/${info.num}/merge`, { method: 'PUT', body: { merge_when_pipeline_succeeds: true, auto_merge: true, should_remove_source_branch: false } }); return { ok: true }; }
   catch (e) { return { ok: false, error: e.message }; }
@@ -989,7 +989,7 @@ function sessionMeta(file, st) {
       const m = /"type":"text","text":"((?:[^"\\]|\\.){1,2000})"/.exec(head);
       if (m) try { const t = JSON.parse('"' + m[1] + '"').trim(); if (!isNoiseText(t)) { meta.firstPrompt = t; meta.userTurns = Math.max(meta.userTurns, 1); } } catch {}
     }
-    if (!meta.firstPrompt && !meta.customTitle && !meta.aiTitle && !meta.summary && /"type":"user"/.test(head)) { meta.firstPrompt = '(Phiên mở đầu bằng ảnh)'; meta.userTurns = Math.max(meta.userTurns, 1); }
+    if (!meta.firstPrompt && !meta.customTitle && !meta.aiTitle && !meta.summary && /"type":"user"/.test(head)) { meta.firstPrompt = '(Session mở đầu bằng ảnh)'; meta.userTurns = Math.max(meta.userTurns, 1); }
   } catch {}
   meta.title = (meta.customTitle || meta.aiTitle || meta.summary || meta.firstPrompt || '').replace(/\s+/g, ' ').trim().slice(0, 140);
   metaCache.set(file, { mtime: st.mtimeMs, size: st.size, meta });
@@ -2451,7 +2451,7 @@ async function packExport(o) {
   return { ok: true, file: r.filePath, size: fs.statSync(r.filePath).size, files: pack.files.length, skipped: budget.skipped, roots, paths: pack.paths };
 }
 async function packOpen() {
-  const r = await dialog.showOpenDialog(win, { title: 'Nhập kế hoạch / dự án từ máy khác', properties: ['openFile'], filters: [{ name: 'Gói Claude GUI', extensions: ['cgpack'] }] });
+  const r = await dialog.showOpenDialog(win, { title: 'Nhập Plan / dự án từ máy khác', properties: ['openFile'], filters: [{ name: 'Gói Claude GUI', extensions: ['cgpack'] }] });
   if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
   return packRead(r.filePaths[0]);
 }
@@ -2545,17 +2545,17 @@ function sessReadPack(file) {
   let buf = fs.readFileSync(file);
   if (buf[0] === 0x1f && buf[1] === 0x8b) buf = zlib.gunzipSync(buf);
   const pk = JSON.parse(buf.toString('utf8'));
-  if (!pk || pk.format !== 'claude-gui-session' || !UUID_RE.test(pk.id || '') || !Array.isArray(pk.files) || !pk.files.length) throw new Error('Tệp không phải phiên xuất từ Claude GUI.');
+  if (!pk || pk.format !== 'claude-gui-session' || !UUID_RE.test(pk.id || '') || !Array.isArray(pk.files) || !pk.files.length) throw new Error('Tệp không phải session xuất từ Claude GUI.');
   return pk;
 }
 // o: { id, cwd?, out? }
 async function sessExport(o) {
   const file = findSessionFile(o.id, o.cwd);
-  if (!file) return { ok: false, error: 'Không tìm thấy tệp phiên trên máy này.' };
+  if (!file) return { ok: false, error: 'Không tìm thấy tệp session trên máy này.' };
   const st = fs.statSync(file);
   const meta = sessionMeta(file, st);
   const cwd = packNorm(meta.cwd || o.cwd || '');
-  if (packSkip(cwd)) return { ok: false, error: `Phiên làm việc trong ${cwd} — thư mục này không được mang sang máy khác.` };
+  if (packSkip(cwd)) return { ok: false, error: `Session làm việc trong ${cwd} — thư mục này không được mang sang máy khác.` };
   const budget = { left: SESS_MAX - st.size, skipped: [] };
   const files = [{ rel: o.id + '.jsonl', data: fs.readFileSync(file).toString('base64'), size: st.size }];
   const sub = file.slice(0, -6);
@@ -2566,14 +2566,14 @@ async function sessExport(o) {
     id: o.id, title: meta.title, cwd, branch: meta.branch || '', git: await packGit(cwd), skipped: budget.skipped, files,
   };
   const safe = String(meta.title || 'phien').replace(/[\\/:*?"<>|\r\n]/g, '_').slice(0, 60).trim() || 'phien';
-  const r = o.out ? { filePath: o.out } : await dialog.showSaveDialog(win, { title: 'Xuất phiên sang máy khác', defaultPath: path.join(app.getPath('desktop'), `${safe}.cgsession`), filters: [{ name: 'Phiên Claude GUI', extensions: ['cgsession'] }] });
+  const r = o.out ? { filePath: o.out } : await dialog.showSaveDialog(win, { title: 'Xuất session sang máy khác', defaultPath: path.join(app.getPath('desktop'), `${safe}.cgsession`), filters: [{ name: 'Session Claude GUI', extensions: ['cgsession'] }] });
   if (r.canceled || !r.filePath) return { ok: false, canceled: true };
   fs.writeFileSync(r.filePath, zlib.gzipSync(Buffer.from(JSON.stringify(pack)), { level: 6 }));
   return { ok: true, file: r.filePath, size: fs.statSync(r.filePath).size, raw: files.reduce((s, f) => s + (f.size || 0), 0), files: files.length, skipped: budget.skipped, git: pack.git, cwd, title: meta.title };
 }
 async function sessOpen(file) {
   if (!file) {
-    const r = await dialog.showOpenDialog(win, { title: 'Nhập phiên từ máy khác', properties: ['openFile'], filters: [{ name: 'Phiên Claude GUI', extensions: ['cgsession'] }] });
+    const r = await dialog.showOpenDialog(win, { title: 'Nhập session từ máy khác', properties: ['openFile'], filters: [{ name: 'Session Claude GUI', extensions: ['cgsession'] }] });
     if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
     file = r.filePaths[0];
   }
@@ -2602,10 +2602,10 @@ async function sessImport(o) {
   let mode = 'new';
   if (old) {
     const ob = fs.readFileSync(old);
-    if (path.resolve(old).toLowerCase() !== path.resolve(main.dst).toLowerCase()) return { ok: false, error: `Máy này đã có phiên này ở thư mục khác (${old}). Không nhập để tránh trùng.` };
+    if (path.resolve(old).toLowerCase() !== path.resolve(main.dst).toLowerCase()) return { ok: false, error: `Máy này đã có session này ở thư mục khác (${old}). Không nhập để tránh trùng.` };
     if (ob.equals(main.buf)) mode = 'same';
     else if (ob.length <= main.buf.length && main.buf.subarray(0, ob.length).equals(ob)) mode = 'update';
-    else return { ok: false, error: 'Máy này đã có phiên này và đã chat thêm khác với bản nhập — không ghi đè để tránh mất dữ liệu.' };
+    else return { ok: false, error: 'Máy này đã có session này và đã chat thêm khác với bản nhập — không ghi đè để tránh mất dữ liệu.' };
   }
   if (mode !== 'same') {
     for (const x of out) {
@@ -3024,9 +3024,9 @@ function lanInfo() { return { on: !!lanSrv, want: !!settings.lanWorker, port: la
 // hỏi cửa sổ chính (nhập kế hoạch / đọc trạng thái nằm ở renderer)
 function lanAsk(kind, data, ms = 60000) {
   return new Promise((resolve) => {
-    if (!win || win.isDestroyed()) return resolve({ ok: false, error: 'Cửa sổ Claude GUI ở máy thợ chưa mở' });
+    if (!win || win.isDestroyed()) return resolve({ ok: false, error: 'Cửa sổ Claude GUI ở Worker chưa mở' });
     const rid = crypto.randomUUID();
-    const t = setTimeout(() => { lanPend.delete(rid); resolve({ ok: false, error: 'Máy thợ không phản hồi' }); }, ms);
+    const t = setTimeout(() => { lanPend.delete(rid); resolve({ ok: false, error: 'Worker không phản hồi' }); }, ms);
     lanPend.set(rid, (v) => { clearTimeout(t); lanPend.delete(rid); resolve(v); });
     send('lan:req', { rid, kind, data });
   });
@@ -3057,7 +3057,7 @@ async function lanHandle(req, res) {
     const u = new URL(req.url, 'http://x');
     if (!u.pathname.startsWith('/cg/')) return json(404, { ok: false, error: 'Không có' });
     const k = Buffer.from(String(req.headers['x-cg-key'] || '')), want = Buffer.from(lanKey());
-    if (k.length !== want.length || !crypto.timingSafeEqual(k, want)) return json(401, { ok: false, error: 'Sai khoá máy thợ' });
+    if (k.length !== want.length || !crypto.timingSafeEqual(k, want)) return json(401, { ok: false, error: 'Sai khoá Worker' });
     if (req.method === 'GET' && u.pathname === '/cg/info') return json(200, { ok: true, name: settings.lanName || os.hostname(), host: os.hostname(), user: os.userInfo().username, gui: app.getVersion(), home: os.homedir(), dirs: lanDirs() });
     if (req.method === 'POST' && u.pathname === '/cg/exists') {
       const b = JSON.parse(await lanBody(req, 1e6) || '{}');
@@ -3110,7 +3110,7 @@ async function lanCall(o) {
     const res = await net.fetch(lanUrl(o.url) + o.path, { method: o.method || 'GET', headers: { 'x-cg-key': String(o.key || ''), 'Content-Type': 'application/json' }, body: o.body ? JSON.stringify(o.body) : undefined, signal: ac.signal });
     const j = await res.json().catch(() => ({}));
     return res.ok ? j : { ok: false, error: j.error || `HTTP ${res.status}` };
-  } catch (e) { return { ok: false, error: ac.signal.aborted ? 'Máy thợ không trả lời (sai địa chỉ, máy tắt, hoặc tường lửa chặn cổng)' : e.message }; } finally { clearTimeout(tm); }
+  } catch (e) { return { ok: false, error: ac.signal.aborted ? 'Worker không trả lời (sai địa chỉ, máy tắt, hoặc tường lửa chặn cổng)' : e.message }; } finally { clearTimeout(tm); }
 }
 async function lanSend(o) {
   const { pack, budget, roots } = await packBuild(o);
@@ -3466,7 +3466,7 @@ async function rsHandle(req, res) {
       }
       // Lịch & hàng đợi của máy này
       if (u.pathname === '/rs/sched' || u.pathname === '/rs/sched/act') {
-        if (!rsSchedOn()) return json(403, { ok: false, error: 'Máy kia không cho xem Lịch & hàng đợi từ xa' });
+        if (!rsSchedOn()) return json(403, { ok: false, error: 'Máy kia không cho xem Autopilot từ xa' });
         if (req.method === 'GET') return json(200, await rsAsk('sched', {}, 10000));
         const b = JSON.parse(await rsBody(req, 1e6) || '{}');
         const v = await rsAsk('schedAct', { id: b.id, act: b.act, arg: b.arg || {}, from: name0 }, 30000);
@@ -3478,13 +3478,13 @@ async function rsHandle(req, res) {
     if (devId) {
       const want = String(req.headers['x-cg-sid'] || '');
       if (want && rsVisible(want)) sid = want;
-      else return json(401, { ok: false, error: 'Phiên đã thôi công khai cho máy đã kết nối' });
+      else return json(401, { ok: false, error: 'Session đã thôi công khai cho máy đã kết nối' });
     }
     if (!sid) {
       const x = rsFails.get(ip) || { n: 0, t: Date.now() };
       if (Date.now() - x.t > 10 * 60000) { x.n = 0; x.t = Date.now(); }
       x.n++; rsFails.set(ip, x);
-      return json(401, { ok: false, error: 'Token không đúng hoặc phiên đã ngừng chia sẻ' });
+      return json(401, { ok: false, error: 'Token không đúng hoặc session đã ngừng chia sẻ' });
     }
     rsFails.delete(ip);
     const client = String(req.headers['x-cg-client'] || '').slice(0, 60);
@@ -3515,7 +3515,7 @@ async function rsHandle(req, res) {
     if (req.method === 'POST' && u.pathname === '/rs/hist') {
       const b = JSON.parse(await rsBody(req, 1e6) || '{}');
       const args = Array.isArray(b.args) ? b.args : [];
-      if (!own(args[0])) return json(403, { ok: false, error: 'Không thuộc phiên được chia sẻ' });
+      if (!own(args[0])) return json(403, { ok: false, error: 'Không thuộc session được chia sẻ' });
       rsFileOf(sid);
       const fn = { loadSessionTail, loadSessionOlder, historyChunk }[b.fn];
       if (!fn) return json(400, { ok: false, error: 'Không rõ yêu cầu' });
@@ -3541,18 +3541,18 @@ async function rsHandle(req, res) {
     if (req.method === 'POST' && (u.pathname === '/rs/toolres' || u.pathname === '/rs/fsize')) {
       const b = JSON.parse(await rsBody(req, 1e5) || '{}');
       const id = String(b.id || sid);
-      if (!own(id)) return json(403, { ok: false, error: 'Không thuộc phiên được chia sẻ' });
+      if (!own(id)) return json(403, { ok: false, error: 'Không thuộc session được chia sẻ' });
       rsFileOf(sid);
       const f = findSessionFile(id);
-      if (!f) return json(404, { ok: false, error: 'Không thấy tệp phiên' });
+      if (!f) return json(404, { ok: false, error: 'Không thấy tệp session' });
       if (u.pathname === '/rs/fsize') { try { const st = fs.statSync(f); return json(200, { ok: true, size: st.size, mtime: st.mtimeMs }); } catch (e) { return json(404, { ok: false, error: e.message }); } }
       const r = rsFindToolResult(f, String(b.tid || ''));
-      return r ? json(200, { ok: true, content: r.content, is_error: !!r.is_error }) : json(404, { ok: false, error: 'Không tìm thấy kết quả này trong phiên' });
+      return r ? json(200, { ok: true, content: r.content, is_error: !!r.is_error }) : json(404, { ok: false, error: 'Không tìm thấy kết quả này trong session' });
     }
     // khung xem trước của máy xem: đọc / dò đường dẫn tệp của phiên (chỉ đọc, trong phạm vi rsFsOk)
     if (req.method === 'POST' && u.pathname === '/rs/file') {
       const b = JSON.parse(await rsBody(req, 4e6) || '{}');
-      const no = (p) => json(403, { ok: false, error: 'Tệp nằm ngoài thư mục của phiên — máy gốc không cho xem: ' + p });
+      const no = (p) => json(403, { ok: false, error: 'Tệp nằm ngoài thư mục của session — máy gốc không cho xem: ' + p });
       if (b.op === 'resolve') {
         const r = await resolveFile(String(b.base || ''), String(b.p || ''), Array.isArray(b.hints) ? b.hints.slice(0, 3000).map(String) : []);
         if (!r || !r.ok) return json(200, { ok: false, path: r && r.path, error: 'Máy gốc không có tệp: ' + (b.p || '') });
@@ -3570,7 +3570,7 @@ async function rsHandle(req, res) {
     if ((req.method === 'GET' || req.method === 'HEAD') && u.pathname === '/rs/fs') {
       const txt = (code, msg) => { res.writeHead(code, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(msg); };
       let p = path.resolve(String(u.searchParams.get('p') || ''));
-      if (!u.searchParams.get('p') || !rsFsOk(sid, p)) return txt(403, '403 — tệp nằm ngoài thư mục của phiên, máy gốc không cho xem');
+      if (!u.searchParams.get('p') || !rsFsOk(sid, p)) return txt(403, '403 — tệp nằm ngoài thư mục của session, máy gốc không cho xem');
       let st;
       try { st = fs.statSync(p); if (st.isDirectory()) { p = path.join(p, 'index.html'); st = fs.statSync(p); } } catch { return txt(404, '404 — máy gốc không có tệp ' + p); }
       if (st.size > RS_FS_MAX) return txt(413, 'Tệp quá lớn');
@@ -3991,7 +3991,7 @@ function registerIpc() {
   ipcMain.handle('git:worktree', async (_e, o) => {
     o = o || {};
     const branch = String(o.branch || '').trim();
-    if (!/^[\w.\/-]+$/.test(branch) || /\.\.|^[-/]|\/$/.test(branch)) return { ok: false, error: 'Tên nhánh không hợp lệ: ' + branch };
+    if (!/^[\w.\/-]+$/.test(branch) || /\.\.|^[-/]|\/$/.test(branch)) return { ok: false, error: 'Tên branch không hợp lệ: ' + branch };
     const top = await run('git', ['rev-parse', '--show-toplevel'], { cwd: o.cwd });
     if (top.code !== 0) return { ok: false, error: 'Thư mục không phải repo git' };
     const root = path.normalize(top.stdout.trim());
@@ -4298,16 +4298,16 @@ function toTray() {
   win.hide();
   if (!tray) {
     tray = new Tray(nativeImage.createFromPath(path.join(__dirname.replace(/app\.asar$/, 'app.asar.unpacked'), 'assets', 'icon.ico')));
-    tray.setToolTip('Claude GUI — đang chờ chạy lịch');
+    tray.setToolTip('Claude GUI — đang chờ chạy Plan');
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: 'Mở Claude GUI', click: showWin },
       { type: 'separator' },
-      { label: 'Thoát hẳn (huỷ các lịch đang chờ)', click: () => { app.__forceQuit = true; app.quit(); } },
+      { label: 'Thoát hẳn (huỷ các Plan đang chờ)', click: () => { app.__forceQuit = true; app.quit(); } },
     ]));
     tray.on('click', showWin);
     if (!settings.trayHintShown) {
       settings.trayHintShown = true; saveSettings();
-      try { new Notification({ title: 'Claude GUI vẫn đang chạy', body: 'Bạn có lịch chờ chạy nên app thu xuống khay hệ thống. Chuột phải biểu tượng ở khay để thoát hẳn.', icon: path.join(__dirname, 'assets', 'icon.png') }).show(); } catch {}
+      try { new Notification({ title: 'Claude GUI vẫn đang chạy', body: 'Bạn có Plan chờ chạy nên app thu xuống khay hệ thống. Chuột phải biểu tượng ở khay để thoát hẳn.', icon: path.join(__dirname, 'assets', 'icon.png') }).show(); } catch {}
     }
   }
 }

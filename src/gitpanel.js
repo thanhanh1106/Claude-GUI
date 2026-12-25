@@ -103,10 +103,10 @@
   }
   function bar(st) {
     const s = st.status;
-    const br = h('button', { class: 'gp-chip', title: 'Đổi / tạo nhánh' }, icon('branch', 12), h('span', { class: 'ellipsis', text: s.branch }), svg ? h('span', { html: svg('chevronDown', 11) }) : null);
+    const br = h('button', { class: 'gp-chip', title: 'Đổi / tạo branch' }, icon('branch', 12), h('span', { class: 'ellipsis', text: s.branch }), svg ? h('span', { html: svg('chevronDown', 11) }) : null);
     br.onclick = () => branchMenu(st, br);
     return h('div', { class: 'gp-bar' }, br,
-      h('span', { class: 'gp-ab', title: s.upstream ? `So với ${s.upstream}: ${s.ahead} commit chưa đẩy lên, ${s.behind} commit chưa kéo về` : 'Nhánh chưa có upstream', text: s.upstream ? `↑${s.ahead} ↓${s.behind}` : 'chưa có upstream' }),
+      h('span', { class: 'gp-ab', title: s.upstream ? `So với ${s.upstream}: ${s.ahead} commit chưa đẩy lên, ${s.behind} commit chưa kéo về` : 'Branch chưa có upstream', text: s.upstream ? `↑${s.ahead} ↓${s.behind}` : 'chưa có upstream' }),
       h('span', { class: 'spacer' }),
       h('button', { class: 'btn sm', text: 'Pull', disabled: !s.behind, title: 'git pull --ff-only', onclick: () => act(st, 'pull', null, 'Đã pull') }),
       h('button', { class: 'btn sm', text: 'Push', disabled: !(s.ahead || !s.upstream), title: 'git push', onclick: () => act(st, 'push', null, 'Đã push') }),
@@ -117,9 +117,9 @@
     const r = await api.gitAct(st.top, 'branches');
     const cur = st.status.branch;
     CG.menu(anchor, [
-      { header: 'Chuyển nhánh' },
+      { header: 'Chuyển branch' },
       ...(r.list || []).map((b) => ({ label: b, checked: b === cur, onClick: () => b !== cur && act(st, 'checkout', { ref: b }, `Đã chuyển sang ${b}`) })),
-      '-', { label: 'Tạo nhánh mới…', icon: 'plus', onClick: async () => { const n = await promptDialog('Tên nhánh mới', '', 'feature/…'); if (n) act(st, 'newBranch', { name: n }, `Đã tạo và chuyển sang ${n}`); } },
+      '-', { label: 'Tạo branch mới…', icon: 'plus', onClick: async () => { const n = await promptDialog('Tên branch mới', '', 'feature/…'); if (n) act(st, 'newBranch', { name: n }, `Đã tạo và chuyển sang ${n}`); } },
     ], { checks: true });
   }
   function commitBox(st) {
@@ -166,7 +166,7 @@
       cb.onclick = (e) => { e.stopPropagation(); act(st, f.staged ? 'unstage' : 'stage', { files: [f.path] }); };
       const nm = f.path.split('/').pop(), dir = f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/')) : '';
       const r = h('div', { class: 'f-row gp-f', title: f.path }, cb, h('span', { class: 'gp-st st-' + f.st, text: f.st }), h('span', { class: 'f-name ellipsis', text: nm }), h('span', { class: 'f-dir ellipsis', text: dir }),
-        isCl(f) ? h('span', { class: 'gp-cl', title: 'Claude sửa tệp này trong phiên', text: '✳ Claude' }) : null,
+        isCl(f) ? h('span', { class: 'gp-cl', title: 'Claude sửa tệp này trong session', text: '✳ Claude' }) : null,
         h('span', { class: 'f-cnt' }, h('span', { class: 'add', text: '+' + f.add }), ' ', h('span', { class: 'del', text: '−' + f.del })));
       r.onclick = () => { st.view = { file: f.path, untracked: !!f.untracked }; loadDiff(st).then(() => draw(st)); draw(st); };
       return r;
@@ -209,7 +209,7 @@
     const box = h('div', { class: 'gp-diffv' },
       h('div', { class: 'dv-head' }, h('button', { class: 'icon-btn sm', html: svg('chevronLeft', 16), title: 'Quay lại', onclick: () => { st.view = null; draw(st); } }),
         h('span', { class: 'dv-title ellipsis', text: v.file, title: join(st.top, v.file) }),
-        h('button', { class: 'icon-btn sm', html: svg('external', 14), title: 'Mở tệp trong khung xem', onclick: () => CG.viewer && CG.viewer.openFile(join(st.top, v.file)) }),
+        h('button', { class: 'icon-btn sm', html: svg('external', 14), title: 'Mở tệp trong Preview', onclick: () => CG.viewer && CG.viewer.openFile(join(st.top, v.file)) }),
         h('label', { class: 'gp-lbl' }, cb, ' stage cả tệp')));
     const full = join(st.top, v.file);
     if (v.untracked) { box.append(h('div', { class: 'note', text: 'Tệp mới (chưa theo dõi) — stage cả tệp.' }), hunkEl({ h: '@@ -0,0 +1 @@', lines: (v.text || '').split('\n').slice(0, 3000).map((l) => '+' + l) }, [], full)); return box; }
@@ -244,7 +244,7 @@
   // Giao Claude commit
   // =====================================================================
   const MODELS = [['haiku', 'Haiku — rẻ, nhanh'], ['sonnet', 'Sonnet — khéo hơn'], ['opus', 'Opus'], ['fable', 'Fable']];
-  const EFF = [['low', 'Thấp'], ['medium', 'Vừa'], ['high', 'Cao'], ['max', 'Tối đa']];
+  const EFF = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['max', 'Max']];
   const RULES = { repo: 'Theo luật của repo (CLAUDE.md / commitlint / lịch sử)', conv: 'Conventional Commits (feat/fix/chore…)', split: 'Tách nhiều commit theo từng việc', one: 'Gộp thành một commit' };
   const RULE_TXT = {
     repo: 'Làm theo quy ước commit của repo: đọc CLAUDE.md, commitlint / .gitmessage nếu có, và theo phong cách 20 commit gần nhất (git log --oneline -20).',
@@ -279,8 +279,8 @@
   function buildPrompt(st) {
     const a = ag(st), files = agFiles(st), s = st.status;
     const note = a.note.trim() ? 'Ghi chú của người dùng:\n' + a.note.trim().split('\n').filter(Boolean).map((l) => '  - ' + l).join('\n') + '\n' : '';
-    return `Commit các thay đổi trong repo ${st.top} (nhánh ${s.branch}).
-Chỉ đụng tới các tệp sau${a.only ? ' (Claude sửa trong phiên)' : ''}:
+    return `Commit các thay đổi trong repo ${st.top} (branch ${s.branch}).
+Chỉ đụng tới các tệp sau${a.only ? ' (Claude sửa trong session)' : ''}:
 ${files.map((f) => `  ${f.st} ${f.path}  (+${f.add} −${f.del})`).join('\n') || (a.only ? '  (chưa có tệp ✳ Claude sửa — bỏ tích "chỉ tệp ✳ Claude sửa" để lấy mọi thay đổi)' : '  (không có tệp)')}
 Luật: ${RULE_TXT[a.rule]}
 ${note}Trước khi commit: xem git diff từng tệp; không commit tệp bí mật (.env, khoá), tệp build hay tệp ngoài danh sách. ${a.push ? 'Commit xong thì git push.' : 'Không push.'}
@@ -308,9 +308,9 @@ Xong thì liệt kê các commit đã tạo (mã + nội dung).`;
     return h('div', { class: 'gp-agent' },
       h('div', { class: 'gp-at' }, '🤖 Giao Claude commit'),
       h('div', { class: 'gp-lb', text: 'Chạy ở' }),
-      h('div', { class: 'gp-seg' }, seg('bg', 'Phiên nền riêng', 'chọn model/effort · không tốn ngữ cảnh phiên này'), seg('cur', 'Phiên hiện tại', 'biết vì sao sửa · dùng model của phiên')),
+      h('div', { class: 'gp-seg' }, seg('bg', 'Session nền riêng', 'chọn model/effort · không tốn context session này'), seg('cur', 'Session hiện tại', 'biết vì sao sửa · dùng model của session')),
       bg ? h('div', { class: 'gp-two' }, sel('model', MODELS), sel('effort', EFF, (l) => 'Effort: ' + l)) : null,
-      h('div', { class: 'gp-hint', text: bg ? 'Phiên nền nhận danh sách tệp ✳ và vài tin nhắn gần nhất của phiên này để hiểu bối cảnh.' : 'Dùng model và effort đang chọn của phiên. Nội dung commit sát ý định hơn, nhưng tốn ngữ cảnh và phải chờ phiên rảnh.' }),
+      h('div', { class: 'gp-hint', text: bg ? 'Session nền nhận danh sách tệp ✳ và vài tin nhắn gần nhất của session này để hiểu bối cảnh.' : 'Dùng model và effort đang chọn của session. Nội dung commit sát ý định hơn, nhưng tốn context và phải chờ session rảnh.' }),
       h('div', { class: 'gp-lb', text: 'Luật' }), sel('rule', Object.entries(RULES)),
       h('div', { class: 'gp-lb', text: 'Ghi chú cho agent' }), note,
       h('div', { class: 'gp-chips' }, CHIPS.map(([k, t]) => h('span', { title: t, text: '+ ' + k, onclick: () => { if (!a.note.includes(t)) a.note = (a.note.trim() ? a.note.trim() + '\n' : '') + t; upd(); draw(st); } }))),
@@ -326,23 +326,23 @@ Xong thì liệt kê các commit đã tạo (mã + nội dung).`;
     btn.disabled = true;
     try {
       if (a.where === 'cur') {
-        if (!c) throw new Error('Không có phiên');
+        if (!c) throw new Error('Không có session');
         // phiên bận (hoặc đã có việc chờ trong hàng đợi) → xếp hàng, phiên xong lượt thì tự gửi — giao liên tiếp nhiều repo vẫn đúng thứ tự
         if ((c.busy || (CG.sched && CG.sched.pendingQueue && CG.sched.pendingQueue(c))) && CG.sched && CG.sched.queueAfter) {
           const p = CG.sched.queueAfter(c, prompt, [], { display, quiet: true });
-          toast(`Phiên đang bận — đã xếp yêu cầu commit ${basename(st.top)} vào hàng đợi (bước ${p.nodes.length}). Phiên xong việc thì tự gửi.`);
+          toast(`Session đang bận — đã xếp yêu cầu commit ${basename(st.top)} vào Autopilot (step ${p.nodes.length}). Session xong việc thì tự gửi.`);
           watchDone(c, st, true);
           return;
         }
         await c.send(prompt, display);
       } else {
         const asks = recentAsks(c);
-        if (asks.length) prompt += `\n\nBối cảnh (các yêu cầu gần nhất của người dùng trong phiên đã sửa các tệp này):\n${asks.map((x) => '  - ' + x).join('\n')}`;
+        if (asks.length) prompt += `\n\nBối cảnh (các yêu cầu gần nhất của người dùng trong session đã sửa các tệp này):\n${asks.map((x) => '  - ' + x).join('\n')}`;
         const nc = await CG.app.createConv({ cwd: st.top, model: a.model, effort: a.effort, mode: c ? c.mode : undefined });
         nc.title = `🤖 Commit ${basename(st.top)}`;
         await nc.send(prompt, display);
         if (CG.app.renderSidebar) CG.app.renderSidebar();
-        toast(`Đã giao cho phiên nền “${nc.title}” (${a.model}, effort ${a.effort}) — xem ở thanh bên`);
+        toast(`Đã giao cho session nền “${nc.title}” (${a.model}, effort ${a.effort}) — xem ở sidebar`);
         watchDone(nc, st);
       }
     } catch (e) { toast('Không giao được: ' + e.message, true); }
@@ -407,7 +407,7 @@ Xong thì liệt kê các commit đã tạo (mã + nội dung).`;
           st.selInfo == null ? h('div', { text: 'Đang tải…' }) : lines.length ? lines : h('div', { text: '(không có tệp)' }),
           h('div', { class: 'gp-cfa' },
             lk('Checkout', async () => { if (await confirmDialog('Checkout commit này?', `HEAD sẽ chuyển sang ${row.c.id.slice(0, 7)} (trạng thái tách rời). Thay đổi chưa commit có thể chặn thao tác.`, 'Checkout')) act(st, 'checkout', { ref: row.c.id }, 'Đã checkout'); }), ' · ',
-            lk('Tạo nhánh từ đây', async () => { const n = await promptDialog('Tên nhánh mới (từ ' + row.c.id.slice(0, 7) + ')', '', 'feature/…'); if (n) act(st, 'newBranch', { name: n, from: row.c.id }, `Đã tạo nhánh ${n}`); }), ' · ',
+            lk('Tạo branch từ đây', async () => { const n = await promptDialog('Tên branch mới (từ ' + row.c.id.slice(0, 7) + ')', '', 'feature/…'); if (n) act(st, 'newBranch', { name: n, from: row.c.id }, `Đã tạo branch ${n}`); }), ' · ',
             lk('Sao chép mã', () => { navigator.clipboard.writeText(row.c.id); toast('Đã sao chép ' + row.c.id.slice(0, 7)); })))));
       }
     };

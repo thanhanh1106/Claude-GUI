@@ -15,7 +15,7 @@
     ['mods', 'Plugin', 'layers'],
     ['lark', 'Lark (hỏi người thật)', 'message'],
     ['remote', 'Truy cập từ xa', 'globe'],
-    ['lan', 'Máy thợ (LAN)', 'monitor'],
+    ['lan', 'Worker (LAN)', 'monitor'],
     ['account', 'Tài khoản & sử dụng', 'user'],
     ['updates', 'Cập nhật', 'download'],
     ['shortcuts', 'Phím tắt', 'keyboard'],
@@ -214,15 +214,15 @@
       el.append(
         group('Giao diện', 'Chủ đề, ảnh nền, màu nhấn và hiệu ứng nằm ở mục "Giao diện & trang trí".',
           row('Hiệu ứng chữ mượt', 'Chữ của Claude hiện dần đều đặn thay vì nhảy từng cụm.', toggle(s.smoothStream !== false, (v) => set({ smoothStream: v }))),
-          row('Bộ skill của Claude GUI', 'Lên kế hoạch & tự lập lịch nhiều task (mỗi task model/effort riêng), làm task có bàn giao ngữ cảnh, xin đổi lịch khi kế hoạch sai. Chỉ nạp cho phiên mở từ GUI. Áp dụng cho phiên mở sau khi đổi.',
+          row('Bộ skill của Claude GUI', 'Lập Plan nhiều task cho Autopilot (mỗi task model/effort riêng), làm task có Handoff context, xin replan khi Plan sai. Chỉ nạp cho session mở từ GUI. Áp dụng cho session mở sau khi đổi.',
             h('div', { class: 'row', style: 'gap:8px;display:flex;align-items:center' }, h('button', { class: 'btn sm', text: 'Xem', onclick: () => CG.autopilot && CG.autopilot.skillsDialog() }), toggle(s.guiSkills !== false, (v) => set({ guiSkills: v })))),
-          row('Gợi ý câu nhắn tiếp theo', 'Sau mỗi lượt, Claude đoán câu bạn sẽ nhắn tiếp và hiện mờ trong ô nhập — bấm Tab để dùng, Enter để gửi. Áp dụng cho phiên mở sau khi đổi.', toggle(s.promptSuggestions !== false, (v) => set({ promptSuggestions: v }))),
+          row('Gợi ý câu nhắn tiếp theo', 'Sau mỗi turn, Claude đoán câu bạn sẽ nhắn tiếp và hiện mờ trong ô nhập — bấm Tab để dùng, Enter để gửi. Áp dụng cho session mở sau khi đổi.', toggle(s.promptSuggestions !== false, (v) => set({ promptSuggestions: v }))),
           (() => {
             // kiểu làm nổi: đổi là áp ngay, có khung xem trước nhỏ ngay dưới
             const opts = [['default', 'Mặc định (chỉ in đậm)'], ['accent', 'Màu nhấn'], ['marker', 'Bút dạ quang'], ['chip', 'Nhãn nền'], ['contrast', 'Tương phản cao'], ['level', 'Màu theo cấp']];
             const prev = h('div', { class: 'md st-hlprev' });
             prev.innerHTML = '<h3>Tiêu đề mục</h3><ul><li><strong>Chữ đậm:</strong> câu giải thích bình thường, có <code>code</code>.</li><li>Dòng thứ hai với <strong>một cụm nhấn mạnh</strong>.</li></ul>';
-            const r = row('Kiểu làm nổi tiêu đề và chữ đậm', 'Cách tô tiêu đề, chữ đậm và số thứ tự / dấu đầu dòng trong câu trả lời của Claude, Sổ tài liệu và khung xem trước Markdown. Màu đi theo chủ đề đang dùng.',
+            const r = row('Kiểu làm nổi tiêu đề và chữ đậm', 'Cách tô tiêu đề, chữ đậm và số thứ tự / dấu đầu dòng trong câu trả lời của Claude, Sổ tài liệu và Preview Markdown. Màu đi theo chủ đề đang dùng.',
               select(opts, s.mdHl || 'default', (v) => { CG.applyMdHl(v); set({ mdHl: v }); }));
             r.querySelector('.st-text').append(prev);
             return r;
@@ -235,41 +235,41 @@
             return h('div', { class: 'row' }, r, val);
           })()),
           row('Chế độ xem hội thoại', 'Có thể đổi nhanh bằng Ctrl+O.', select([['normal', 'Bình thường'], ['thinking', 'Suy nghĩ (mở phần suy nghĩ)'], ['verbose', 'Chi tiết'], ['summary', 'Tóm tắt']], s.viewMode || 'normal', (v) => set({ viewMode: v }).then(() => CG.app.applyViewMode()))),
-          row('Nhóm phiên ở thanh bên', null, select([['project', 'Theo dự án (thư mục)'], ['date', 'Theo thời gian']], s.groupBy || 'project', (v) => set({ groupBy: v }).then(() => CG.app.renderSidebar())))),
+          row('Nhóm session ở sidebar', null, select([['project', 'Theo dự án (thư mục)'], ['date', 'Theo thời gian']], s.groupBy || 'project', (v) => set({ groupBy: v }).then(() => CG.app.renderSidebar())))),
         group('Nhập liệu', null,
           row('Phím gửi', null, select([['enter', 'Enter gửi, Shift+Enter xuống dòng'], ['ctrlEnter', 'Ctrl+Enter gửi, Enter xuống dòng']], s.sendKey || 'enter', (v) => set({ sendKey: v }).then(() => CG.app.updateComposer()))),
-          row('Tin gửi giữa chừng là bổ sung', 'Tin bạn gửi khi Claude đang làm được coi là ngữ cảnh thêm: Claude tiếp thu rồi làm tiếp việc đang dở, không bỏ ngang. Muốn bỏ việc cũ thì dùng "Đổi hướng" ở nút ▴ cạnh nút gửi.', toggle(s.midTurnContinue !== false, (v) => set({ midTurnContinue: v }))),
+          row('Tin gửi giữa chừng là bổ sung', 'Tin bạn gửi khi Claude đang làm được coi là context thêm: Claude tiếp thu rồi làm tiếp việc đang dở, không bỏ ngang. Muốn bỏ việc cũ thì dùng "Đổi hướng" ở nút ▴ cạnh nút gửi.', toggle(s.midTurnContinue !== false, (v) => set({ midTurnContinue: v }))),
           row('Dừng có tóm tắt', 'Khi bấm Dừng/Esc lúc Claude đang dùng công cụ, Claude trả lời thêm một đoạn ngắn: đã xong gì, còn dở gì, file nào đang sửa dở.', toggle(s.stopSummary !== false, (v) => set({ stopSummary: v }))),
-          row('Tự chạy tiếp khi giới hạn hồi', 'Phiên đang làm mà hết giới hạn 5 giờ / tuần → hiện thẻ đếm ngược, tới giờ hồi tự gửi lời nhắn làm tiếp (bỏ tick trên thẻ nếu không muốn).', toggle(s.autoContinue !== false, (v) => set({ autoContinue: v }))),
-          row('Hỏi bên lề (/btw, Ctrl+;)', 'Model trả lời câu hỏi bên lề. "Theo phiên chính" dùng lại bộ nhớ đệm của phiên nên thường rẻ và đúng ngữ cảnh hơn.', select([['', 'Theo phiên chính'], ['haiku', 'Haiku (rẻ)'], ['sonnet', 'Sonnet']], s.btwModel || '', (v) => set({ btwModel: v }))),
-          row('Claude gợi ý việc ngoài phạm vi', 'Đang làm mà thấy lỗi / lỗ hổng ngoài phạm vi việc hiện tại, Claude không tự sửa mà hiện thẻ có lý do + bằng chứng: Mở phiên mới, Làm ở đây hoặc Lưu vào Lịch & hàng đợi để sửa sau. Áp dụng cho phiên mở sau khi đổi.', toggle(s.suggestTasks !== false, (v) => set({ suggestTasks: v }))),
-          row('Gợi ý hiện ở khung bên', 'Trong chat chỉ hiện một dải gọn; thẻ đầy đủ (lý do, bằng chứng, nút xử lý) nằm ở tab "Gợi ý" của khung xem bên phải. Tắt để hiện thẻ to ngay trong chat như cũ.', toggle(s.sgInline !== true, (v) => set({ sgInline: !v }))),
-          row('Quy trình nhóm: sửa lỗi ở nhánh git riêng', 'Việc gợi ý mở phiên mới / chạy từ hàng đợi sẽ tự tạo nhánh riêng (fix/…, từ nhánh mặc định) trong worktree riêng. "Làm ở đây" hiện cảnh báo vì sửa thẳng trên nhánh đang làm.', toggle(s.branchPolicy !== false, (v) => set({ branchPolicy: v }))),
-          row('Cho các phiên nhắn / đọc nhau', 'Claude trong một phiên có thể liệt kê, đọc và nhắn sang phiên khác (công cụ claude-gui). Tin nhắn tới hiện thành thẻ, bạn bấm Gửi mới tới Claude ở phiên đó. Gõ @ trong ô nhập để nhắc một phiên.', toggle(s.crossSession !== false, (v) => set({ crossSession: v }))),
-          row('Claude được tự mở phiên phụ', 'Claude có thể tách việc độc lập ra nhiều phiên mới chạy song song (công cụ start_session). Phiên phụ nằm dưới phiên cha ở thanh bên, xong thì tự gửi báo cáo về phiên cha. Mỗi phiên phụ chọn model / effort riêng.', toggle(s.spawnSessions !== false, (v) => set({ spawnSessions: v }))),
-          row('Tự cho phép mở phiên phụ', 'Tắt: mỗi lần Claude muốn mở phiên phụ sẽ hiện thẻ để bạn bấm Mở / Không mở.', toggle(s.spawnAuto === true, (v) => set({ spawnAuto: v }))),
-          row('Giới hạn phiên phụ', 'Số phiên phụ chạy cùng lúc (còn lại chờ chỗ trống) · số phiên tối đa mở cho mỗi tin nhắn của bạn.', h('div', { class: 'row', style: 'gap:6px' },
+          row('Tự chạy tiếp khi giới hạn hồi', 'Session đang làm mà hết 5-hour limit / tuần → hiện thẻ đếm ngược, tới giờ hồi tự gửi lời nhắn làm tiếp (bỏ tick trên thẻ nếu không muốn).', toggle(s.autoContinue !== false, (v) => set({ autoContinue: v }))),
+          row('Side question (/btw, Ctrl+;)', 'Model trả lời Side question. "Theo session chính" dùng lại bộ nhớ đệm của session nên thường rẻ và đúng context hơn.', select([['', 'Theo session chính'], ['haiku', 'Haiku (rẻ)'], ['sonnet', 'Sonnet']], s.btwModel || '', (v) => set({ btwModel: v }))),
+          row('Claude gợi ý việc ngoài phạm vi', 'Đang làm mà thấy lỗi / lỗ hổng ngoài phạm vi việc hiện tại, Claude không tự sửa mà hiện thẻ có lý do + bằng chứng: Mở session mới, Làm ở đây hoặc Lưu vào Autopilot để sửa sau. Áp dụng cho session mở sau khi đổi.', toggle(s.suggestTasks !== false, (v) => set({ suggestTasks: v }))),
+          row('Gợi ý hiện ở khung bên', 'Trong chat chỉ hiện một dải gọn; thẻ đầy đủ (lý do, bằng chứng, nút xử lý) nằm ở tab "Gợi ý" của Preview bên phải. Tắt để hiện thẻ to ngay trong chat như cũ.', toggle(s.sgInline !== true, (v) => set({ sgInline: !v }))),
+          row('Quy trình nhóm: sửa lỗi ở branch git riêng', 'Việc gợi ý mở session mới / chạy từ Autopilot sẽ tự tạo branch riêng (fix/…, từ branch mặc định) trong worktree riêng. "Làm ở đây" hiện cảnh báo vì sửa thẳng trên branch đang làm.', toggle(s.branchPolicy !== false, (v) => set({ branchPolicy: v }))),
+          row('Cho các session nhắn / đọc nhau', 'Claude trong một session có thể liệt kê, đọc và nhắn sang session khác (công cụ claude-gui). Tin nhắn tới hiện thành thẻ, bạn bấm Gửi mới tới Claude ở session đó. Gõ @ trong ô nhập để nhắc một session.', toggle(s.crossSession !== false, (v) => set({ crossSession: v }))),
+          row('Claude được tự mở session phụ', 'Claude có thể tách việc độc lập ra nhiều session mới chạy song song (công cụ start_session). Session phụ nằm dưới session cha ở sidebar, xong thì tự gửi báo cáo về session cha. Mỗi session phụ chọn model / effort riêng.', toggle(s.spawnSessions !== false, (v) => set({ spawnSessions: v }))),
+          row('Tự cho phép mở session phụ', 'Tắt: mỗi lần Claude muốn mở session phụ sẽ hiện thẻ để bạn bấm Mở / Không mở.', toggle(s.spawnAuto === true, (v) => set({ spawnAuto: v }))),
+          row('Giới hạn session phụ', 'Số session phụ chạy cùng lúc (còn lại chờ chỗ trống) · số session tối đa mở cho mỗi tin nhắn của bạn.', h('div', { class: 'row', style: 'gap:6px' },
             select([['2', '2 chạy cùng lúc'], ['3', '3 chạy cùng lúc'], ['5', '5 chạy cùng lúc'], ['8', '8 chạy cùng lúc']], String(s.spawnMaxRun || 5), (v) => set({ spawnMaxRun: +v })),
             select([['3', '3 / tin'], ['5', '5 / tin'], ['10', '10 / tin'], ['20', '20 / tin']], String(s.spawnMaxTurn || 10), (v) => set({ spawnMaxTurn: +v }))))),
-        group('Terminal', 'Terminal tích hợp mở bằng nút >_ trên thanh tiêu đề hoặc Ctrl+`. Mỗi phiên có terminal riêng tại thư mục của phiên.',
+        group('Terminal', 'Terminal tích hợp mở bằng nút >_ trên thanh tiêu đề hoặc Ctrl+`. Mỗi session có terminal riêng tại thư mục của session.',
           row('Shell', 'Áp dụng cho terminal mở mới (hoặc bấm "Khởi động lại" trong terminal).', select([['auto', 'Tự chọn (PowerShell 7 nếu có)'], ['powershell', 'Windows PowerShell'], ['pwsh', 'PowerShell 7 (pwsh)'], ['cmd', 'Command Prompt (cmd)'], ['gitbash', 'Git Bash']], s.terminalShell || 'auto', (v) => set({ terminalShell: v })))),
-        group('Lịch & hàng đợi', 'Hẹn giờ mở phiên / gửi prompt và xếp nhiều bước nối đuôi (mục "Lịch & hàng đợi" ở thanh bên).',
-          row('Giữ máy không ngủ khi sắp có lịch', 'Chặn máy ngủ khi có lịch chạy trong 30 phút tới hoặc kế hoạch đang chạy (màn hình vẫn tắt được). Lịch bị lỡ vì máy tắt chỉ chạy bù một lần, trong vòng 7 ngày.', toggle(s.keepAwake !== false, (v) => set({ keepAwake: v }))),
-          row('Thu xuống khay khi còn lịch chờ', 'Đóng cửa sổ lúc có lịch chưa chạy thì app chạy tiếp dưới khay hệ thống để tới giờ vẫn mở phiên. Tắt đi thì đóng cửa sổ là thoát hẳn.', toggle(s.trayOnClose !== false, (v) => set({ trayOnClose: v }))),
+        group('Autopilot', 'Hẹn giờ mở session / gửi prompt và xếp nhiều bước nối đuôi (mục "Autopilot" ở sidebar).',
+          row('Giữ máy không ngủ khi sắp có Plan', 'Chặn máy ngủ khi có Plan chạy trong 30 phút tới hoặc Plan đang chạy (màn hình vẫn tắt được). Plan bị lỡ vì máy tắt chỉ chạy bù một lần, trong vòng 7 ngày.', toggle(s.keepAwake !== false, (v) => set({ keepAwake: v }))),
+          row('Thu xuống khay khi còn Plan chờ', 'Đóng cửa sổ lúc có Plan chưa chạy thì app chạy tiếp dưới khay hệ thống để tới giờ vẫn mở session. Tắt đi thì đóng cửa sổ là thoát hẳn.', toggle(s.trayOnClose !== false, (v) => set({ trayOnClose: v }))),
           row('Hướng dẫn', null, h('div', { class: 'row' }, btn('Xem lại hướng dẫn', () => { CG.closeSettings(); CG.sched.open(); setTimeout(() => CG.sched.tour(), 250); }), btn('Có gì mới', () => { CG.closeSettings(); CG.sched.whatsNew(true); })))),
-        group('Cuối lượt & chi phí', null,
-          row('Hộp kết thúc lượt', 'Lượt có sửa tệp / chạy lệnh → hộp tóm tắt (thời gian, tệp +/−, lệnh, test) và 2–3 nút bước tiếp theo do Claude đề xuất (Alt+1…3). Claude ghi đề xuất vào một dòng ẩn cuối câu trả lời — áp dụng cho phiên mở sau khi đổi.', toggle(s.turnBox !== false, (v) => set({ turnBox: v }))),
-          row('Hiện chi phí ước tính dưới ô nhập', 'Quy đổi theo giá API (cả tác tử phụ). Gói thuê bao không tính tiền theo token — chỉ để so phiên nặng / nhẹ.', toggle(!!s.showCost, (v) => set({ showCost: v }).then(() => CG.app.loadCosts()))),
-          row('Hiện chi phí ở thanh bên', 'Cạnh từng phiên trong danh sách.', toggle(!!s.showCostSide, (v) => set({ showCostSide: v }).then(() => { CG.app.loadCosts(); CG.renderSidebar && CG.renderSidebar(); })))),
-        group('Khung xem', null,
-          row('Tự lưu khi sửa tệp trong khung xem', 'Bấm ✎ Sửa trên tab tệp để sửa trực tiếp. Tắt đi thì có nút Lưu / Huỷ (Ctrl+S vẫn lưu).', toggle(s.viewerAutoSave !== false, (v) => set({ viewerAutoSave: v }))),
-          row('Tự mở khung xem bên cạnh', 'Claude tạo tệp web / md / pdf / ảnh hoặc chạy web localhost → mở luôn ở khung xem trong app (giống bản desktop), không mở sang trình duyệt ngoài.', toggle(s.autoPreview !== false, (v) => set({ autoPreview: v }))),
-          row('Tải nội dung web của trang xem trước', 'Trang HTML có script / kết nối ra ngoài / form: "Trong thư mục phiên" chạy luôn nếu tệp nằm trong thư mục của phiên hoặc thư mục đã tin, còn lại hiện tĩnh kèm nút "Tải nội dung web". Ảnh, PDF, video không bao giờ chạy code.',
-            select([['local', 'Trong thư mục phiên thì chạy, ngoài thì hỏi'], ['ask', 'Luôn hỏi (trừ thư mục đã tin)'], ['always', 'Luôn chạy (như cũ)']], s.previewWebPolicy || 'local', (v) => set({ previewWebPolicy: v }))),
+        group('Cuối turn & chi phí', null,
+          row('Hộp kết thúc turn', 'Turn có sửa tệp / chạy lệnh → hộp tóm tắt (thời gian, tệp +/−, lệnh, test) và 2–3 nút bước tiếp theo do Claude đề xuất (Alt+1…3). Claude ghi đề xuất vào một dòng ẩn cuối câu trả lời — áp dụng cho session mở sau khi đổi.', toggle(s.turnBox !== false, (v) => set({ turnBox: v }))),
+          row('Hiện chi phí ước tính dưới ô nhập', 'Quy đổi theo giá API (cả subagent). Gói thuê bao không tính tiền theo token — chỉ để so session nặng / nhẹ.', toggle(!!s.showCost, (v) => set({ showCost: v }).then(() => CG.app.loadCosts()))),
+          row('Hiện chi phí ở sidebar', 'Cạnh từng session trong danh sách.', toggle(!!s.showCostSide, (v) => set({ showCostSide: v }).then(() => { CG.app.loadCosts(); CG.renderSidebar && CG.renderSidebar(); })))),
+        group('Preview', null,
+          row('Tự lưu khi sửa tệp trong Preview', 'Bấm ✎ Sửa trên tab tệp để sửa trực tiếp. Tắt đi thì có nút Lưu / Huỷ (Ctrl+S vẫn lưu).', toggle(s.viewerAutoSave !== false, (v) => set({ viewerAutoSave: v }))),
+          row('Tự mở Preview bên cạnh', 'Claude tạo tệp web / md / pdf / ảnh hoặc chạy web localhost → mở luôn ở Preview trong app (giống bản desktop), không mở sang trình duyệt ngoài.', toggle(s.autoPreview !== false, (v) => set({ autoPreview: v }))),
+          row('Tải nội dung web của trang xem trước', 'Trang HTML có script / kết nối ra ngoài / form: "Trong thư mục session" chạy luôn nếu tệp nằm trong thư mục của session hoặc thư mục đã tin, còn lại hiện tĩnh kèm nút "Tải nội dung web". Ảnh, PDF, video không bao giờ chạy code.',
+            select([['local', 'Trong thư mục session thì chạy, ngoài thì hỏi'], ['ask', 'Luôn hỏi (trừ thư mục đã tin)'], ['always', 'Luôn chạy (như cũ)']], s.previewWebPolicy || 'local', (v) => set({ previewWebPolicy: v }))),
           (s.trustedPreviewDirs || []).length ? row('Thư mục đã tin', (s.trustedPreviewDirs || []).join(' · '), h('button', { class: 'btn sm', text: 'Bỏ hết', onclick: () => set({ trustedPreviewDirs: [] }).then(() => CG.settings && CG.settings.refresh && CG.settings.refresh()) })) : null),
         group('Thông báo', 'Thông báo Windows chỉ hiện khi cửa sổ không được chọn.',
           row('Khi Claude xong việc', null, toggle(s.notifyDone, (v) => set({ notifyDone: v }))),
-          row('Khi Claude cần bạn xác nhận', 'Xin quyền, câu hỏi, duyệt kế hoạch.', toggle(s.notifyPermission, (v) => set({ notifyPermission: v })))),
+          row('Khi Claude cần bạn xác nhận', 'Xin quyền, câu hỏi, duyệt Plan.', toggle(s.notifyPermission, (v) => set({ notifyPermission: v })))),
       );
     },
 
@@ -321,10 +321,10 @@
           b ? h('div', { class: 'muted', text: b.fit === 'contain' ? 'Đang hiện toàn bộ ảnh.' : cropped ? 'Đang dùng vùng bạn đã cắt (khung trắng).' : 'Đang dùng vùng cắt gợi ý tự động — bấm "Cắt ảnh…" để tự chọn.' }) : null,
           h('div', { class: 'row' }, b ? btn('Cắt ảnh…', crop, 'primary') : null, btn(b ? 'Đổi ảnh…' : 'Chọn ảnh / video…', pick, b ? '' : 'primary'), b ? btn('Bỏ ảnh nền', () => sv({ bg: null })) : null))),
         b ? row('Cách hiển thị', 'Theo vùng cắt: phần ảnh trong khung cắt phủ kín vùng hiển thị. Toàn bộ ảnh: không cắt, phần thừa lấp bằng bản nhoè của ảnh.', select([['crop', 'Theo vùng cắt'], ['contain', 'Toàn bộ ảnh']], b.fit === 'contain' ? 'contain' : 'crop', (v) => setBg({ fit: v }))) : null,
-        b ? row('Vùng hiển thị', 'Ảnh nằm sau vùng chat (thanh bên giữ màu nền) hay trải khắp cửa sổ.', select([['chat', 'Vùng chat'], ['window', 'Cả cửa sổ']], b.area === 'window' ? 'window' : 'chat', (v) => setBg({ area: v }))) : null,
+        b ? row('Vùng hiển thị', 'Ảnh nằm sau vùng chat (sidebar giữ màu nền) hay trải khắp cửa sổ.', select([['chat', 'Vùng chat'], ['window', 'Cả cửa sổ']], b.area === 'window' ? 'window' : 'chat', (v) => setBg({ area: v }))) : null,
         b ? row('Độ rõ ảnh', 'Cao = ảnh rõ hơn, thấp = chữ dễ đọc hơn.', range(b.strength, 10, 95, 1, live('strength'), (v) => v + '%')) : null,
         b ? row('Độ nhoè', null, range(b.blur, 0, 24, 1, live('blur'), (v) => v + 'px')) : null,
-        b ? row('Kính mờ', 'Thanh bên, ô nhập, thẻ công cụ trong suốt mờ để thấy ảnh phía sau.', toggle(b.glass !== false, (v) => setBg({ glass: v }))) : null,
+        b ? row('Kính mờ', 'Sidebar, ô nhập, thẻ công cụ trong suốt mờ để thấy ảnh phía sau.', toggle(b.glass !== false, (v) => setBg({ glass: v }))) : null,
         b ? row('Làm dịu vùng chữ', 'Phủ một lớp nền nhẹ sau cột hội thoại cho chữ luôn dễ đọc.', toggle(b.calm !== false, (v) => setBg({ calm: v }))) : null);
       // --- Tự đổi ảnh nền theo giờ: kho ảnh, mỗi ảnh có vùng cắt riêng
       const R = D.rot, rc = R.cfg(), poolArr = (c.bgPool || []).filter((p) => p && p.path);
@@ -412,14 +412,14 @@
         group('Hiệu ứng', null,
           row('Viền cầu vồng khi Claude đang làm', 'Viền ô nhập chạy màu trong lúc Claude làm việc.', toggle(c.busyBorder, (v) => sv({ busyBorder: v }))),
           row('Logo động', 'Logo Claude khi đang chạy.', select([['off', 'Bình thường'], ['rainbow', 'Cầu vồng'], ['glow', 'Phát sáng']], c.logoFx, (v) => sv({ logoFx: v }))),
-          row('Khi Claude làm xong', 'Chỉ với lượt chạy trên 15 giây, ở phiên đang xem.', h('div', { class: 'row' },
+          row('Khi Claude làm xong', 'Chỉ với turn chạy trên 15 giây, ở session đang xem.', h('div', { class: 'row' },
             select([['off', 'Không'], ['confetti', 'Pháo giấy 🎉'], ['bloom', 'Logo nở hoa 🌸']], c.doneFx, (v) => sv({ doneFx: v })),
             btn('Thử', () => { if (c.doneFx === 'bloom') D.preview.bloom(); else D.preview.confetti(); }))),
           row('Bong bóng tin nhắn gradient', 'Tin nhắn của bạn có nền chuyển màu theo màu nhấn.', toggle(c.gradBubble, (v) => sv({ gradBubble: v }))),
           row('Vệt sáng theo con trỏ', null, toggle(c.cursorTrail, (v) => sv({ cursorTrail: v }))),
           row('Chế độ nhẹ', 'Cho máy đang được remote desktop (Moonlight, Parsec, RDP…) hoặc máy yếu: tạm tắt ảnh nền, làm mờ, mọi hiệu ứng và robot (giữ nguyên lựa chọn bên dưới, tắt chế độ nhẹ là về như cũ); chữ Claude gõ vẽ lại ~4 lần/giây.', toggle(!!s.liteMode, (v) => D.setLite(v).then(() => render()))),
           row('Giảm hiệu ứng', 'Tắt mọi chuyển động (ảnh động chỉ hiện khung đầu, video dừng). Hiệu ứng luôn tự dừng khi cửa sổ bị ẩn.' + (D.osReduced() ? ' Lưu ý: Windows trên máy này đang tắt hiệu ứng hoạt ảnh — app vẫn chạy hiệu ứng theo lựa chọn ở đây.' : ''), toggle(c.reduceMotion, (v) => sv({ reduceMotion: v })))),
-        group('Linh vật robot', 'Robot mắt LED biểu cảm theo việc Claude đang làm ở phiên đang xem: suy nghĩ, đọc tệp, sửa code, chờ bạn, xong việc, sắp hết giới hạn… Kéo robot để đổi chỗ, chuột phải để chọn nhanh, rê chuột để xem nó đang báo gì.',
+        group('Linh vật robot', 'Robot mắt LED biểu cảm theo việc Claude đang làm ở session đang xem: suy nghĩ, đọc tệp, sửa code, chờ bạn, xong việc, sắp hết giới hạn… Kéo robot để đổi chỗ, chuột phải để chọn nhanh, rê chuột để xem nó đang báo gì.',
           row('Hiện linh vật', null, toggle(c.mascot !== 'off', (v) => sv({ mascot: v ? 'robot' : 'off' }))),
           c.mascot !== 'off' ? row('Vị trí', null, select(Object.entries(CG.mascot.ANCHORS).map(([k, a]) => [k, a.label]), c.mascotPos || 'corner', (v) => sv({ mascotPos: v }))) : null,
           c.mascot !== 'off' ? row('Cỡ', null, select([['0.8', 'Nhỏ'], ['1', 'Vừa'], ['1.25', 'Lớn']], String(c.mascotSize || 1), (v) => sv({ mascotSize: +v }))) : null,
@@ -429,7 +429,7 @@
           c.mascot !== 'off' ? row('Nhắc nghỉ ngơi', 'Sau 23 giờ đội mũ ngủ và nhắc nghỉ, chào buổi sáng, làm liên tục 2 tiếng thì nhắc uống nước. Pomodoro bật ở menu chuột phải của robot.', toggle(c.mascotCare !== false, (v) => sv({ mascotCare: v }))) : null,
           c.mascot !== 'off' ? row('Tiếng bíp', 'Tiếng bíp nhỏ kiểu R2-D2 khi xong việc dài, cần bạn trả lời, gặp lỗi, được vuốt ve. Không kêu khi đang nghe nhạc.', toggle(!!c.mascotBeep, (v) => sv({ mascotBeep: v }))) : null,
           c.mascot !== 'off' ? row('Robot của tôi', 'Cấp, phụ kiện mở theo cấp và màu mắt. Ngày lễ robot tự mặc đồ lễ.', h('button', { class: 'btn sm', text: 'Mở…', onclick: () => CG.mascot.panel() })) : null),
-        c.mascot !== 'off' ? group('Nuôi robot', 'Robot có thân, tay chân và tự đi lại: đứng trên mép ô nhập, ngồi trên phiên ★, nhảy lên thẻ xin quyền, đi theo chữ khi Claude trả lời, ăn ⚡ khi xong lượt, bắt bọ khi test fail… Rời app thì nhảy ra desktop, đi trên taskbar và leo lên thanh tiêu đề cửa sổ. Mặc định tắt — ai không thích robot chạy lung tung thì cứ để tắt.',
+        c.mascot !== 'off' ? group('Nuôi robot', 'Robot có thân, tay chân và tự đi lại: đứng trên mép ô nhập, ngồi trên session ★, nhảy lên thẻ xin quyền, đi theo chữ khi Claude trả lời, ăn ⚡ khi xong turn, bắt bọ khi test fail… Rời app thì nhảy ra desktop, đi trên taskbar và leo lên thanh tiêu đề cửa sổ. Mặc định tắt — ai không thích robot chạy lung tung thì cứ để tắt.',
           row('Bật nuôi robot', c.reduceMotion ? 'Đang bật "Giảm hiệu ứng" nên robot sẽ đứng yên như cũ.' : null, toggle(!!c.mascotLife, (v) => sv({ mascotLife: v }))),
           c.mascot !== 'off' && c.mascotLife ? row('Đi lại trong app', 'Tắt thì robot trong app đứng yên ở vị trí cũ, chỉ đi lại khi ra desktop.', toggle(c.mascotLifeApp !== false, (v) => sv({ mascotLifeApp: v }))) : null,
           c.mascot !== 'off' && c.mascotLife && c.mascotLifeApp !== false ? row('Hiện thân và chân trong app', 'Mặc định trong app chỉ hiện đầu + chân ngắn cho gọn; ra desktop luôn hiện đủ.', toggle(!!c.mascotLifeBodyApp, (v) => sv({ mascotLifeBodyApp: v }))) : null,
@@ -471,26 +471,26 @@
           row('Token GitLab', 'Tạo ở GitLab › Preferences › Access Tokens, quyền "api". Lưu mã hoá trên máy này.', h('div', { class: 'row' }, tok, saveBtn), { stack: true }),
           out,
           row('Hiện chip PR / MR', null, toggle(s.prChip !== false, (v) => set({ prChip: v }).then(() => CG.parity && CG.parity.refreshPr(true)))),
-          row('Tự lưu trữ phiên khi PR / MR đã merge hoặc đóng', 'Kiểm tra khi bạn mở phiên đó.', toggle(!!s.autoArchiveMerged, (v) => set({ autoArchiveMerged: v }))));
+          row('Tự lưu trữ session khi PR / MR đã merge hoặc đóng', 'Kiểm tra khi bạn mở session đó.', toggle(!!s.autoArchiveMerged, (v) => set({ autoArchiveMerged: v }))));
       }
       const s = S().settings;
       const models = (S().info && S().info.models) || [{ value: 'default', displayName: 'Mặc định' }];
       const cliOut = h('div', { class: 'test-out' });
       el.append(
-        group('Mặc định cho phiên mới', 'Bạn vẫn đổi được cho từng phiên ở ô nhập liệu.',
+        group('Mặc định cho session mới', 'Bạn vẫn đổi được cho từng session ở ô nhập liệu.',
           row('Model', null, select(models.map((m) => [m.value, m.value === 'default' ? 'Mặc định (theo CLI)' : m.displayName]), s.model || 'default', (v) => set({ model: v }))),
           row('Effort', 'Mức độ suy nghĩ. Cao hơn = kỹ hơn nhưng chậm và tốn hơn.', effortSlider(s.effort, (v) => set({ effort: v })), { stack: true }),
-          row('Chế độ quyền', 'Chế độ được nhớ riêng cho từng thư mục (trừ Lập kế hoạch).', select(MODES.filter((m) => m.v !== 'bypassPermissions' || s.allowBypass).map((m) => [m.v, m.label]), s.permissionMode || 'default', (v) => set({ permissionMode: v, modeByFolder: {} })))),
+          row('Chế độ quyền', 'Chế độ được nhớ riêng cho từng thư mục (trừ Plan mode).', select(MODES.filter((m) => m.v !== 'bypassPermissions' || s.allowBypass).map((m) => [m.v, m.label]), s.permissionMode || 'default', (v) => set({ permissionMode: v, modeByFolder: {} })))),
         group('Hành vi', null,
-          row('Luôn trả lời bằng tiếng Việt', 'Thêm chỉ dẫn vào system prompt của mỗi phiên.', toggle(s.replyVietnamese, (v) => set({ replyVietnamese: v }))),
-          row('Cho phép chế độ “Bỏ qua quyền”', 'Hiện chế độ bypassPermissions trong menu. Claude sẽ không hỏi trước khi sửa tệp hay chạy lệnh — chỉ bật nếu bạn hiểu rủi ro và chính sách team cho phép.',
+          row('Luôn trả lời bằng tiếng Việt', 'Thêm chỉ dẫn vào system prompt của mỗi session.', toggle(s.replyVietnamese, (v) => set({ replyVietnamese: v }))),
+          row('Cho phép chế độ “Bypass permissions”', 'Hiện chế độ bypassPermissions trong menu. Claude sẽ không hỏi trước khi sửa tệp hay chạy lệnh — chỉ bật nếu bạn hiểu rủi ro và chính sách team cho phép.',
             toggle(s.allowBypass, async (v) => {
-              if (v && !(await confirmDialog('Bật chế độ Bỏ qua quyền?', 'Ở chế độ này Claude có thể sửa tệp và chạy lệnh mà không hỏi bạn. Chỉ dùng trong môi trường bạn hoàn toàn tin tưởng.', 'Bật', true))) return render();
+              if (v && !(await confirmDialog('Bật chế độ Bypass permissions?', 'Ở chế độ này Claude có thể sửa tệp và chạy lệnh mà không hỏi bạn. Chỉ dùng trong môi trường bạn hoàn toàn tin tưởng.', 'Bật', true))) return render();
               await set({ allowBypass: v });
               CG.app.updateComposer();
               if (v) CG.app.flushAutoPerms();
             })),
-          s.allowBypass ? row('Việc chạy tự động luôn “Bỏ qua quyền”', 'Dự án tự động và Lịch & hàng đợi chạy ở chế độ Bỏ qua quyền, không dừng giữa chừng để hỏi quyền (chạy qua đêm không bị kẹt). Tắt thì mỗi kế hoạch / dự án dùng chế độ quyền riêng của nó.',
+          s.allowBypass ? row('Việc chạy tự động luôn “Bypass permissions”', 'Task plan và Autopilot chạy ở chế độ Bypass permissions, không dừng giữa chừng để hỏi quyền (chạy qua đêm không bị kẹt). Tắt thì mỗi Plan / dự án dùng chế độ quyền riêng của nó.',
             toggle(s.autoBypass !== false, async (v) => { await set({ autoBypass: v }); if (v) { const n = CG.app.flushAutoPerms(); if (n) toast(`Đã cho phép ${n} yêu cầu quyền đang chờ của việc tự động`); } })) : null,
           row('System prompt bổ sung', 'Được thêm vào cuối system prompt (--append-system-prompt).', text(s.appendSystemPrompt, (v) => set({ appendSystemPrompt: v }), { area: true, rows: 3, placeholder: 'vd: Viết comment code bằng tiếng Anh.' }), { stack: true })),
         gitGroup(s),
@@ -502,7 +502,7 @@
           row('Thư mục bổ sung', 'Mỗi dòng một thư mục, Claude được phép truy cập thêm (--add-dir).', text((s.addDirs || []).join('\n'), (v) => set({ addDirs: v.split(/\r?\n/).map((x) => x.trim()).filter(Boolean) }), { area: true, rows: 2, mono: true, placeholder: 'D:\\Data' }), { stack: true }),
           row('Biến môi trường', 'Mỗi dòng KEY=VALUE, truyền cho tiến trình claude.', text(s.envVars, (v) => set({ envVars: v }), { area: true, rows: 3, mono: true, placeholder: 'HTTPS_PROXY=http://proxy:8080' }), { stack: true }),
           row('Tham số CLI bổ sung', 'Thêm vào mỗi lần chạy claude, vd: --mcp-config mcp.json', text(s.extraArgs, (v) => set({ extraArgs: v }), { mono: true }), { stack: true }),
-          h('div', { class: 'st-note', text: 'Thay đổi ở mục này áp dụng cho phiên mới, hoặc phiên cũ khi tiến trình CLI được khởi động lại.' })),
+          h('div', { class: 'st-note', text: 'Thay đổi ở mục này áp dụng cho session mới, hoặc session cũ khi tiến trình CLI được khởi động lại.' })),
         group('Tệp cấu hình', null,
           row('Cài đặt người dùng của Claude Code', '~/.claude/settings.json', btn('Mở', async () => api.openPath((await api.claudeSettings()).path))),
           row('Chỉ dẫn chung (CLAUDE.md)', '~/.claude/CLAUDE.md — áp dụng cho mọi dự án', btn('Mở thư mục', async () => api.openPath((await api.appInfo()).claudeDir)))),
@@ -519,7 +519,7 @@
       box.innerHTML = '';
       let dirty = false;
       const saveBtn = btn('Lưu thay đổi', async () => {
-        try { await api.writePermissions(lists); dirty = false; saveBtn.disabled = true; toast('Đã lưu quyền vào ~/.claude/settings.json (bản cũ: settings.json.bak). Áp dụng cho phiên mới.'); CG.app.reloadClaudeSettings(); }
+        try { await api.writePermissions(lists); dirty = false; saveBtn.disabled = true; toast('Đã lưu quyền vào ~/.claude/settings.json (bản cũ: settings.json.bak). Áp dụng cho session mới.'); CG.app.reloadClaudeSettings(); }
         catch (e) { toast('Lưu thất bại: ' + e.message, true); }
       }, 'primary');
       saveBtn.disabled = true;
@@ -576,8 +576,8 @@
       el.append(
         group('Máy chủ MCP', 'Cấu hình bằng lệnh `claude mcp add` hoặc tệp .mcp.json của dự án.', mcpBox, h('div', { class: 'row', style: 'padding:10px 14px' }, btn('Kiểm tra lại', () => { mcpBox.replaceChildren(skel(Math.max(2, (S().mcpCount || 3)), 46)); loadMcp(); }), btn('Mở terminal: claude mcp', () => api.openTerminal(S().active && S().active.cwd, ['mcp', '--help'])))),
         group('Lệnh & kỹ năng', 'Gõ / trong ô nhập để dùng. Danh sách phụ thuộc vào thư mục dự án đang mở.', h('div', { style: 'padding:10px 14px 0' }, q), cmdList),
-        group('Tác tử phụ (subagents)', null, agents.length ? h('div', { class: 'scroll-list' }, agents.map((a) => h('div', { class: 'list-row' }, h('div', { class: 'lr-body' }, h('div', { class: 'lr-title', text: a.name }), h('div', { class: 'lr-desc', text: (a.description || '').slice(0, 220) }))))) : h('div', { class: 'note pad', text: 'Không có.' })),
-        info.available_output_styles ? group('Kiểu trả lời (output style)', 'Đổi bằng lệnh /output-style trong phiên.', h('div', { class: 'chips pad' }, info.available_output_styles.map((s) => h('span', { class: 'chip' + (s === info.output_style ? ' on' : ''), text: s })))) : '',
+        group('Subagent (subagents)', null, agents.length ? h('div', { class: 'scroll-list' }, agents.map((a) => h('div', { class: 'list-row' }, h('div', { class: 'lr-body' }, h('div', { class: 'lr-title', text: a.name }), h('div', { class: 'lr-desc', text: (a.description || '').slice(0, 220) }))))) : h('div', { class: 'note pad', text: 'Không có.' })),
+        info.available_output_styles ? group('Kiểu trả lời (output style)', 'Đổi bằng lệnh /output-style trong session.', h('div', { class: 'chips pad' }, info.available_output_styles.map((s) => h('span', { class: 'chip' + (s === info.output_style ? ' on' : ''), text: s })))) : '',
       );
     },
 
@@ -594,7 +594,7 @@
           row('Gói', null, h('span', { text: a.subscriptionType || '—' })),
           row('Nhà cung cấp API', null, h('span', { text: a.apiProvider || '—' })),
           row('Đăng nhập', 'Mở terminal để chạy lệnh đăng nhập/đăng xuất của Claude CLI.', h('div', { class: 'row' }, btn('Đăng nhập lại', () => api.openTerminal(null, ['auth', 'login'])), btn('Đăng xuất', () => api.openTerminal(null, ['auth', 'logout']), 'danger')))),
-        group('Mức sử dụng', 'Lấy từ Claude CLI (cùng dữ liệu với lệnh /usage). Tự cập nhật sau mỗi lượt trả lời.', usageBox),
+        group('Mức sử dụng', 'Lấy từ Claude CLI (cùng dữ liệu với lệnh /usage). Tự cập nhật sau mỗi turn trả lời.', usageBox),
       );
       CG.app.fetchUsage(false);
     },
@@ -609,7 +609,7 @@
       const cliStatus = !cli ? 'Chưa kiểm tra.' : cli.error && !cli.latest ? 'Không lấy được bản mới nhất: ' + cli.error : cli.newer ? `Có bản mới ${cli.latest}` : `Đang dùng bản mới nhất (${cli.current}).`;
       const checkBtn = btn('Kiểm tra ngay', async () => { checkBtn.disabled = true; checkBtn.textContent = 'Đang kiểm tra…'; await CG.checkUpdates(false); render(); }, '');
       const runCli = btn('Cập nhật Claude CLI', async () => {
-        if ([...S().convs.values()].some((c) => c.busy) && !(await confirmDialog('Claude đang chạy', 'Có phiên đang chạy. Cập nhật CLI có thể thất bại khi tệp đang được dùng. Vẫn tiếp tục?', 'Tiếp tục'))) return;
+        if ([...S().convs.values()].some((c) => c.busy) && !(await confirmDialog('Claude đang chạy', 'Có session đang chạy. Cập nhật CLI có thể thất bại khi tệp đang được dùng. Vẫn tiếp tục?', 'Tiếp tục'))) return;
         runCli.disabled = true;
         log.classList.remove('hidden');
         log.textContent = '$ claude update\n';
@@ -625,10 +625,10 @@
         if (!gui.portable) { /^https?:/.test(gui.url) ? api.openExternal(gui.url) : api.showItem(gui.url); return; }
         const n = [...S().convs.values()].filter((c) => c.busy).length;
         if (n) {
-          const m = CG.modal('Claude đang chạy tác vụ', h('div', { text: `Có ${n} phiên đang chạy. Cập nhật cần đóng app nên các tác vụ này sẽ bị dừng. Lịch chờ chạy vẫn được giữ, mở lại là chạy tiếp.` }), [
+          const m = CG.modal('Claude đang chạy tác vụ', h('div', { text: `Có ${n} session đang chạy. Cập nhật cần đóng app nên các tác vụ này sẽ bị dừng. Plan chờ chạy vẫn được giữ, mở lại là chạy tiếp.` }), [
             h('button', { class: 'btn', text: 'Huỷ', onclick: () => m.close() }),
             h('button', { class: 'btn', text: 'Dừng tác vụ & cập nhật', onclick: async () => { m.close(); try { toast('Đang tải bản cập nhật…'); await api.guiUpdateInstall(gui, { force: true }); } catch (e) { toast(e.message, true); } } }),
-            h('button', { class: 'btn primary', text: 'Tự cập nhật khi xong', onclick: async () => { m.close(); try { await api.guiUpdateInstall(gui, { later: true }); toast(`Sẽ tự cập nhật lên ${gui.latest} khi các phiên chạy xong.`); } catch (e) { toast(e.message, true); } } }),
+            h('button', { class: 'btn primary', text: 'Tự cập nhật khi xong', onclick: async () => { m.close(); try { await api.guiUpdateInstall(gui, { later: true }); toast(`Sẽ tự cập nhật lên ${gui.latest} khi các session chạy xong.`); } catch (e) { toast(e.message, true); } } }),
           ]);
           return;
         }
@@ -636,7 +636,7 @@
         try {
           toast('Đang tải bản cập nhật…');
           const r = await api.guiUpdateInstall(gui);
-          if (r && r.busy) { await api.guiUpdateInstall(gui, { later: true }); toast(`Có phiên vừa chạy — sẽ tự cập nhật lên ${gui.latest} khi xong.`); }
+          if (r && r.busy) { await api.guiUpdateInstall(gui, { later: true }); toast(`Có session vừa chạy — sẽ tự cập nhật lên ${gui.latest} khi xong.`); }
         } catch (e) { toast(e.message, true); }
       }, 'primary') : null;
       el.append(
@@ -650,7 +650,7 @@
           row('Phiên bản đang dùng', cli && cli.path ? cli.path : null, h('span', { class: 'mono', text: (cli && cli.current) || (S().info && S().info.claude_code_version) || '—' })),
           row('Bản mới nhất', cliStatus, h('div', { class: 'row' }, runCli)),
           log,
-          row('Tự động cập nhật CLI', 'Tự chạy `claude update` khi có bản mới và không có phiên nào đang chạy.', toggle(s.autoUpdateCli, (v) => set({ autoUpdateCli: v }))),
+          row('Tự động cập nhật CLI', 'Tự chạy `claude update` khi có bản mới và không có session nào đang chạy.', toggle(s.autoUpdateCli, (v) => set({ autoUpdateCli: v }))),
           row('Có gì mới', 'Nhật ký thay đổi của Claude Code.', btn('Xem changelog', () => api.openExternal('https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md')))),
       );
     },
@@ -663,7 +663,7 @@
       const ai = S().appInfo || {};
       el.append(
         h('div', { class: 'about-hero' }, logo(56), h('div', {}, h('div', { class: 'about-name', text: 'Claude GUI' }), h('div', { class: 'muted', text: `Phiên bản ${ai.version || ''} · Electron ${ai.electron || ''}` }))),
-        h('p', { class: 'st-intro', text: 'Giao diện desktop thân thiện cho Claude Code. Mọi yêu cầu đều chạy qua Claude Code CLI trên máy này (giao thức stream-json), nên đăng nhập, quyền, hooks, MCP và chính sách của team được áp dụng y như khi dùng terminal. Lịch sử phiên dùng chung với CLI và có thể tiếp tục bằng claude --resume.' }),
+        h('p', { class: 'st-intro', text: 'Giao diện desktop thân thiện cho Claude Code. Mọi yêu cầu đều chạy qua Claude Code CLI trên máy này (giao thức stream-json), nên đăng nhập, quyền, hooks, MCP và chính sách của team được áp dụng y như khi dùng terminal. Lịch sử session dùng chung với CLI và có thể tiếp tục bằng claude --resume.' }),
         group('Thư mục dữ liệu', null,
           row('Cài đặt của GUI', ai.settingsFile, btn('Mở', () => api.showItem(ai.settingsFile))),
           row('Dữ liệu Claude Code', ai.claudeDir, btn('Mở', () => api.openPath(ai.claudeDir)))),

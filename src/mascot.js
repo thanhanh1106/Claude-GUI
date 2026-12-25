@@ -97,7 +97,7 @@
     [/^(Task|Agent)$/, 'agents'],
     [/^(TodoWrite|ExitPlanMode|EnterPlanMode)$/, 'thinking'],
   ];
-  const TOOL_WHY = { reading: 'Đang đọc', writing: 'Đang sửa code', web: 'Đang tra web', agents: 'Đang giao việc cho tác tử phụ', thinking: 'Đang lên kế hoạch', bash: 'Đang chạy lệnh' };
+  const TOOL_WHY = { reading: 'Đang đọc', writing: 'Đang sửa code', web: 'Đang tra web', agents: 'Đang giao việc cho subagent', thinking: 'Đang lập plan', bash: 'Đang chạy lệnh' };
   // đạo cụ cầm tay theo biểu cảm
   const PROP_OF = { reading: 'reading', writing: 'writing', bash: 'bash', web: 'web', agents: 'agents', thinking: 'thinking', permission: 'wave', call: 'wave', countdown: 'clock', ring: 'ring', water: 'glass', yawn: 'nightcap', nod: 'nightcap', sun: 'sun', mail: 'mail', push: 'rocket', bug: 'net', box: 'box', sign: 'sign' };
   const R = {
@@ -160,14 +160,14 @@
     R.wasCompact = ph === 'compact';
     R.callDir = 0;
     if (R.ov && nowMs < R.ov.until) { st = R.ov.s; why = R.ov.why || R.why.split('\n')[0]; }
-    else if (out) { st = 'limitOut'; why = L.p5 >= 100 ? `Hết giới hạn 5 giờ · ${resetText(L.r5)} — mình ngủ chờ nhé` : `Hết giới hạn tuần · ${resetText(L.rw)}`; R.bot.cdEnd = +new Date(L.p5 >= 100 ? L.r5 : L.rw) || 0; }
+    else if (out) { st = 'limitOut'; why = L.p5 >= 100 ? `Hết 5-hour limit · ${resetText(L.r5)} — mình ngủ chờ nhé` : `Hết Weekly limit · ${resetText(L.rw)}`; R.bot.cdEnd = +new Date(L.p5 >= 100 ? L.r5 : L.rw) || 0; }
     else if (nowMs < R.rechargeUntil) { st = 'recharged'; why = 'Giới hạn đã hồi, làm tiếp thôi!'; }
     else if (c && c.perms && c.perms.size) { st = 'permission'; why = 'Đang chờ bạn trả lời'; }
-    else if (waitOther) { st = 'call'; why = `Phiên “${waitOther.title || 'khác'}” đang chờ bạn trả lời`; R.callDir = sideDir(); }
+    else if (waitOther) { st = 'call'; why = `Session “${waitOther.title || 'khác'}” đang chờ bạn trả lời`; R.callDir = sideDir(); }
     else if (res) { st = { fail: 'bug', pass: 'pass', commit: 'commit', push: 'push', conflict: 'sweat', box: 'box', build: 'done' }[res.kind] || 'done'; why = res.msg; }
-    else if (nowMs < R.reliefUntil) { st = 'relief'; why = 'Vừa nén xong ngữ cảnh'; }
+    else if (nowMs < R.reliefUntil) { st = 'relief'; why = 'Vừa nén xong context'; }
     else if (c && c.busy) {
-      if (ph === 'compact') { st = 'compact'; why = 'Đang nén ngữ cảnh'; }
+      if (ph === 'compact') { st = 'compact'; why = 'Đang nén context'; }
       else if (ph.startsWith('tool:')) {
         const name = ph.slice(5); st = 'bash';
         for (const [re, f] of TOOL_FACE) if (re.test(name)) { st = f; break; }
@@ -179,21 +179,21 @@
     else if (end && end.kind === 'stopped' && age < 5000) { st = 'stopped'; why = 'Đã dừng theo yêu cầu'; }
     else if (end && end.kind === 'done' && end.long && age < 8000) { st = 'celebrate'; why = 'Xong việc rồi!'; }
     else if (end && end.kind === 'done' && age < 4000) { st = 'done'; why = 'Xong'; }
-    else if (mail) { st = 'mail'; why = `✉ ${mail.name} nhắn ${mail.n} tin${mail.title ? ` · phiên “${mail.title}”` : ''} — bấm vào mình để mở`; }
+    else if (mail) { st = 'mail'; why = `✉ ${mail.name} nhắn ${mail.n} tin${mail.title ? ` · session “${mail.title}”` : ''} — bấm vào mình để mở`; }
     else if (plan) {
       const left = plan.t - nowMs;
-      if (left <= 0) { st = 'ring'; why = `Đang chạy lịch “${plan.name}”`; if (!R.cdRing) { R.cdRing = 1; R.bot.hop(); } }
-      else { st = 'countdown'; why = `Lịch “${plan.name}” chạy lúc ${hm(new Date(plan.t))}`; R.bot.cdEnd = plan.t; R.cdRing = 0; }
+      if (left <= 0) { st = 'ring'; why = `Đang chạy Plan “${plan.name}”`; if (!R.cdRing) { R.cdRing = 1; R.bot.hop(); } }
+      else { st = 'countdown'; why = `Plan “${plan.name}” chạy lúc ${hm(new Date(plan.t))}`; R.bot.cdEnd = plan.t; R.cdRing = 0; }
     } else if (typing) { st = 'typing'; why = 'Đang nghe bạn gõ…'; }
-    else if (pct >= .92) { st = 'stuffed'; why = `Ngữ cảnh đầy ${Math.round(pct * 100)}% — nên /compact`; }
-    else if (pct >= .8) { st = 'puff'; why = `Ngữ cảnh đã dùng ${Math.round(pct * 100)}%`; }
-    else if (tint) { st = tint === 'week' ? 'limitW' : L.p5 >= 92 ? 'tired' : 'limit5'; why = tint === 'week' ? `Giới hạn tuần đã dùng ${Math.round(L.pw)}% · ${resetText(L.rw)}` : `${L.p5 >= 92 ? 'Mệt lả rồi… ' : ''}Giới hạn 5 giờ đã dùng ${Math.round(L.p5)}% · ${resetText(L.r5)}`; }
+    else if (pct >= .92) { st = 'stuffed'; why = `Context đầy ${Math.round(pct * 100)}% — nên /compact`; }
+    else if (pct >= .8) { st = 'puff'; why = `Context đã dùng ${Math.round(pct * 100)}%`; }
+    else if (tint) { st = tint === 'week' ? 'limitW' : L.p5 >= 92 ? 'tired' : 'limit5'; why = tint === 'week' ? `Weekly limit đã dùng ${Math.round(L.pw)}% · ${resetText(L.rw)}` : `${L.p5 >= 92 ? 'Mệt lả rồi… ' : ''}5-hour limit đã dùng ${Math.round(L.p5)}% · ${resetText(L.r5)}`; }
     else if (R.pomo && R.pomo.phase === 'break') { st = 'stretch'; why = 'Pomodoro: đang nghỉ 5 phút'; }
     else if (R.water) { st = 'water'; why = 'Uống miếng nước nhé 💧'; }
     else if (nowMs < R.sunUntil) { st = 'sun'; why = 'Chào buổi sáng ☀'; }
     else if (care && (hr >= 23 || hr < 5) && R.nightOff !== nightKey()) { st = hr >= 23 ? 'yawn' : 'nod'; why = `Khuya rồi (${hm()}) 🌙`; }
     else if (nowMs - R.lastInput > 10 * MIN) { st = 'sleep'; why = 'Đang ngủ (rảnh lâu)'; }
-    if (tint && !st.startsWith('limit') && st !== 'tired' && st !== 'idle') why += tint === 'week' ? ` · ⚠ giới hạn tuần ${Math.round(L.pw)}%` : ` · ⚠ giới hạn 5 giờ ${Math.round(L.p5)}%`;
+    if (tint && !st.startsWith('limit') && st !== 'tired' && st !== 'idle') why += tint === 'week' ? ` · ⚠ Weekly limit ${Math.round(L.pw)}%` : ` · ⚠ 5-hour limit ${Math.round(L.p5)}%`;
     if (M.on && (st === 'idle' || st === 'sleep')) why = `Đang nghe nhạc${M.media && M.media.title ? `: ${M.media.title}` : ''} ♪`;
     const ev = season();
     if (st === 'idle' && ev) { st = 'costume'; if (!M.on) why = ev.say; }
@@ -231,12 +231,12 @@
     if (pct < .8) b.ctxWarn = false;
     if (pct >= .92 && !b.ctxWarn && !c.busy && c === S().active) {
       b.ctxWarn = true;
-      bubble([h('div', { text: `Ngữ cảnh đầy ${Math.round(pct * 100)}% rồi, no quá 😵` }), h('div', { class: 'mb-sub', text: 'Nén lại để Claude nhớ gọn và chạy nhanh hơn.' })],
+      bubble([h('div', { text: `Context đầy ${Math.round(pct * 100)}% rồi, no quá 😵` }), h('div', { class: 'mb-sub', text: 'Nén lại để Claude nhớ gọn và chạy nhanh hơn.' })],
         { cls: 'warn', ms: 20000, acts: [{ label: 'Chạy /compact', p: 1, run: () => runCompact(c) }, { label: 'Để sau' }] });
     }
   }
   function runCompact(c) {
-    if (c !== S().active || c.busy) { CG.toast('Phiên đang bận, đợi Claude xong rồi gõ /compact nhé.'); return; }
+    if (c !== S().active || c.busy) { CG.toast('Session đang bận, đợi Claude xong rồi gõ /compact nhé.'); return; }
     const inp = $('#input'); if (!inp) return;
     inp.value = '/compact'; inp.dispatchEvent(new Event('input', { bubbles: true }));
     $('#btn-send').click();
@@ -316,18 +316,18 @@
       checkDayBadges();
     }
     if (!o.failed && files && files.size >= BIG_DIFF) {
-      B(conv).res = { kind: 'box', msg: `Lượt này sửa ${files.size} tệp — nặng ghê 📦`, t: Date.now(), ms: 8000, n: files.size };
-      if (conv === S().active) bubble([h('div', { text: `Lượt vừa rồi Claude sửa ${files.size} tệp 📦` }), h('div', { class: 'mb-sub', text: 'Diff lớn — nên xem lại trước khi commit.' })],
+      B(conv).res = { kind: 'box', msg: `Turn này sửa ${files.size} tệp — nặng ghê 📦`, t: Date.now(), ms: 8000, n: files.size };
+      if (conv === S().active) bubble([h('div', { text: `Turn vừa rồi Claude sửa ${files.size} tệp 📦` }), h('div', { class: 'mb-sub', text: 'Diff lớn — nên xem lại trước khi commit.' })],
         { ms: 15000, acts: [{ label: 'Xem thay đổi', p: 1, run: () => CG.app.toggleDetails && CG.app.toggleDetails(true, 'session') }, { label: 'OK' }] });
     } else if (!o.failed && !o.stopped) costWarn(conv);
     if (o.stopped) return;
-    const t = conv.title || 'Phiên';
-    if (o.failed) petBubble({ id: 'err-' + conv.key, kind: 'err', title: '✕ Lỗi', text: `“${t}” vừa gặp lỗi`, conv, acts: [{ label: 'Mở phiên', p: 1, open: true }] });
-    else if (!document.hasFocus()) petBubble({ id: 'done-' + conv.key, kind: 'done', title: '✓ Xong rồi!', text: `“${t}”${o.ms ? ` · ${dur(o.ms)}` : ''}`, conv, acts: [{ label: 'Mở phiên', p: 1, open: true }, { label: 'Để sau' }] });
+    const t = conv.title || 'Session';
+    if (o.failed) petBubble({ id: 'err-' + conv.key, kind: 'err', title: '✕ Lỗi', text: `“${t}” vừa gặp lỗi`, conv, acts: [{ label: 'Mở session', p: 1, open: true }] });
+    else if (!document.hasFocus()) petBubble({ id: 'done-' + conv.key, kind: 'done', title: '✓ Xong rồi!', text: `“${t}”${o.ms ? ` · ${dur(o.ms)}` : ''}`, conv, acts: [{ label: 'Mở session', p: 1, open: true }, { label: 'Để sau' }] });
   }
   function onRecharged() {
     const n = CG.sched ? (CG.sched.plans || []).filter((p) => p.on && !p.demo && /^reset/.test(p.trig && p.trig.type)).length : 0;
-    const sub = n ? `${n} lịch đang chờ sẽ tự chạy` : '';
+    const sub = n ? `${n} Plan đang chờ sẽ tự chạy` : '';
     bubble([h('div', { text: '🔋 Giới hạn đã hồi, làm tiếp thôi!' }), sub ? h('div', { class: 'mb-sub', text: sub }) : null], { ms: 6000 });
     petBubble({ id: 'recharge', kind: 'done', title: '🔋 Giới hạn đã hồi', text: sub || 'Làm tiếp thôi!', acts: [{ label: 'Mở app', p: 1, open: true }, { label: 'OK' }] });
     if (!document.hasFocus()) api.notify('Giới hạn đã hồi', sub || 'Claude GUI: dùng tiếp được rồi');
@@ -337,7 +337,7 @@
   // Ví token: số hôm nay (tooltip, menu nhanh) + nhắc khi phiên Opus/Fable quá dài
   // =====================================================================
   async function refreshToday() { if (!CG.usage) return; try { R.today = await CG.usage.today(); } catch {} }
-  const walletLine = () => (R.today && R.today.turns ? `Hôm nay: ${CG.usage.usd(R.today.cost)} · ${CG.fmtTok(R.today.total)} token · ${R.today.turns} lượt` : '');
+  const walletLine = () => (R.today && R.today.turns ? `Hôm nay: ${CG.usage.usd(R.today.cost)} · ${CG.fmtTok(R.today.total)} token · ${R.today.turns} turn` : '');
   function costWarn(conv) {
     const u = conv.lastUsage;
     if (!u || conv !== S().active || conv.nb || bub) return;
@@ -348,8 +348,8 @@
     if (b.costWarnAt && Date.now() - b.costWarnAt < 90 * MIN) return;
     b.costWarnAt = Date.now();
     const fam = /fable|mythos/i.test(heavy) ? 'Fable' : 'Opus';
-    bubble([h('div', { text: `Phiên ${fam} này dài rồi — lượt vừa rồi ≈ ${CG.usage ? CG.usage.usd(u.cost) : '$' + u.cost.toFixed(2)} 💸` }),
-      h('div', { class: 'mb-sub', text: `${ctx ? `Ngữ cảnh ~${CG.fmtTok(ctx)} token: ` : ''}mỗi lượt Claude đọc lại cả đoạn dài. Ghi kết luận vào Sổ tài liệu rồi sang phiên mới (hoặc /compact) sẽ rẻ và nhanh hơn.` })],
+    bubble([h('div', { text: `Session ${fam} này dài rồi — turn vừa rồi ≈ ${CG.usage ? CG.usage.usd(u.cost) : '$' + u.cost.toFixed(2)} 💸` }),
+      h('div', { class: 'mb-sub', text: `${ctx ? `Context ~${CG.fmtTok(ctx)} token: ` : ''}mỗi turn Claude đọc lại cả đoạn dài. Ghi kết luận vào Sổ tài liệu rồi sang session mới (hoặc /compact) sẽ rẻ và nhanh hơn.` })],
       { cls: 'warn', ms: 30000, acts: [{ label: 'Mở Sổ tài liệu', p: 1, run: () => CG.nb && CG.nb.toggle(true) }, { label: 'Chạy /compact', run: () => runCompact(conv) }, { label: 'Để sau' }] });
   }
 
@@ -371,7 +371,7 @@
     localStorage.setItem('cg-nudged', JSON.stringify([...nudged].slice(-200)));
     const mins = Math.round((Date.now() - w.msg.t) / MIN), ago = mins < 120 ? `${mins} phút` : `${Math.round(mins / 60)} giờ`;
     const short = String(w.msg.text || '').replace(/^[^:]{1,40}:\s*/, '').replace(/\s+/g, ' ').slice(0, 70);
-    bubble([h('div', { text: `${w.name} chưa trả lời sau ${ago}${w.msg.read ? ' (đã xem)' : ''} 🤔` }), h('div', { class: 'mb-sub', text: `Nhắc lại ${w.name} không? Tin: “${short}${short.length >= 70 ? '…' : ''}”${w.title ? ` · phiên “${w.title}”` : ''}` })],
+    bubble([h('div', { text: `${w.name} chưa trả lời sau ${ago}${w.msg.read ? ' (đã xem)' : ''} 🤔` }), h('div', { class: 'mb-sub', text: `Nhắc lại ${w.name} không? Tin: “${short}${short.length >= 70 ? '…' : ''}”${w.title ? ` · session “${w.title}”` : ''}` })],
       { ms: 45000, acts: [{ label: `Nhắc lại ${w.name}`, p: 1, run: () => CG.lark.openDock(w.sid, w.openId, `Nhắc nhẹ: mình vẫn đang chờ bạn trả lời câu “${short}” ạ 🙏`) }, { label: 'Mở khung chat', run: () => CG.lark.openDock(w.sid, w.openId) }, { label: 'Để sau' }] });
   }
 
@@ -379,15 +379,15 @@
   // Tổng kết cuối ngày + huy hiệu
   // =====================================================================
   const BADGES = [
-    { id: 'owl', icon: '🦉', name: 'Cú đêm', desc: 'Có lượt chạy xong sau nửa đêm (0–4 giờ)' },
-    { id: 'early', icon: '🐦', name: 'Chim sớm', desc: 'Có lượt chạy xong lúc 4–6 giờ sáng' },
+    { id: 'owl', icon: '🦉', name: 'Cú đêm', desc: 'Có turn chạy xong sau nửa đêm (0–4 giờ)' },
+    { id: 'early', icon: '🐦', name: 'Chim sớm', desc: 'Có turn chạy xong lúc 4–6 giờ sáng' },
     { id: 'triple', icon: '🎯', name: 'Commit 3 repo một lèo', desc: 'Commit ở 3 repo khác nhau trong một ngày' },
-    { id: 'noopus', icon: '🌿', name: 'Không dùng Opus cả ngày', desc: 'Một ngày từ 10 lượt trở lên mà không dùng Opus/Fable' },
-    { id: 'thrifty', icon: '🪙', name: 'Chi tiêu khéo', desc: 'Một ngày từ 20 lượt mà chi phí quy đổi dưới $3' },
+    { id: 'noopus', icon: '🌿', name: 'Không dùng Opus cả ngày', desc: 'Một ngày từ 10 turn trở lên mà không dùng Opus/Fable' },
+    { id: 'thrifty', icon: '🪙', name: 'Chi tiêu khéo', desc: 'Một ngày từ 20 turn mà chi phí quy đổi dưới $3' },
     { id: 'green', icon: '✅', name: 'Test xanh', desc: '10 lần test pass trong một ngày' },
     { id: 'rocket', icon: '🚀', name: 'Phóng tàu', desc: 'Push 5 lần trong một ngày' },
-    { id: 'tasks', icon: '🤖', name: 'Quản đốc', desc: 'Xong 5 task tự động / lịch trong một ngày' },
-    { id: 'marathon', icon: '🏃', name: 'Lượt marathon', desc: 'Một lượt Claude chạy liền hơn 30 phút' },
+    { id: 'tasks', icon: '🤖', name: 'Quản đốc', desc: 'Xong 5 task tự động / Plan trong một ngày' },
+    { id: 'marathon', icon: '🏃', name: 'Turn marathon', desc: 'Một turn Claude chạy liền hơn 30 phút' },
     { id: 'streak7', icon: '🔥', name: 'Chuỗi 7 ngày', desc: 'Dùng Claude 7 ngày liên tiếp' },
     { id: 'mail', icon: '✉️', name: 'Bưu tá', desc: 'Nhắn người thật qua Lark và được xem tin' },
   ];
@@ -449,13 +449,13 @@
     const S2 = await CG.usage.load(true);
     const f = dayFacts(S2, k);
     if (!manual) await quietSave({ mascotRecap: k });
-    if (!f || !f.turns) { if (manual) bubble('Ngày này chưa có lượt nào được ghi lại.', { ms: 4000 }); return; }
+    if (!f || !f.turns) { if (manual) bubble('Ngày này chưa có turn nào được ghi lại.', { ms: 4000 }); return; }
     await checkDayBadges(true, k, k !== isoDay());
     const label = k === isoDay() ? 'hôm nay' : k === isoDay(Date.now() - 864e5) ? 'hôm qua' : k.split('-').reverse().join('/');
     const line = (t) => h('div', { class: 'mb-sub', text: t });
     if (R.bot) { R.ov = { s: 'done', until: Date.now() + 2500, why: `Tổng kết ${label}` }; R.bot.hop(); }
     bubble([h('div', { text: `📒 Tổng kết ${label}` }),
-      line(`${f.sessions} phiên · ${f.turns} lượt · ${CG.fmtTok(f.tok)} token · ${CG.usage.usd(f.cost)} (quy đổi)`),
+      line(`${f.sessions} session · ${f.turns} turn · ${CG.fmtTok(f.tok)} token · ${CG.usage.usd(f.cost)} (quy đổi)`),
       line([f.tasks ? `${f.tasks} task tự động xong` : '', f.commits ? `${f.commits} commit${f.repos > 1 ? ` (${f.repos} repo)` : ''}` : '', f.push ? `${f.push} push` : '', f.pass ? `${f.pass} lần test pass` : '', f.conflict ? `${f.conflict} lần conflict` : ''].filter(Boolean).join(' · ') || 'Chưa commit gì'),
       line(f.streak > 1 ? `🔥 Chuỗi ${f.streak} ngày liên tiếp` : 'Mai gặp lại nhé!'),
       lifeOn() && k === isoDay() ? h('div', { class: 'mb-sub mb-diary', text: '📔 Robot viết: “' + lifeDiaryLine(f) + '”' }) : null],
@@ -487,7 +487,7 @@
     if (!r.ok) { if (!r.exists) CG.toast(r.error, true); return; }
     api.statsHabit('prompts', key, { mark: true });
     addXp(5);
-    CG.toast(`Đã lưu /${r.name} (${r.path}). Phiên mới gõ /${r.name} là dùng được.`);
+    CG.toast(`Đã lưu /${r.name} (${r.path}). Session mới gõ /${r.name} là dùng được.`);
     if (CG.app.loadInfo && S().active) CG.app.loadInfo(S().active.cwd, true);
   }
   async function onPermAllow(conv, sugs) {
@@ -539,11 +539,11 @@
     if (R.pomo && nowMs >= R.pomo.end) {
       if (R.pomo.phase === 'work') {
         R.pomo = { phase: 'break', start: nowMs, end: nowMs + 5 * MIN }; R.bot.hop(); beep('done');
-        bubble('Hết 25 phút rồi! Đứng dậy vươn vai, nghỉ 5 phút nha 🙆', { ms: 60000, acts: [{ label: 'Nghỉ', p: 1 }, { label: 'Làm thêm 1 lượt', run: () => pomo(true) }] });
+        bubble('Hết 25 phút rồi! Đứng dậy vươn vai, nghỉ 5 phút nha 🙆', { ms: 60000, acts: [{ label: 'Nghỉ', p: 1 }, { label: 'Làm thêm 1 turn', run: () => pomo(true) }] });
         petBubble({ id: 'pomo', kind: 'done', title: '🍅 Hết 25 phút', text: 'Nghỉ 5 phút nha', acts: [{ label: 'OK', p: 1 }] });
       } else {
         R.pomo = null; beep('ask');
-        bubble('Hết giờ nghỉ, làm tiếp nào 💪', { ms: 60000, acts: [{ label: 'Lượt 25 phút mới', p: 1, run: () => pomo(true) }, { label: 'Thôi' }] });
+        bubble('Hết giờ nghỉ, làm tiếp nào 💪', { ms: 60000, acts: [{ label: 'Turn 25 phút mới', p: 1, run: () => pomo(true) }, { label: 'Thôi' }] });
       }
     }
     larkNudge();
@@ -560,7 +560,7 @@
       quietSave({ mascotMorning: dayKey() });
       const L = limits();
       R.sunUntil = nowMs + 6000;
-      bubble([h('div', { text: 'Chào buổi sáng ☀' }), L.pw ? h('div', { class: 'mb-sub', text: `Giới hạn tuần đã dùng ${Math.round(L.pw)}%` }) : null], { ms: 6000 });
+      bubble([h('div', { text: 'Chào buổi sáng ☀' }), L.pw ? h('div', { class: 'mb-sub', text: `Weekly limit đã dùng ${Math.round(L.pw)}%` }) : null], { ms: 6000 });
     }
     // làm liên tục 2 tiếng → uống nước, vươn vai
     // (đợi bóng nói khác đóng rồi mới nhắc, để không đè mất)
@@ -621,7 +621,7 @@
     peek: { label: 'Ló đầu sau ô nhập', w: 74 },
     composer: { label: 'Trong ô nhập, cạnh nút gửi', w: 38, fixed: true },
     title: { label: 'Thanh tiêu đề', w: 32, fixed: true },
-    sidebar: { label: 'Cuối thanh bên', w: 92 },
+    sidebar: { label: 'Cuối sidebar', w: 92 },
     details: { label: 'Bảng chi tiết', w: 110 },
     free: { label: 'Tự do (kéo đến đâu nằm đó)', w: 78 },
   };
@@ -803,10 +803,10 @@
     const x = e.clientX, y = e.clientY;
     CG.menu(CG.pointAnchor(x, y), [
       { label: `Giới hạn: 5 giờ ${Math.round(L.p5)}% · tuần ${Math.round(L.pw)}%`, desc: 'Bấm để xem chi tiết', onClick: () => CG.app.showUsageDialog && CG.app.showUsageDialog() },
-      CG.usage ? { label: '🪙 ' + (walletLine() || 'Chi phí & token hôm nay'), desc: 'Quy đổi theo giá API — bấm để xem theo model / dự án / phiên', onClick: () => CG.usage.open(1) } : null,
+      CG.usage ? { label: '🪙 ' + (walletLine() || 'Chi phí & token hôm nay'), desc: 'Quy đổi theo giá API — bấm để xem theo model / dự án / session', onClick: () => CG.usage.open(1) } : null,
       R.mail ? { label: `✉ Mở tin của ${R.mail.name} (${R.mail.n})`, onClick: () => CG.lark.openDock(R.mail.sid, R.mail.openId) } : null,
-      CG.sched ? { label: 'Mở Lịch & hàng đợi', onClick: () => CG.sched.open() } : null,
-      busy ? { label: `Tới phiên “${busy.title || 'đang chạy'}”`, desc: busy.perms && busy.perms.size ? 'Đang chờ bạn trả lời' : 'Đang chạy', onClick: () => CG.app.activate(busy) } : null,
+      CG.sched ? { label: 'Mở Autopilot', onClick: () => CG.sched.open() } : null,
+      busy ? { label: `Tới session “${busy.title || 'đang chạy'}”`, desc: busy.perms && busy.perms.size ? 'Đang chờ bạn trả lời' : 'Đang chạy', onClick: () => CG.app.activate(busy) } : null,
       '-', ...optionItems().slice(0, 2),
       { label: 'Vị trí, cỡ & tuỳ chọn khác…', onClick: () => setTimeout(() => ctxMenu({ preventDefault() {}, clientX: x, clientY: y }), 30) },
     ]);
@@ -846,7 +846,7 @@
       right.append(h('h4', { text: `Huy hiệu (${Object.keys(got).filter((k) => BADGES.some((x) => x.id === k)).length}/${BADGES.length})` }), h('div', { class: 'mp-badges' }, BADGES.map((x) => h('div', { class: 'mp-badge' + (got[x.id] ? ' on' : ''), title: x.desc + (got[x.id] ? ` · đạt ${new Date(got[x.id]).toLocaleDateString('vi-VN')}` : '') },
         h('span', { class: 'mp-bi', text: x.icon }), h('span', { class: 'mp-bn', text: x.name }), h('small', { text: got[x.id] ? new Date(got[x.id]).toLocaleDateString('vi-VN') : x.desc })))));
       if (lifeOn()) lifePanel(right, draw, b, host);
-      right.append(h('div', { class: 'mp-note', text: `Lên cấp nhờ dùng app: +1 XP mỗi lượt xong, +6 lượt dài, +10 test pass, +20 lịch chạy xong, +30 mỗi huy hiệu. ${ev ? `Hôm nay là ${ev.name}: robot đang mặc đồ lễ, phụ kiện tạm cất tới hết ngày.` : 'Ngày lễ robot tự mặc đồ lễ (đè lên phụ kiện) tới hết ngày.'} Màu cảnh báo giới hạn luôn ưu tiên hơn màu tự chọn.` }));
+      right.append(h('div', { class: 'mp-note', text: `Lên cấp nhờ dùng app: +1 XP mỗi turn xong, +6 turn dài, +10 test pass, +20 Plan chạy xong, +30 mỗi huy hiệu. ${ev ? `Hôm nay là ${ev.name}: robot đang mặc đồ lễ, phụ kiện tạm cất tới hết ngày.` : 'Ngày lễ robot tự mặc đồ lễ (đè lên phụ kiện) tới hết ngày.'} Màu cảnh báo giới hạn luôn ưu tiên hơn màu tự chọn.` }));
     };
     draw();
   }
@@ -1047,9 +1047,9 @@
   }
   function lifeDiaryLine(f) {
     const d = lday(), bits = [];
-    if (f.turns) bits.push(`bạn chạy ${f.turns} lượt`);
+    if (f.turns) bits.push(`bạn chạy ${f.turns} turn`);
     if (f.commits) bits.push(`${f.commits} commit`);
-    const me = [d.beads ? `ăn ${d.beads} hạt năng lượng` : '', d.bugs ? `bắt ${d.bugs} con bọ` : '', d.perch ? `ngồi trên phiên ★ ${d.perch} lần` : ''].filter(Boolean);
+    const me = [d.beads ? `ăn ${d.beads} hạt năng lượng` : '', d.bugs ? `bắt ${d.bugs} con bọ` : '', d.perch ? `ngồi trên session ★ ${d.perch} lần` : ''].filter(Boolean);
     const hr = new Date().getHours();
     return `Hôm nay ${bits.join(', ') || 'mình ngồi chơi'}.${me.length ? ' Mình ' + me.join(', ') + '.' : ''} ${hr >= 22 ? 'Khuya rồi, đi ngủ thôi 🌙' : 'Mai gặp lại nha!'}`;
   }
@@ -1077,7 +1077,7 @@
       h('div', { class: 'pl-bar' }, h('i', { style: { width: Math.round(N[k]) + '%', background: N[k] < 25 ? '#ff5a5f' : col } })), h('small', { text: String(Math.round(N[k])) })))));
     const act = (label, fn) => h('button', { class: 'btn sm', text: label, disabled: !L, onclick: () => { fn(); setTimeout(draw, 300); } });
     right.append(h('div', { class: 'pl-acts' }, act('🍙 Cho ăn', () => L.drop('rice')), act('🧼 Tắm', () => L.bath()), act('💤 Đi ngủ', () => L.sleep()), act('⚽ Ném bóng', () => L.throwBall()), act('🎮 Bắt bọ 30 giây', () => L.startGame())),
-      h('div', { class: 'mp-note', text: L ? 'Không chết, không phạt: đói / bẩn chỉ ỉu xìu và hiện icon nhỏ trên đầu. Xong lượt rơi ⚡ hạt năng lượng, commit thêm hạt, test fail có bọ để bắt.' : 'Bật "Đi lại trong app" trong Cài đặt để chăm robot ở đây.' }));
+      h('div', { class: 'mp-note', text: L ? 'Không chết, không phạt: đói / bẩn chỉ ỉu xìu và hiện icon nhỏ trên đầu. Xong turn rơi ⚡ hạt năng lượng, commit thêm hạt, test fail có bọ để bắt.' : 'Bật "Đi lại trong app" trong Cài đặt để chăm robot ở đây.' }));
     // thân hình
     const kit = kitCfg(), setKit = async (k) => { await quietSave({ mascotKit: { ...kit, ...k } }); if (R.life) R.life.setKit(kitCfg()); dressBot(R.bot, R.life ? R.life.prop || null : R.prop); draw(); };
     right.append(h('h4', { text: 'Thân hình (ra desktop thì bung thân, tay, chân)' }),

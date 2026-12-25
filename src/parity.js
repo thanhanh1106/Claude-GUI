@@ -127,7 +127,7 @@
       const [k, lbl] = SEV(f);
       const done = () => { row.classList.add('done'); acts.innerHTML = ''; acts.append(h('span', { class: 'rv-loc', text: '✓ đã giao Claude sửa' })); };
       const acts = h('div', { class: 'rv-acts' },
-        f.file ? h('button', { class: 'btn xs', text: 'Xem trong tệp', title: 'Mở tệp đúng dòng ở khung xem', onclick: () => CG.viewer && CG.viewer.openFile(joinP(c.cwd, f.file), f.line || 0) }) : null,
+        f.file ? h('button', { class: 'btn xs', text: 'Xem trong tệp', title: 'Mở tệp đúng dòng ở Preview', onclick: () => CG.viewer && CG.viewer.openFile(joinP(c.cwd, f.file), f.line || 0) }) : null,
         h('button', { class: 'btn xs', text: 'Sửa lỗi này', onclick: () => { c.send(fixMsg([f]), `Sửa vấn đề từ code review: ${f.short_summary || f.summary}`); done(); } }));
       const row = h('div', { class: 'rv-i' }, h('span', { class: 'rv-sev ' + k, text: lbl }),
         h('div', {}, h('b', { text: f.short_summary || f.summary || '' }), h('div', { class: 'rv-loc', text: `${f.file || ''}${f.line ? ':' + f.line : ''}${f.category ? ' · ' + f.category : ''}` }),
@@ -153,7 +153,7 @@
     const me = convs().find((c) => c.key === exceptKey);
     const map = new Map();
     for (const d of S().all || []) if (!hid.has(d.id)) map.set(d.id, { id: d.id, title: d.title, cwd: d.cwd, mtime: d.mtime });
-    for (const c of live.values()) if (c.count && !map.has(c.sid)) map.set(c.sid, { id: c.sid, title: c.title || 'Phiên mới', cwd: c.cwd, mtime: c.lastActive });
+    for (const c of live.values()) if (c.count && !map.has(c.sid)) map.set(c.sid, { id: c.sid, title: c.title || 'Session mới', cwd: c.cwd, mtime: c.lastActive });
     return [...map.values()].filter((x) => !me || x.id !== me.sid).map((x) => {
       const c = live.get(x.id);
       return { ...x, status: c ? (c.busy ? 'đang chạy' : 'đang mở, rảnh') : 'đã đóng', mtime: Math.max(x.mtime || 0, (c && c.lastActive) || 0) };
@@ -168,29 +168,29 @@
   async function deliver(fromKey, id, message) {
     const from = convs().find((c) => c.key === fromKey);
     const c = await CG.app.convFor(id);
-    if (!c) return { error: 'Không mở được phiên đích' };
-    const fromTitle = (from && from.title) || 'phiên khác';
+    if (!c) return { error: 'Không mở được session đích' };
+    const fromTitle = (from && from.title) || 'session khác';
     const body = h('div', { class: 'xs-body', text: message });
     const card = h('div', { class: 'xs-card' },
-      h('div', { class: 'xs-h' }, icon('message', 13), h('b', { text: `Tin nhắn từ phiên “${fromTitle}”` }), h('span', { class: 'spacer' }), h('span', { class: 'muted', text: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) })),
+      h('div', { class: 'xs-h' }, icon('message', 13), h('b', { text: `Tin nhắn từ session “${fromTitle}”` }), h('span', { class: 'spacer' }), h('span', { class: 'muted', text: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) })),
       body,
       h('div', { class: 'row', style: 'gap:6px' },
-        h('button', { class: 'btn xs primary', text: 'Gửi cho Claude ở phiên này', onclick: () => { card.classList.add('done'); c.xsPending = Math.max(0, (c.xsPending || 1) - 1); const t = `[Tin nhắn từ phiên Claude khác: “${fromTitle}”${from && from.sid ? ` (id ${from.sid.slice(0, 8)})` : ''}]\n${message}`; c.send(t, t); CG.app.renderSidebar(); } }),
-        from ? h('button', { class: 'btn xs', text: 'Mở phiên gửi', onclick: () => CG.app.activate(from) }) : null,
+        h('button', { class: 'btn xs primary', text: 'Gửi cho Claude ở session này', onclick: () => { card.classList.add('done'); c.xsPending = Math.max(0, (c.xsPending || 1) - 1); const t = `[Tin nhắn từ session Claude khác: “${fromTitle}”${from && from.sid ? ` (id ${from.sid.slice(0, 8)})` : ''}]\n${message}`; c.send(t, t); CG.app.renderSidebar(); } }),
+        from ? h('button', { class: 'btn xs', text: 'Mở session gửi', onclick: () => CG.app.activate(from) }) : null,
         h('button', { class: 'btn xs', text: 'Bỏ', onclick: () => { card.classList.add('done'); c.xsPending = Math.max(0, (c.xsPending || 1) - 1); CG.app.renderSidebar(); } })));
     c.closeTurn && c.closeTurn();
     c.append(card);
     c.xsPending = (c.xsPending || 0) + 1;
     CG.app.renderSidebar();
-    if (c !== S().active) toast(`Phiên “${fromTitle}” vừa nhắn cho phiên “${c.title || 'khác'}”`);
-    if (!document.hasFocus()) api.notify('Claude GUI · tin nhắn giữa phiên', `${fromTitle} → ${c.title || 'phiên khác'}`);
+    if (c !== S().active) toast(`Session “${fromTitle}” vừa nhắn cho session “${c.title || 'khác'}”`);
+    if (!document.hasFocus()) api.notify('Claude GUI · tin nhắn giữa session', `${fromTitle} → ${c.title || 'session khác'}`);
     return { ok: true };
   }
   if (api.onXsReq) api.onXsReq(async (id, op, a) => {
     let r = {};
     try {
       if (op === 'list') r = { items: sessionList(a.key).slice(0, Math.max(1, Math.min(50, +a.limit || 20))).map((x) => ({ id: x.id, title: x.title, folder: x.cwd, status: x.status, last_active: new Date(x.mtime).toISOString() })) };
-      else if (op === 'resolve') { const x = resolveSession(a.session, a.key); r = x ? { id: x.id, title: x.title } : { error: `Không tìm thấy phiên "${a.session}". Gọi list_sessions để xem danh sách.` }; }
+      else if (op === 'resolve') { const x = resolveSession(a.session, a.key); r = x ? { id: x.id, title: x.title } : { error: `Không tìm thấy session "${a.session}". Gọi list_sessions để xem danh sách.` }; }
       else if (op === 'send') r = await deliver(a.key, a.id, a.message);
       else if (op === 'start') r = CG.suggest && CG.suggest.spawn ? await CG.suggest.spawn(a) : { error: 'Claude GUI chưa sẵn sàng' };
       else if (op === 'proj') r = CG.autopilot && CG.autopilot.xs ? await CG.autopilot.xs(a.key, a.name, a.a) : { error: 'Claude GUI chưa sẵn sàng' };
@@ -198,7 +198,7 @@
     api.xsReply(id, r);
   });
   // @phiên trong ô nhập → kèm các lượt cuối của phiên đó làm ngữ cảnh khi gửi
-  const MENTION_RE = /@phiên:([0-9a-f]{8})(?:\(([^)]*)\))?/g;
+  const MENTION_RE = /@(?:session|phiên):([0-9a-f]{8})(?:\(([^)]*)\))?/g;
   async function expandMentions(text) {
     const ids = [...String(text || '').matchAll(MENTION_RE)];
     if (!ids.length) return text;
@@ -207,7 +207,7 @@
       const x = sessionList().find((s) => s.id.startsWith(short));
       if (!x) continue;
       const tail = await api.sessionTail(x.id, 16).catch(() => '');
-      if (tail) add += `\n\n[Ngữ cảnh từ phiên “${title || x.title}” (id ${x.id}) — các lượt gần nhất. Cần thêm thì dùng công cụ read_session / send_to_session của claude-gui]\n${tail.length > 12000 ? '…' + tail.slice(-12000) : tail}`;
+      if (tail) add += `\n\n[Context từ session “${title || x.title}” (id ${x.id}) — các turn gần nhất. Cần thêm thì dùng công cụ read_session / send_to_session của claude-gui]\n${tail.length > 12000 ? '…' + tail.slice(-12000) : tail}`;
     }
     return text + add;
   }
@@ -239,7 +239,7 @@
     // tự lưu trữ phiên khi PR/MR của nhánh đã merge hoặc đóng (Cài đặt → Git)
     if (info.num && (info.state === 'merged' || info.state === 'closed') && (S().settings || {}).autoArchiveMerged && c.sid && !c.busy) {
       const k = 'cg.prArchived.' + c.sid;
-      if (!localStorage.getItem(k)) { localStorage.setItem(k, '1'); CG.app.archiveSession(c.sid, true); toast(`MR/PR đã ${info.state === 'merged' ? 'merge' : 'đóng'} — đã lưu trữ phiên này`); }
+      if (!localStorage.getItem(k)) { localStorage.setItem(k, '1'); CG.app.archiveSession(c.sid, true); toast(`MR/PR đã ${info.state === 'merged' ? 'merge' : 'đóng'} — đã lưu trữ session này`); }
     }
   }
   function paintPr(c, info) {
@@ -249,7 +249,7 @@
     if (!show) return;
     chip.innerHTML = '';
     const sym = info.kind === 'gitlab' ? '!' : '#';
-    if (!info.num) { chip.append(icon('git', 12), h('span', { text: info.kind === 'gitlab' ? 'Tạo MR' : 'Tạo PR' })); chip.title = `Nhánh ${info.branch} chưa có ${info.kind === 'gitlab' ? 'merge request' : 'pull request'}`; }
+    if (!info.num) { chip.append(icon('git', 12), h('span', { text: info.kind === 'gitlab' ? 'Tạo MR' : 'Tạo PR' })); chip.title = `Branch ${info.branch} chưa có ${info.kind === 'gitlab' ? 'merge request' : 'pull request'}`; }
     else {
       const ci = CI_TXT[info.ci] || null;
       chip.append(icon('git', 12), h('span', { text: `${sym}${info.num}` }));
@@ -268,7 +268,7 @@
     const name = info.kind === 'gitlab' ? 'merge request' : 'pull request';
     const items = [];
     if (!info.num) {
-      items.push({ header: `Nhánh ${info.branch} chưa có ${name}` }, { label: `Tạo ${name}…`, icon: 'plus', onClick: async () => {
+      items.push({ header: `Branch ${info.branch} chưa có ${name}` }, { label: `Tạo ${name}…`, icon: 'plus', onClick: async () => {
         const t = await CG.promptDialog(`Tiêu đề ${name}`, c.title || info.branch, info.branch);
         if (!t) return;
         const r = await api.prCreate(c.cwd, t);
@@ -297,7 +297,7 @@
   // 8 · Bố cục: kéo đầu khung (Xem trước, Sổ tài liệu, khung phải) sang trái / phải vùng chat
   // =====================================================================
   const PANES = {
-    viewer: { pane: '#viewer', head: '.vw-tabs', name: 'Khung xem trước' },
+    viewer: { pane: '#viewer', head: '.vw-tabs', name: 'Preview' },
     nb: { pane: '#nb-col', head: '#nb-head', name: 'Sổ tài liệu' },
     split: { pane: '#split-col', head: '.split-head', name: 'Khung phải (chia đôi)' },
   };

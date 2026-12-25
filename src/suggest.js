@@ -16,7 +16,7 @@
   const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
   const keyOf = (c, t) => (c.sid || c.key) + '|' + norm(t.title);
   const SEV = { high: ['hi', 'Nghiêm trọng'], medium: ['md', 'Trung bình'], low: ['lo', 'Nhỏ'] };
-  const WHEN = [['now', 'Khi tôi bấm "Chạy ngay" trong lịch'], ['after', 'Sau khi phiên này xong việc'], ['reset5', 'Khi giới hạn 5 giờ hồi'], ['at', 'Vào lúc… (chọn giờ)']];
+  const WHEN = [['now', 'Khi tôi bấm "Chạy ngay" trong Plan'], ['after', 'Sau khi session này xong việc'], ['reset5', 'Khi 5-hour limit hồi'], ['at', 'Vào lúc… (chọn giờ)']];
   const policy = () => S().settings.branchPolicy !== false;
   const cards = new Set(); // { el, paint } đang hiện
   const convOf = (sid) => A().convs().find((x) => x.sid === sid);
@@ -29,7 +29,7 @@
       const start = Math.max(1, +e.start_line || 1);
       const lines = String(e.code || '').replace(/\s+$/, '').split('\n').slice(0, 12);
       const hl = +e.highlight_line || 0;
-      const f = h('div', { class: 'sg-ev-f', text: `${e.file}${hl || start ? ':' + (hl || start) : ''}`, title: 'Mở trong khung xem' });
+      const f = h('div', { class: 'sg-ev-f', text: `${e.file}${hl || start ? ':' + (hl || start) : ''}`, title: 'Mở trong Preview' });
       f.onclick = () => CG.viewer && CG.viewer.openPath(c.cwd, `${e.file}:${hl || start}`, false, null, { rs: c.rs ? c.rs.link : '' });
       return h('div', { class: 'sg-ev' }, f, h('pre', {}, lines.map((l, i) => h('span', { class: start + i === hl ? 'hl' : '' }, h('i', { text: String(start + i) }), l))));
     });
@@ -46,8 +46,8 @@
     const head = h('div', { class: 'sg-head' }, icon('sparkles', 13), h('span', { text: tasks.length > 1 ? `Claude gợi ý ${tasks.length} việc ngoài phạm vi` : 'Claude gợi ý một việc ngoài phạm vi' }), xb);
     el.append(head);
     const foot = tasks.length > 1 ? h('div', { class: 'sg-foot' },
-      h('button', { class: 'btn sm sg-q', onclick: () => saveAll() }, icon('clock', 13), 'Lưu tất cả vào hàng đợi'),
-      h('button', { class: 'btn sm primary', onclick: () => startAll() }, `Mở tất cả (${tasks.length} phiên song song)`)) : null;
+      h('button', { class: 'btn sm sg-q', onclick: () => saveAll() }, icon('clock', 13), 'Lưu tất cả vào Autopilot'),
+      h('button', { class: 'btn sm primary', onclick: () => startAll() }, `Mở tất cả (${tasks.length} session song song)`)) : null;
     for (const it of items) {
       it.el = h('div', { class: 'sg-item' + (tasks.length === 1 ? ' exp' : '') });
       el.append(it.el);
@@ -58,7 +58,7 @@
     const open = () => items.filter((it) => !ST[it.key]);
     xb.onclick = () => { for (const it of open()) ST[it.key] = { st: 'dismissed', t: Date.now() }; saveST(); paintAll(); };
     async function startAll() { for (const it of open()) await start(c, it, defaults(c, it)); }
-    function saveAll() { const n = open().length; for (const it of open()) queue(c, it, { when: 'now', branch: it.branch, base: '', finish: 'commit', model: '', mode: 'acceptEdits' }, true); if (n) toast(`Đã lưu ${n} việc vào Lịch & hàng đợi${policy() ? ', mỗi việc một nhánh riêng' : ''}.`); }
+    function saveAll() { const n = open().length; for (const it of open()) queue(c, it, { when: 'now', branch: it.branch, base: '', finish: 'commit', model: '', mode: 'acceptEdits' }, true); if (n) toast(`Đã lưu ${n} việc vào Autopilot${policy() ? ', mỗi việc một branch riêng' : ''}.`); }
     function paintAll() {
       for (const it of items) paint(c, it);
       const left = open().length;
@@ -83,8 +83,8 @@
       t.category ? h('span', { class: 'sg-cat', text: t.category }) : null);
     row.onclick = () => { if (!ST[it.key]) it.el.classList.toggle('exp'); };
     const prompt = h('div', { class: 'sg-prompt', text: t.prompt || '' });
-    const more = h('button', { class: 'linkish sg-more', text: 'Xem prompt sẽ gửi cho phiên mới ▾' });
-    more.onclick = () => { it.el.classList.toggle('pr'); more.textContent = it.el.classList.contains('pr') ? 'Thu gọn prompt ▴' : 'Xem prompt sẽ gửi cho phiên mới ▾'; };
+    const more = h('button', { class: 'linkish sg-more', text: 'Xem prompt sẽ gửi cho session mới ▾' });
+    more.onclick = () => { it.el.classList.toggle('pr'); more.textContent = it.el.classList.contains('pr') ? 'Thu gọn prompt ▴' : 'Xem prompt sẽ gửi cho session mới ▾'; };
     const dl = h('dl', { class: 'sg-why' },
       h('dt', { text: 'Vì sao là vấn đề' }), h('dd', {}, CG.mdEl ? CG.mdEl(t.why || '') : t.why),
       h('dt', { text: 'Bằng chứng' }), h('dd', {}, evidence(c, t.evidence)),
@@ -93,13 +93,13 @@
       h('dt', { text: 'Hướng sửa' }), h('dd', {}, CG.mdEl ? CG.mdEl(t.fix || '') : t.fix));
     const panels = h('div');
     // cảnh báo nổi thành bong bóng phía trên nút (không chiếm chỗ trong hàng → không đẩy nút chạy khỏi con trỏ)
-    const warn = policy() && c.git ? h('span', { class: 'sg-bub', text: `⚠ Làm ở đây sẽ sửa thẳng trên nhánh đang làm${c.git.branch ? ' (' + c.git.branch + ')' : ''}, trái quy trình nhóm.` }) : null;
+    const warn = policy() && c.git ? h('span', { class: 'sg-bub', text: `⚠ Làm ở đây sẽ sửa thẳng trên branch đang làm${c.git.branch ? ' (' + c.git.branch + ')' : ''}, trái quy trình nhóm.` }) : null;
     const bHere = h('span', { class: 'sg-here' }, h('button', { class: 'btn sm', text: 'Làm ở đây', onclick: () => doHere(c, it) }), warn);
     const btns = h('div', { class: 'sg-btns' },
       h('button', { class: 'btn sm', text: 'Tuỳ chọn', onclick: () => panel(c, it, panels, 'opt') }),
       bHere,
-      h('button', { class: 'btn sm sg-q', onclick: () => panel(c, it, panels, 'q') }, icon('clock', 13), 'Lưu vào hàng đợi'),
-      h('button', { class: 'btn sm primary', text: 'Mở phiên mới', onclick: (e) => { e.currentTarget.disabled = true; start(c, it, it.opt ? it.opt() : defaults(c, it)).then((ok) => { if (!ok) e.target.disabled = false; }); } }));
+      h('button', { class: 'btn sm sg-q', onclick: () => panel(c, it, panels, 'q') }, icon('clock', 13), 'Lưu vào Autopilot'),
+      h('button', { class: 'btn sm primary', text: 'Mở session mới', onclick: (e) => { e.currentTarget.disabled = true; start(c, it, it.opt ? it.opt() : defaults(c, it)).then((ok) => { if (!ok) e.target.disabled = false; }); } }));
     it.body = h('div', { class: 'sg-body' }, h('div', {}, h('div', { class: 'sg-in' }, dl, more, prompt, panels, btns)));
     it.state = h('div', { class: 'sg-state hidden' });
     it.el.append(row, it.body, it.state);
@@ -113,30 +113,30 @@
     if (was === kind) return;
     box.dataset.k = kind;
     const sel = (opts, v) => { const s = h('select', {}, opts.map(([a, b]) => h('option', { value: a, text: b }))); s.value = v; return s; };
-    const models = [['', 'Theo phiên này'], ...A().models().filter((m) => m.value !== 'default').map((m) => [m.value, m.displayName || m.value])];
-    const modes = [['', 'Theo phiên này'], ...CG.MODES.filter((m) => m.v !== 'bypassPermissions' || S().settings.allowBypass).map((m) => [m.v, m.label])];
+    const models = [['', 'Theo session này'], ...A().models().filter((m) => m.value !== 'default').map((m) => [m.value, m.displayName || m.value])];
+    const modes = [['', 'Theo session này'], ...CG.MODES.filter((m) => m.v !== 'bypassPermissions' || S().settings.allowBypass).map((m) => [m.v, m.label])];
     const repo = !!c.git;
     const bn = h('input', { type: 'text', class: 'mono', value: it.branch, spellcheck: false });
-    const base = h('select', {}, h('option', { value: '', text: 'nhánh mặc định' }));
+    const base = h('select', {}, h('option', { value: '', text: 'branch mặc định' }));
     if (repo) api.gitBases(c.cwd).then((r) => { if (!r || !r.ok) return; base.innerHTML = ''; for (const b of r.branches) base.append(h('option', { value: b, text: b + (b === r.def ? ' (mặc định)' : b === r.current ? ' (đang làm)' : '') })); base.value = r.def; }).catch(() => {});
     const g = h('div', { class: 'sg-panel' });
     if (kind === 'opt') {
       const m = sel(models, ''), md = sel(modes, '');
       const useB = h('input', { type: 'checkbox', checked: repo && policy(), disabled: !repo });
       const rep = h('input', { type: 'checkbox' });
-      g.append(h('h4', { text: 'Tuỳ chọn khi mở phiên mới' }),
+      g.append(h('h4', { text: 'Tuỳ chọn khi mở session mới' }),
         h('label', { text: 'Model' }), m, h('label', { text: 'Quyền' }), md,
-        h('label', { text: 'Nhánh git' }), h('div', { class: 'sg-r' }, useB, h('span', { text: 'nhánh riêng' }), bn, h('span', { text: 'từ' }), base),
-        h('span', { class: 'sg-hint', text: repo ? 'Chạy trong worktree riêng (.claude/worktrees/…) nên không đụng tới tệp của phiên đang làm.' : 'Thư mục này không phải repo git — phiên mới chạy ngay trong thư mục.' }),
-        h('label', { text: 'Báo kết quả về' }), h('div', { class: 'sg-r' }, rep, h('span', { text: 'hiện tóm tắt trong phiên này khi phiên con xong' })));
+        h('label', { text: 'Branch git' }), h('div', { class: 'sg-r' }, useB, h('span', { text: 'branch riêng' }), bn, h('span', { text: 'từ' }), base),
+        h('span', { class: 'sg-hint', text: repo ? 'Chạy trong worktree riêng (.claude/worktrees/…) nên không đụng tới tệp của session đang làm.' : 'Thư mục này không phải repo git — session mới chạy ngay trong thư mục.' }),
+        h('label', { text: 'Báo kết quả về' }), h('div', { class: 'sg-r' }, rep, h('span', { text: 'hiện tóm tắt trong session này khi session con xong' })));
       it.opt = () => ({ useBranch: useB.checked, branch: bn.value.trim(), base: base.value, model: m.value, mode: md.value, report: rep.checked });
     } else {
-      const w = sel(WHEN, 'now'), fin = h('input', { type: 'checkbox' }), m = sel([['', 'Theo phiên này'], ...models.slice(1)], 'sonnet'), md = sel(modes.slice(1), 'acceptEdits');
-      const save = h('button', { class: 'btn sm primary', text: 'Lưu vào hàng đợi', onclick: () => queue(c, it, { when: w.value, branch: repo ? bn.value.trim() : '', base: base.value, finish: fin.checked ? 'mr' : 'commit', model: m.value, mode: md.value }) });
-      g.append(h('h4', {}, icon('clock', 13), ' Lưu vào Lịch & hàng đợi để sửa sau'),
+      const w = sel(WHEN, 'now'), fin = h('input', { type: 'checkbox' }), m = sel([['', 'Theo session này'], ...models.slice(1)], 'sonnet'), md = sel(modes.slice(1), 'acceptEdits');
+      const save = h('button', { class: 'btn sm primary', text: 'Lưu vào Autopilot', onclick: () => queue(c, it, { when: w.value, branch: repo ? bn.value.trim() : '', base: base.value, finish: fin.checked ? 'mr' : 'commit', model: m.value, mode: md.value }) });
+      g.append(h('h4', {}, icon('clock', 13), ' Lưu vào Autopilot để sửa sau'),
         h('label', { text: 'Khi nào chạy' }), w,
-        h('label', { text: 'Nhánh git' }), repo ? h('div', { class: 'sg-r' }, bn, h('span', { text: 'tạo từ' }), base) : h('span', { class: 'muted', text: 'không phải repo git' }),
-        repo ? h('span', { class: 'sg-hint', text: 'Lúc chạy: tạo worktree riêng trên nhánh này, Claude chỉ sửa và commit ở đó.' }) : '',
+        h('label', { text: 'Branch git' }), repo ? h('div', { class: 'sg-r' }, bn, h('span', { text: 'tạo từ' }), base) : h('span', { class: 'muted', text: 'không phải repo git' }),
+        repo ? h('span', { class: 'sg-hint', text: 'Lúc chạy: tạo worktree riêng trên branch này, Claude chỉ sửa và commit ở đó.' }) : '',
         h('label', { text: 'Xong thì' }), h('div', { class: 'sg-r' }, h('span', { text: '✓ commit' }), repo ? fin : null, repo ? h('span', { text: 'push & tạo Merge Request / PR' }) : null),
         h('label', { text: 'Model / quyền' }), h('div', { class: 'sg-r' }, m, md),
         h('div', { class: 'sg-acts' }, h('button', { class: 'btn sm', text: 'Huỷ', onclick: () => panel(c, it, box, kind) }), save));
@@ -145,43 +145,43 @@
   }
 
   // ---------- hành động ----------
-  const headerFor = (c, t) => `[Việc tách ra từ phiên "${(c.title || 'phiên').slice(0, 80)}" — phiên này không thấy cuộc trò chuyện đó, chỉ có mô tả dưới đây]\n\n`;
-  const branchNote = (b, finish) => b ? `\n\n---\nBạn đang ở một git worktree riêng trên nhánh \`${b}\`. Chỉ sửa trong nhánh này. Xong việc thì chạy kiểm tra, rồi commit lên nhánh \`${b}\` với message rõ ràng${finish === 'mr' ? `, sau đó \`git push -u origin ${b}\` (GUI sẽ tự tạo Merge Request / PR)` : ' (không push)'}.` : '';
+  const headerFor = (c, t) => `[Việc tách ra từ session "${(c.title || 'session').slice(0, 80)}" — session này không thấy cuộc trò chuyện đó, chỉ có mô tả dưới đây]\n\n`;
+  const branchNote = (b, finish) => b ? `\n\n---\nBạn đang ở một git worktree riêng trên branch \`${b}\`. Chỉ sửa trong branch này. Xong việc thì chạy kiểm tra, rồi commit lên branch \`${b}\` với message rõ ràng${finish === 'mr' ? `, sau đó \`git push -u origin ${b}\` (GUI sẽ tự tạo Merge Request / PR)` : ' (không push)'}.` : '';
 
   async function start(c, it, o) {
     const t = it.t;
     let cwd = c.cwd, branch = '';
     if (o.useBranch && c.git) {
-      if (!/^[\w.\/-]+$/.test(o.branch || '')) { toast('Tên nhánh không hợp lệ.', true); return false; }
-      toast(`Đang tạo nhánh ${o.branch}…`);
+      if (!/^[\w.\/-]+$/.test(o.branch || '')) { toast('Tên branch không hợp lệ.', true); return false; }
+      toast(`Đang tạo branch ${o.branch}…`);
       const w = await api.gitWorktree({ cwd: c.cwd, branch: o.branch, base: o.base }).catch((e) => ({ ok: false, error: e.message }));
-      if (!w || !w.ok) { toast('Không tạo được nhánh riêng: ' + ((w && w.error) || ''), true); return false; }
+      if (!w || !w.ok) { toast('Không tạo được branch riêng: ' + ((w && w.error) || ''), true); return false; }
       cwd = w.path; branch = o.branch;
     }
     const kid = await A().createConv({ cwd, model: o.model || (c.model !== 'default' ? c.model : ''), mode: o.mode || c.mode, effort: c.effort, title: t.title });
     KIDS[kid.sid] = { parent: c.sid, title: t.title, branch, report: !!o.report, t: Date.now(), key: it.key };
     ST[it.key] = { st: 'started', child: kid.sid, branch, t: Date.now() };
     saveK(); saveST(); paintKey(it.key);
-    kid.send(headerFor(c, t) + t.prompt + branchNote(branch), `🛠 ${t.title}${branch ? ` · nhánh ${branch}` : ''}`).catch(() => {});
+    kid.send(headerFor(c, t) + t.prompt + branchNote(branch), `🛠 ${t.title}${branch ? ` · branch ${branch}` : ''}`).catch(() => {});
     A().renderSidebar();
-    toast(`Đã mở phiên con${branch ? ' trên nhánh ' + branch : ''} — phiên này vẫn làm tiếp.`);
+    toast(`Đã mở session con${branch ? ' trên branch ' + branch : ''} — session này vẫn làm tiếp.`);
     return true;
   }
   function doHere(c, it) {
     const t = it.t;
-    const text = `Làm luôn việc bạn vừa gợi ý trong phiên này: **${t.title}**\n\n${t.prompt}`;
+    const text = `Làm luôn việc bạn vừa gợi ý trong session này: **${t.title}**\n\n${t.prompt}`;
     ST[it.key] = { st: 'here', t: Date.now() }; saveST(); paintKey(it.key);
     if (c.busy && CG.sched && CG.sched.queueAfter) CG.sched.queueAfter(c, text, [], { display: 'Làm ở đây: ' + t.title });
     else c.send(text, 'Làm ở đây: ' + t.title).catch(() => {});
   }
   function queue(c, it, o, quiet) {
-    if (!CG.sched || !CG.sched.addSuggest) return toast('Lịch & hàng đợi chưa sẵn sàng.', true);
+    if (!CG.sched || !CG.sched.addSuggest) return toast('Autopilot chưa sẵn sàng.', true);
     const t = it.t;
-    if (o.branch && !/^[\w.\/-]+$/.test(o.branch)) return toast('Tên nhánh không hợp lệ.', true);
+    if (o.branch && !/^[\w.\/-]+$/.test(o.branch)) return toast('Tên branch không hợp lệ.', true);
     const branch = c.git ? o.branch : '';
     const p = CG.sched.addSuggest({ title: t.title, prompt: headerFor(c, t) + t.prompt + branchNote(branch, o.finish), cwd: c.cwd, branch, base: o.base, finish: branch ? o.finish : '', model: o.model, mode: o.mode, when: o.when, fromSid: c.sid, fromTitle: c.title || '' });
     ST[it.key] = { st: 'queued', plan: p.id, branch, when: o.when, t: Date.now() }; saveST(); paintKey(it.key);
-    if (!quiet) toast(`Đã lưu vào Lịch & hàng đợi${branch ? ' — sẽ chạy trên nhánh ' + branch : ''}.`);
+    if (!quiet) toast(`Đã lưu vào Autopilot${branch ? ' — sẽ chạy trên branch ' + branch : ''}.`);
   }
 
   // ---------- trạng thái từng việc ----------
@@ -203,15 +203,15 @@
       const run = kid && kid.working;
       const done = !run && (rec.end || (kid && kid.lastEnd));
       st.append(h('span', { class: 'st ' + (run ? 'run' : '') }, run ? null : done ? icon('check', 12) : null),
-        h('span', { class: 'sg-st-t' }, run ? 'Đang chạy trong phiên mới' : done ? (rec.ok === false ? 'Phiên con dừng / lỗi' : 'Phiên con đã xong') : 'Đã mở phiên mới', s.branch ? h('code', { text: s.branch }) : null),
-        link('Mở phiên ›', () => openKid(s.child)));
+        h('span', { class: 'sg-st-t' }, run ? 'Đang chạy trong session mới' : done ? (rec.ok === false ? 'Session con dừng / lỗi' : 'Session con đã xong') : 'Đã mở session mới', s.branch ? h('code', { text: s.branch }) : null),
+        link('Mở session ›', () => openKid(s.child)));
       if (done && rec.summary && rec.report) st.append(h('div', { class: 'sg-st-sum', text: rec.summary }));
-    } else if (s.st === 'here') st.append(h('span', { text: '↳ Đã chuyển thành tin nhắn trong phiên này' }));
+    } else if (s.st === 'here') st.append(h('span', { text: '↳ Đã chuyển thành tin nhắn trong session này' }));
     else if (s.st === 'queued') {
       const p = CG.sched && CG.sched.plans.find((x) => x.id === s.plan);
       const ran = p && p.run && p.run.sids && p.run.sids[0];
-      st.append(icon('clock', 13), h('span', { class: 'sg-st-t' }, p ? (p.run.state === 'done' ? 'Đã chạy xong từ hàng đợi' : p.run.state === 'running' ? 'Đang chạy từ hàng đợi' : 'Đã lưu vào Lịch & hàng đợi') : 'Đã lưu vào hàng đợi (kế hoạch đã bị xoá)', s.branch ? h('code', { text: s.branch }) : null),
-        ran ? link('Mở phiên ›', () => openKid(ran)) : p ? link('Mở lịch ›', () => CG.sched.open(p.id)) : '');
+      st.append(icon('clock', 13), h('span', { class: 'sg-st-t' }, p ? (p.run.state === 'done' ? 'Đã chạy xong từ Autopilot' : p.run.state === 'running' ? 'Đang chạy từ Autopilot' : 'Đã lưu vào Autopilot') : 'Đã lưu vào Autopilot (Plan đã bị xoá)', s.branch ? h('code', { text: s.branch }) : null),
+        ran ? link('Mở session ›', () => openKid(ran)) : p ? link('Mở Plan ›', () => CG.sched.open(p.id)) : '');
     } else if (s.st === 'withdrawn') st.append(h('span', { text: '⊘ Claude đã rút lại gợi ý này' + (s.reason ? ': ' + s.reason : '') }));
     else st.append(h('span', { class: 'muted', text: 'Đã bỏ gợi ý này' }));
   }
@@ -220,7 +220,7 @@
     if (c) return A().activate(c);
     const it = (S().all || []).find((x) => x.id === sid);
     if (it) return A().openSession(it);
-    toast('Chưa tìm thấy phiên này (có thể chưa ghi gì).', true);
+    toast('Chưa tìm thấy session này (có thể chưa ghi gì).', true);
   }
   // phiên con đang chạy → cập nhật chấm trạng thái trên thẻ
   setInterval(() => { for (const r of cards) { if (!alive(r)) { cards.delete(r); continue; } if (r.el.querySelector('.sg-state:not(.hidden)')) r.paint(); } }, 1500);
@@ -265,7 +265,7 @@
       shown += vis;
       list.append(e.el);
     }
-    const empty = !shown ? h('div', { class: 'sg-pempty', text: f === 'open' ? (all.length ? 'Đã xử lý hết các gợi ý của phiên này.' : 'Phiên này chưa có gợi ý nào.') : 'Không có gợi ý nào ở mục này.' }) : null;
+    const empty = !shown ? h('div', { class: 'sg-pempty', text: f === 'open' ? (all.length ? 'Đã xử lý hết các gợi ý của session này.' : 'Session này chưa có gợi ý nào.') : 'Không có gợi ý nào ở mục này.' }) : null;
     body.append(h('div', { class: 'sg-pane' }, bar, list, empty));
   }
   function show(c, ent, auto) {
@@ -306,7 +306,7 @@
       // tên phiên phụ ở lịch sử = tiêu đề Claude đặt (không phải dòng đầu prompt)
       if (!rec.named && api.renameSession) { rec.named = true; api.renameSession(conv.sid, rec.title).then(() => A().renderSidebar()).catch(() => {}); }
       const full = String((m && typeof m.result === 'string' && m.result) || '').trim();
-      rec.pending = full.length > 8000 ? full.slice(0, 8000) + '\n… (cắt bớt — đọc đủ bằng read_session)' : full || '(phiên phụ không có câu trả lời cuối)';
+      rec.pending = full.length > 8000 ? full.slice(0, 8000) + '\n… (cắt bớt — đọc đủ bằng read_session)' : full || '(session phụ không có câu trả lời cuối)';
       saveK(); paintKey(); paintSpawn();
       pump();
       setTimeout(() => flushReports(rec.parent, true), 500);
@@ -317,8 +317,8 @@
     rec.reported = true; saveK();
     const par = convOf(rec.parent);
     if (par) {
-      const a = h('a', { class: 'sg-link', text: 'Mở phiên ›', onclick: () => openKid(conv.sid) });
-      par.append(h('div', { class: 'sg-report' + (failed ? ' err' : '') }, h('b', { text: failed ? '✕ Phiên con dừng / lỗi: ' : '✓ Phiên con xong: ' }), h('span', { text: rec.title + (rec.branch ? ` (nhánh ${rec.branch})` : '') + (rec.summary ? ' — ' + rec.summary : '') }), ' ', a));
+      const a = h('a', { class: 'sg-link', text: 'Mở session ›', onclick: () => openKid(conv.sid) });
+      par.append(h('div', { class: 'sg-report' + (failed ? ' err' : '') }, h('b', { text: failed ? '✕ Session con dừng / lỗi: ' : '✓ Session con xong: ' }), h('span', { text: rec.title + (rec.branch ? ` (branch ${rec.branch})` : '') + (rec.summary ? ' — ' + rec.summary : '') }), ' ', a));
     }
   }
 
@@ -371,7 +371,7 @@
   function paintBox(box) {
     const L = (box._inp.sessions || []).slice(0, 10);
     box.innerHTML = '';
-    const head = h('div', { class: 'sp-h' }, icon('layers', 13), h('b', { text: L.length > 1 ? `Mở ${L.length} phiên phụ chạy song song` : 'Mở một phiên phụ' }));
+    const head = h('div', { class: 'sp-h' }, icon('layers', 13), h('b', { text: L.length > 1 ? `Mở ${L.length} session phụ chạy song song` : 'Mở một session phụ' }));
     box.append(head);
     const sids = box._ask ? [] : kidsFor(box);
     L.forEach((s, i) => {
@@ -394,10 +394,10 @@
     if (box._ask) {
       const auto = h('input', { type: 'checkbox' });
       box.append(h('div', { class: 'sp-acts' },
-        h('label', { class: 'sp-auto', title: 'Lần sau Claude mở phiên phụ không cần hỏi (đổi lại ở Cài đặt → Cuối lượt & chi phí)' }, auto, 'Lần sau tự cho phép'),
+        h('label', { class: 'sp-auto', title: 'Lần sau Claude mở session phụ không cần hỏi (đổi lại ở Cài đặt → Cuối turn & chi phí)' }, auto, 'Lần sau tự cho phép'),
         h('span', { class: 'spacer' }),
         h('button', { class: 'btn xs', text: 'Không mở', onclick: (e) => { e.stopPropagation(); box._ask(false, auto.checked); } }),
-        h('button', { class: 'btn xs primary', text: L.length > 1 ? `Mở ${L.length} phiên` : 'Mở phiên', onclick: (e) => { e.stopPropagation(); box._ask(true, auto.checked); } })));
+        h('button', { class: 'btn xs primary', text: L.length > 1 ? `Mở ${L.length} session` : 'Mở session', onclick: (e) => { e.stopPropagation(); box._ask(true, auto.checked); } })));
     } else if (box._declined) box.append(h('div', { class: 'sp-note', text: 'Bạn đã không cho mở.' }));
   }
   function paintSpawn() { for (const b of spCards) { if (!b.isConnected && !b._ask) { spCards.delete(b); continue; } paintBox(b); } }
@@ -425,8 +425,8 @@
     const box = await boxFor(par);
     box._inp = { sessions: list };
     if (!cfg().spawnAuto) {
-      if (par !== S().active) toast(`Phiên “${par.title || 'khác'}” muốn mở ${list.length} phiên phụ — vào phiên đó để duyệt`);
-      if (!document.hasFocus()) api.notify('Claude GUI · xin mở phiên phụ', `${par.title || 'Phiên'} muốn mở ${list.length} phiên phụ`);
+      if (par !== S().active) toast(`Session “${par.title || 'khác'}” muốn mở ${list.length} session phụ — vào session đó để duyệt`);
+      if (!document.hasFocus()) api.notify('Claude GUI · xin mở session phụ', `${par.title || 'Session'} muốn mở ${list.length} session phụ`);
       const ok = await new Promise((res) => { box._ask = (v, auto) => { box._ask = null; if (v && auto) CG.saveSettings({ spawnAuto: true }).catch(() => {}); res(v); }; paintBox(box); });
       if (!ok) { box._declined = true; paintBox(box); return { error: 'The user declined to open these sessions. Do not call start_session again for them; do the work here or ask the user.' }; }
     }
@@ -451,7 +451,7 @@
     const queued = runningAuto() >= maxRun();
     KIDS[kid.sid] = { parent: par.sid, title: s.title, auto: true, t: Date.now(), queued: queued || undefined };
     saveK();
-    const head = `[Phiên phụ do Claude ở phiên "${(par.title || 'phiên chính').slice(0, 80)}" mở để chạy song song — bạn không thấy cuộc trò chuyện đó, chỉ có việc dưới đây. Làm xong thì kết thúc bằng một báo cáo gọn: đã làm gì, kết quả / phát hiện, tệp đã sửa, việc còn dở. Câu trả lời cuối của bạn sẽ tự được gửi về phiên đó.]\n\n`;
+    const head = `[Session phụ do Claude ở session "${(par.title || 'session chính').slice(0, 80)}" mở để chạy song song — bạn không thấy cuộc trò chuyện đó, chỉ có việc dưới đây. Làm xong thì kết thúc bằng một báo cáo gọn: đã làm gì, kết quả / phát hiện, tệp đã sửa, việc còn dở. Câu trả lời cuối của bạn sẽ tự được gửi về session đó.]\n\n`;
     const go = () => kid.send(head + s.prompt, `🧩 ${s.title}`).catch(() => {});
     if (queued) SPQ.push({ sid: kid.sid, go }); else go();
     return kid.sid;
@@ -479,8 +479,8 @@
     const parts = ready.map(([sid, r]) => `### ${r.ok === false ? '✕' : '✓'} ${r.title} (session ${sid.slice(0, 8)}${r.ok === false ? ' — dừng / lỗi' : ''})\n${r.pending}`);
     for (const [, r] of ready) { delete r.pending; r.reported = true; }
     saveK(); paintSpawn();
-    const text = `[Báo cáo tự động từ ${ready.length} phiên phụ bạn đã mở bằng start_session${waiting ? ` — còn ${waiting} phiên đang chạy, báo cáo sẽ tới sau` : ' — tất cả đã xong'}]\n\n${parts.join('\n\n')}`;
-    par.send(text, `📨 Báo cáo từ ${ready.length} phiên phụ${waiting ? ` · còn ${waiting} đang chạy` : ''}`).catch(() => {});
+    const text = `[Báo cáo tự động từ ${ready.length} session phụ bạn đã mở bằng start_session${waiting ? ` — còn ${waiting} session đang chạy, báo cáo sẽ tới sau` : ' — tất cả đã xong'}]\n\n${parts.join('\n\n')}`;
+    par.send(text, `📨 Báo cáo từ ${ready.length} session phụ${waiting ? ` · còn ${waiting} đang chạy` : ''}`).catch(() => {});
   }
   // khởi động lại app / phiên cha mở lại sau → gửi báo cáo còn treo
   setInterval(() => { const ps = new Set(Object.values(KIDS).filter((r) => r.auto && r.pending).map((r) => r.parent)); for (const p of ps) flushReports(p); }, 5000);

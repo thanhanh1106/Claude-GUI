@@ -10,7 +10,7 @@
   const save = () => SC()._h.save();
   const render = () => SC()._h.render();
   const fmtT = (t) => new Date(t).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
-  const ST = { wait: 'chờ', run: 'đang chạy', done: 'xong', skip: 'bỏ qua', err: 'lỗi', ask: 'cần xem', pause: 'tạm dừng', part: 'dở dang' };
+  const ST = { wait: 'Queued', run: 'Running', done: 'Done', skip: 'Skipped', err: 'Failed', ask: 'Needs review', pause: 'Paused', part: 'Stopped' };
   const RS = { running: 'Đang chạy', paused: 'Tạm dừng', done: 'Xong', idle: 'Chưa chạy' };
   const peers = () => S().settings.lanPeers || [];
   const savePeers = (list) => CG.saveSettings({ lanPeers: list });
@@ -24,7 +24,7 @@
     api.lanRes(rid, v);
   });
   async function onImport(d) {
-    if (!CG.pack || !CG.pack._finish) return { ok: false, error: 'Máy thợ chưa sẵn sàng' };
+    if (!CG.pack || !CG.pack._finish) return { ok: false, error: 'Worker chưa sẵn sàng' };
     const p = CG.pack._finish(d.r, d.pk, d.map || {});
     p.lan = { from: d.sender, t: Date.now() };
     // chạy luôn chỉ khi git ở máy thợ đã có đúng commit của máy chính
@@ -42,11 +42,11 @@
     toast('📡 ' + msg);
     if (!document.hasFocus()) api.notify('Claude GUI · nhận việc từ máy khác', msg);
     if (CG.mascot && CG.mascot.bubble) CG.mascot.bubble([h('div', { text: '📡 Có việc mới từ máy khác' }), h('div', { class: 'mb-sub', text: msg })], { ms: 10000, acts: [{ label: 'Xem', p: 1, run: () => SC().open(p.id) }, { label: 'OK' }] });
-    return { ok: true, id: p.id, name: p.name, started, gitWarn: gitBad.map((g) => `${g.label || g.key}: máy thợ chưa có commit ${String(g.from.head).slice(0, 8)} (nhánh ${g.from.branch})`), dead: d.r.dead || [] };
+    return { ok: true, id: p.id, name: p.name, started, gitWarn: gitBad.map((g) => `${g.label || g.key}: Worker chưa có commit ${String(g.from.head).slice(0, 8)} (branch ${g.from.branch})`), dead: d.r.dead || [] };
   }
   function status(id) {
     const p = (SC().plans || []).find((x) => x.id === id);
-    if (!p) return { ok: false, error: 'Máy thợ không còn kế hoạch này (đã xoá?)' };
+    if (!p) return { ok: false, error: 'Worker không còn Plan này (đã xoá?)' };
     const r = p.run || {};
     const out = { ok: true, id, name: p.name, kind: p.kind, on: !!p.on, state: r.state || 'idle', note: r.note || '', t: Date.now() };
     if (p.kind === 'project') {
@@ -63,27 +63,27 @@
   // Phía MÁY CHÍNH: chọn máy thợ, đổi đường dẫn, gửi; theo dõi tiến độ
   // =====================================================================
   async function sendDialog(p) {
-    if (p.run && p.run.state === 'running') return toast('Kế hoạch đang chạy — dừng trước khi giao sang máy khác.', true);
+    if (p.run && p.run.state === 'running') return toast('Plan đang chạy — dừng trước khi giao sang máy khác.', true);
     const roots = CG.pack._rootsOf(p);
     let info = null, cur = peers()[0] || null;
     const body = h('div', { class: 'pk-imp lan-send' });
     const peerSel = h('select', { class: 'text-input' });
-    const addr = h('input', { type: 'text', class: 'text-input mono', placeholder: 'Địa chỉ máy thợ: tên máy hoặc IP (vd MAY2 hoặc 192.168.1.70)' });
-    const key = h('input', { type: 'text', class: 'text-input mono', placeholder: 'Khoá máy thợ (xem ở máy thợ: Cài đặt › Máy thợ LAN)' });
+    const addr = h('input', { type: 'text', class: 'text-input mono', placeholder: 'Địa chỉ Worker: tên máy hoặc IP (vd MAY2 hoặc 192.168.1.70)' });
+    const key = h('input', { type: 'text', class: 'text-input mono', placeholder: 'Khoá Worker (xem ở Worker: Cài đặt › Worker LAN)' });
     const infoBox = h('div', { class: 'pk-muted' });
     const mapBox = h('div', { class: 'lan-map' });
     const auto = h('input', { type: 'checkbox' }); auto.checked = true;
     const inputs = {};
     const fillPeers = () => {
       peerSel.innerHTML = '';
-      peerSel.append(...peers().map((x, i) => h('option', { value: String(i), text: `${x.name || x.url} · ${x.url}` })), h('option', { value: 'new', text: '+ Máy thợ mới…' }));
+      peerSel.append(...peers().map((x, i) => h('option', { value: String(i), text: `${x.name || x.url} · ${x.url}` })), h('option', { value: 'new', text: '+ Worker mới…' }));
       const i = cur ? peers().findIndex((x) => x.url === cur.url) : -1;
       peerSel.value = i >= 0 ? String(i) : 'new';
       addr.value = cur ? cur.url : ''; key.value = cur ? cur.key : '';
     };
     peerSel.onchange = () => { cur = peerSel.value === 'new' ? null : peers()[+peerSel.value]; fillPeers(); info = null; drawMap(); if (cur) check(); };
     const check = async () => {
-      if (!addr.value.trim() || !key.value.trim()) return toast('Nhập địa chỉ và khoá máy thợ.', true);
+      if (!addr.value.trim() || !key.value.trim()) return toast('Nhập địa chỉ và khoá Worker.', true);
       infoBox.textContent = 'Đang kết nối…';
       const r = await api.lanCall({ url: addr.value.trim(), key: key.value.trim(), path: '/cg/info' });
       if (!r.ok) { info = null; infoBox.textContent = '✗ ' + r.error; infoBox.className = 'pk-warn-s'; drawMap(); return; }
@@ -116,13 +116,13 @@
     };
     fillPeers();
     body.append(
-      h('div', { class: 'pk-head' }, h('b', { text: (p.kind === 'project' ? '🤖 ' : '🗓 ') + p.name }), h('div', { class: 'pk-muted', text: 'Gửi thẳng qua mạng LAN sang Claude GUI ở máy thợ — máy thợ phải bật “Nhận việc từ máy khác”.' })),
+      h('div', { class: 'pk-head' }, h('b', { text: (p.kind === 'project' ? '🤖 ' : '🗓 ') + p.name }), h('div', { class: 'pk-muted', text: 'Gửi thẳng qua mạng LAN sang Claude GUI ở Worker — Worker phải bật “Nhận việc từ máy khác”.' })),
       peerSel, h('div', { class: 'pk-rr' }, addr, h('button', { class: 'btn sm', text: 'Kiểm tra', onclick: check })), key, infoBox, mapBox,
-      h('label', { class: 'pk-ow' }, auto, ' Chạy luôn ở máy thợ (chỉ chạy nếu git bên đó đã có đúng commit; không thì để TẮT chờ bạn xem)'),
-      h('p', { class: 'pk-muted', text: 'Máy này sẽ tắt kế hoạch để không chạy trùng, và theo dõi tiến độ + bàn giao từ máy thợ ngay trong trang kế hoạch.' }));
+      h('label', { class: 'pk-ow' }, auto, ' Chạy luôn ở Worker (chỉ chạy nếu git bên đó đã có đúng commit; không thì để TẮT chờ bạn xem)'),
+      h('p', { class: 'pk-muted', text: 'Máy này sẽ tắt Plan để không chạy trùng, và theo dõi tiến độ + Handoff từ Worker ngay trong trang Plan.' }));
     let m = null;
     const go = async (btn) => {
-      if (!info || !cur) return toast('Bấm “Kiểm tra” để kết nối máy thợ trước.', true);
+      if (!info || !cur) return toast('Bấm “Kiểm tra” để kết nối Worker trước.', true);
       const map = {};
       for (const [k, inp] of Object.entries(inputs)) if (inp.value.trim()) map[k] = inp.value.trim();
       btn.disabled = true; btn.textContent = 'Đang gửi…';
@@ -134,17 +134,17 @@
       if (!r.ok) return toast('Không gửi được: ' + (r.error || 'lỗi'), true);
       p.exported = { t: Date.now(), file: '', wasOn: !!p.on, worker: { name: info.name, url: cur.url, key: cur.key }, remoteId: r.id, started: !!r.started };
       p.on = false;
-      p.run.note = `📡 Đã giao cho máy thợ ${info.name} lúc ${fmtT(Date.now())}${r.started ? ' — đang chạy bên đó' : ' — bên đó đang TẮT, chờ bật'}.`;
+      p.run.note = `📡 Đã giao cho Worker ${info.name} lúc ${fmtT(Date.now())}${r.started ? ' — đang chạy bên đó' : ' — bên đó đang TẮT, chờ bật'}.`;
       save(); render();
       m.close();
-      const warns = [...(r.gitWarn || []), ...(r.dead || []).slice(0, 5).map((x) => 'không có ở máy thợ: ' + x)];
+      const warns = [...(r.gitWarn || []), ...(r.dead || []).slice(0, 5).map((x) => 'không có ở Worker: ' + x)];
       toast(`Đã giao “${p.name}” cho ${info.name}${r.started ? ' — đang chạy' : ''}.`);
       if (warns.length) modal('Đã giao — cần để ý', h('div', { class: 'pk-sum' }, h('ul', {}, warns.map((w) => h('li', { text: w })))), [h('button', { class: 'btn primary', text: 'OK', onclick: () => (document.getElementById('modal-root').innerHTML = '') })]);
       setTimeout(() => poll(p, true), 4000);
     };
     const sendBtn = h('button', { class: 'btn primary', text: 'Gửi' });
     sendBtn.onclick = () => go(sendBtn);
-    m = modal('Giao cho máy thợ trong mạng LAN', body, [h('button', { class: 'btn', text: 'Huỷ', onclick: () => m.close() }), sendBtn], { cls: 'wide' });
+    m = modal('Giao cho Worker trong mạng LAN', body, [h('button', { class: 'btn', text: 'Huỷ', onclick: () => m.close() }), sendBtn], { cls: 'wide' });
     if (cur) check();
   }
 
@@ -161,9 +161,9 @@
     if (changed) render();
     if (prev && (prev.state !== r.state || (!prev.hold && r.hold))) {
       const what = r.state === 'done' ? 'đã xong 🎉' : r.hold ? 'đang dừng — cần bạn xem' : RS[r.state] || r.state;
-      const msg = `Máy thợ ${E.worker.name}: “${p.name}” ${what}`;
+      const msg = `Worker ${E.worker.name}: “${p.name}” ${what}`;
       toast('📡 ' + msg);
-      if (!document.hasFocus()) api.notify('Claude GUI · máy thợ', msg);
+      if (!document.hasFocus()) api.notify('Claude GUI · Worker', msg);
       if (CG.mascot && CG.mascot.bubble) CG.mascot.bubble([h('div', { text: '📡 ' + msg }), r.note ? h('div', { class: 'mb-sub', text: r.note }) : null], { ms: 12000, acts: [{ label: 'Xem', p: 1, run: () => SC().open(p.id) }, { label: 'OK' }] });
     }
   }
@@ -176,13 +176,13 @@
     const E = p.exported, L = E.last;
     const done = L && L.tasks ? L.tasks.filter((t) => t.st === 'done' || t.st === 'skip').length : 0;
     const box = h('div', { class: 'pk-banner out lan-ban' },
-      h('b', { text: `📡 Đã giao cho máy thợ ${E.worker.name} lúc ${fmtT(E.t)}` }),
-      E.lastErr ? h('div', { class: 'pk-warn-s', text: `⚠ Không hỏi được máy thợ (${fmtT(E.lastErr.t)}): ${E.lastErr.error}` }) : null,
-      L ? h('div', {}, `${RS[L.state] || L.state}${L.on ? '' : ' · đang TẮT'} · ${done}/${(L.tasks || []).length} ${p.kind === 'project' ? 'task' : 'bước'} xong · cập nhật ${fmtT(L.t)}`) : h('div', { class: 'pk-muted', text: 'Chưa có tin từ máy thợ.' }),
-      L && L.hold ? h('div', { class: 'pk-warn-s', text: `⚠ Đang dừng (${L.hold.kind})${L.hold.reason ? ': ' + L.hold.reason.slice(0, 200) : ''} — xử lý ở máy thợ.` }) : null,
+      h('b', { text: `📡 Đã giao cho Worker ${E.worker.name} lúc ${fmtT(E.t)}` }),
+      E.lastErr ? h('div', { class: 'pk-warn-s', text: `⚠ Không hỏi được Worker (${fmtT(E.lastErr.t)}): ${E.lastErr.error}` }) : null,
+      L ? h('div', {}, `${RS[L.state] || L.state}${L.on ? '' : ' · đang TẮT'} · ${done}/${(L.tasks || []).length} ${p.kind === 'project' ? 'task' : 'bước'} xong · cập nhật ${fmtT(L.t)}`) : h('div', { class: 'pk-muted', text: 'Chưa có tin từ Worker.' }),
+      L && L.hold ? h('div', { class: 'pk-warn-s', text: `⚠ Đang dừng (${L.hold.kind})${L.hold.reason ? ': ' + L.hold.reason.slice(0, 200) : ''} — xử lý ở Worker.` }) : null,
       L && L.note ? h('div', { class: 'pk-muted', text: L.note }) : null);
     if (L && L.tasks && L.tasks.length) box.append(h('details', {}, h('summary', { text: 'Danh sách task' }), h('ul', { class: 'lan-tasks' }, L.tasks.map((t, i) => h('li', { class: 'st-' + t.st, text: `${i + 1}. ${t.title} — ${ST[t.st] || t.st}` })))));
-    if (L && L.handoffs && L.handoffs.length) box.append(h('details', {}, h('summary', { text: `Bàn giao mới nhất (${L.handoffs.length})` }), ...L.handoffs.map((x) => h('div', { class: 'lan-ho' }, h('div', { class: 'pk-muted', text: `${x.task} · ${fmtT(x.t)}` }), CG.mdEl(x.text)))));
+    if (L && L.handoffs && L.handoffs.length) box.append(h('details', {}, h('summary', { text: `Handoff mới nhất (${L.handoffs.length})` }), ...L.handoffs.map((x) => h('div', { class: 'lan-ho' }, h('div', { class: 'pk-muted', text: `${x.task} · ${fmtT(x.t)}` }), CG.mdEl(x.text)))));
     box.append(h('div', { class: 'row', style: 'display:flex;gap:6px;flex-wrap:wrap' },
       h('button', { class: 'btn sm', text: 'Cập nhật ngay', onclick: () => poll(p).then(render) }),
       h('button', { class: 'btn sm', text: 'Bỏ đánh dấu (chạy lại ở máy này)', onclick: () => { delete p.exported; p.run.note = ''; save(); render(); } })));
@@ -201,13 +201,13 @@
     const copy = (t) => { navigator.clipboard.writeText(t); toast('Đã chép'); };
     const st = info.on ? `Đang nhận việc ở cổng ${info.port}` : info.want ? (info.error ? 'Lỗi: ' + info.error : 'Đang mở cổng…') : 'Đang tắt';
     el.append(h('div', { class: 'lan-set' }),
-      u.group('Máy này làm máy thợ', 'Cho Claude GUI ở máy khác trong mạng LAN gửi thẳng kế hoạch / dự án tự động sang máy này chạy (không cần chép tệp). Máy kia cần địa chỉ và khoá bên dưới. Lần đầu bật, Windows có thể hỏi cho phép qua tường lửa — chọn mạng Riêng (Private).',
+      u.group('Máy này làm Worker', 'Cho Claude GUI ở máy khác trong mạng LAN gửi thẳng Plan / Task plan sang máy này chạy (không cần chép tệp). Máy kia cần địa chỉ và khoá bên dưới. Lần đầu bật, Windows có thể hỏi cho phép qua tường lửa — chọn mạng Riêng (Private).',
         u.row('Nhận việc từ máy khác', st, u.toggle(!!s.lanWorker, async (v) => { await u.set({ lanWorker: v }); await api.lanApply(); setTimeout(u.render, 400); })),
         u.row('Địa chỉ', 'Đưa một trong các địa chỉ này cho máy chính (tên máy không đổi khi đổi IP).', h('div', { class: 'lan-addrs' }, [`${info.host}:${info.port}`, ...urls].map((x) => h('button', { class: 'btn sm mono', title: 'Chép', text: x, onclick: () => copy(x) })))),
         u.row('Khoá', 'Ai có khoá này đều gửi được việc cho máy này chạy — chỉ đưa cho người tin tưởng.', h('div', { class: 'row', style: 'display:flex;gap:6px;align-items:center' },
           h('code', { class: 'lan-key', text: info.key }), h('button', { class: 'btn sm', text: 'Chép', onclick: () => copy(info.key) }),
           h('button', { class: 'btn sm', text: 'Đổi khoá', onclick: async () => { if (await CG.confirmDialog('Đổi khoá?', 'Máy chính đang dùng khoá cũ sẽ không gửi / theo dõi được nữa cho tới khi nhập khoá mới.', 'Đổi')) { await api.lanNewKey(); u.render(); } } })))),
-      u.group('Máy thợ đã lưu', 'Dùng khi giao việc: trang kế hoạch › Giao cho máy thợ…',
+      u.group('Worker đã lưu', 'Dùng khi giao việc: trang Plan › Giao cho Worker…',
         ...(peers().length ? peers().map((x, i) => u.row(x.name || x.url, x.url, h('button', { class: 'btn sm', text: 'Xoá', onclick: async () => { await savePeers(peers().filter((_, j) => j !== i)); u.render(); } }))) : [u.row('Chưa có', 'Thêm khi giao việc lần đầu (nhập địa chỉ + khoá rồi bấm Kiểm tra).', null)])));
   }
 

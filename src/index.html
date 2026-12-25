@@ -31,11 +31,11 @@
     <aside id="sidebar">
       <div class="sb-head">
         <div class="brand"><span class="logo" data-logo="20"></span><span>Claude Code</span></div>
-        <button id="btn-hide-sidebar" class="icon-btn" title="Ẩn thanh bên (Ctrl+B)" data-icon="sidebar"></button>
+        <button id="btn-hide-sidebar" class="icon-btn" title="Ẩn sidebar (Ctrl+B)" data-icon="sidebar"></button>
       </div>
-      <button id="btn-new" class="new-session"><span data-icon="plus"></span><span>Phiên mới</span><kbd>Ctrl N</kbd></button>
+      <button id="btn-new" class="new-session"><span data-icon="plus"></span><span>Session mới</span><kbd>Ctrl N</kbd></button>
       <div class="sb-tools">
-        <div class="search-wrap"><span data-icon="search" data-size="14"></span><input id="session-search" placeholder="Tìm phiên…  (Ctrl K)" spellcheck="false"></div>
+        <div class="search-wrap"><span data-icon="search" data-size="14"></span><input id="session-search" placeholder="Tìm session…  (Ctrl K)" spellcheck="false"></div>
         <button id="btn-sb-filter" class="icon-btn" title="Nhóm & lọc" data-icon="filter" data-size="15"></button>
       </div>
       <div id="session-list"></div>
@@ -51,20 +51,20 @@
 
     <main id="main" class="hero">
       <header id="titlebar">
-        <button id="btn-show-sidebar" class="icon-btn" title="Hiện thanh bên (Ctrl+B)" data-icon="sidebar"></button>
+        <button id="btn-show-sidebar" class="icon-btn" title="Hiện sidebar (Ctrl+B)" data-icon="sidebar"></button>
         <div class="title-wrap">
-          <button id="chat-title" class="title-btn ellipsis" title="Bấm để đổi tên">Phiên mới</button>
-          <button id="btn-session-menu" class="icon-btn sm" title="Menu phiên" data-icon="chevronDown" data-size="14" data-pop-anchor></button>
+          <button id="chat-title" class="title-btn ellipsis" title="Bấm để đổi tên">Session mới</button>
+          <button id="btn-session-menu" class="icon-btn sm" title="Menu session" data-icon="chevronDown" data-size="14" data-pop-anchor></button>
         </div>
         <div class="spacer"></div>
         <button id="tb-folder" class="tb-chip hidden" title="Mở thư mục"><span data-icon="folder" data-size="14"></span><span id="tb-folder-name" class="ellipsis"></span><span id="tb-branch" class="tb-branch hidden"><span data-icon="branch" data-size="13"></span><span></span></span></button>
-        <button id="pr-chip" class="hidden" title="Merge request / pull request của nhánh này"></button>
+        <button id="pr-chip" class="hidden" title="Merge request / pull request của branch này"></button>
         <button id="btn-changes" class="tb-btn hidden" title="Thay đổi (Ctrl+Shift+D)"><span data-icon="fileDiff" data-size="15"></span><span id="changes-count"></span></button>
-        <button id="btn-nb" class="icon-btn" title="Sổ tài liệu của phiên này — hỏi nhanh tài liệu/design bằng model rẻ (Ctrl+Shift+L)" data-icon="book"></button>
-        <button id="btn-split" class="icon-btn" title="Chia đôi màn hình — xem 2 phiên song song (Ctrl+\)" data-icon="columns" data-pop-anchor></button>
+        <button id="btn-nb" class="icon-btn" title="Sổ tài liệu của session này — hỏi nhanh tài liệu/design bằng model rẻ (Ctrl+Shift+L)" data-icon="book"></button>
+        <button id="btn-split" class="icon-btn" title="Chia đôi màn hình — xem 2 session song song (Ctrl+\)" data-icon="columns" data-pop-anchor></button>
         <button id="btn-terminal" class="icon-btn" title="Terminal (Ctrl+`)" data-icon="terminal"></button>
-        <button id="btn-viewer" class="icon-btn" title="Khung xem trước của phiên này (Ctrl+Shift+B)" data-icon="eye"></button>
-        <button id="btn-details" class="icon-btn" title="Chi tiết phiên" data-icon="panelRight"></button>
+        <button id="btn-viewer" class="icon-btn" title="Preview của session này (Ctrl+Shift+B)" data-icon="eye"></button>
+        <button id="btn-details" class="icon-btn" title="Chi tiết session" data-icon="panelRight"></button>
       </header>
 
       <div class="workspace">
@@ -98,7 +98,7 @@
               <div class="composer-bar">
                 <button id="btn-plus" class="icon-btn" title="Thêm tệp, ảnh, lệnh" data-icon="plus" data-pop-anchor></button>
                 <button id="ctl-folder" class="ctl" title="Thư mục dự án" data-pop-anchor><span data-icon="folder" data-size="14"></span><span id="ctl-folder-name" class="ellipsis">Chọn thư mục</span><span id="ctl-worktree" class="wt-badge hidden">worktree</span><span data-icon="chevronDown" data-size="13" class="chev"></span></button>
-                <button id="ctl-mode" class="ctl" title="Chế độ quyền (Shift+Tab / Ctrl+Shift+M)" data-pop-anchor><span id="ctl-mode-icon"></span><span id="ctl-mode-name">Hỏi trước</span><span data-icon="chevronDown" data-size="13" class="chev"></span></button>
+                <button id="ctl-mode" class="ctl" title="Chế độ quyền (Shift+Tab / Ctrl+Shift+M)" data-pop-anchor><span id="ctl-mode-icon"></span><span id="ctl-mode-name">Ask</span><span data-icon="chevronDown" data-size="13" class="chev"></span></button>
                 <div class="spacer"></div>
                 <button id="ctl-model" class="ctl" title="Model & effort (Ctrl+Shift+I / Ctrl+Shift+E)" data-pop-anchor><span id="ctl-model-name">Model</span><span data-icon="chevronDown" data-size="13" class="chev"></span></button>
                 <button id="ctl-usage" class="usage-ring" title="Mức sử dụng" data-pop-anchor></button>
@@ -117,16 +117,16 @@
         <section id="split-col" class="hidden">
           <div class="split-head">
             <span id="split-dot" class="st"></span>
-            <button id="split-title" class="title-btn ellipsis" title="Bấm để chuyển phiên này sang khung chính"></button>
+            <button id="split-title" class="title-btn ellipsis" title="Bấm để chuyển session này sang khung chính"></button>
             <span id="split-status" class="split-status ellipsis"></span>
             <div class="spacer"></div>
-            <button id="split-pick" class="icon-btn sm" title="Đổi phiên trong khung này" data-icon="list" data-size="15" data-pop-anchor></button>
+            <button id="split-pick" class="icon-btn sm" title="Đổi session trong khung này" data-icon="list" data-size="15" data-pop-anchor></button>
             <button id="split-swap" class="icon-btn sm" title="Đổi chỗ hai khung" data-icon="swap" data-size="15"></button>
             <button id="split-close" class="icon-btn sm" title="Đóng khung (Ctrl+\)" data-icon="x" data-size="15"></button>
           </div>
           <div id="split-scroller"><div id="split-convs"></div></div>
           <div class="split-composer">
-            <textarea id="split-input" rows="1" spellcheck="false" placeholder="Nhắn phiên này…"></textarea>
+            <textarea id="split-input" rows="1" spellcheck="false" placeholder="Nhắn session này…"></textarea>
             <button id="split-send" class="send" title="Gửi (Enter)" data-icon="arrowUp"></button>
           </div>
         </section>
@@ -156,7 +156,7 @@
             <button id="vw-srv" class="icon-btn sm" title="Dev servers của dự án (.claude/launch.json)" data-icon="play" data-size="15" data-pop-anchor></button>
             <button id="vw-web" class="icon-btn sm" title="Mở trang web / localhost" data-icon="globe" data-size="15"></button>
             <button id="vw-pop" class="icon-btn sm" title="Tách tab này ra cửa sổ riêng" data-icon="external" data-size="15"></button>
-            <button id="vw-close" class="icon-btn sm" title="Đóng khung xem" data-icon="x" data-size="15"></button>
+            <button id="vw-close" class="icon-btn sm" title="Đóng Preview" data-icon="x" data-size="15"></button>
           </div>
           <div id="vw-bar"></div>
           <div id="vw-body"><div class="vw-empty">Bấm vào đường dẫn tệp hoặc link localhost trong cuộc trò chuyện để xem ở đây.</div></div>

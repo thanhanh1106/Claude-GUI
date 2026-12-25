@@ -28,10 +28,10 @@
     '**File đang sửa dở** — file đã thay đổi nhưng chưa hoàn chỉnh (ghi "không có" nếu không có). Không hỏi lại người dùng.';
   const VERBS = ['Đang suy nghĩ', 'Đang cân nhắc', 'Đang phân tích', 'Đang xử lý', 'Đang nghiền ngẫm', 'Đang tìm cách', 'Đang làm việc'];
   const LOCAL_COMMANDS = [
-    { name: 'clear', description: 'Bắt đầu phiên mới (GUI)', local: true },
-    { name: 'new', description: 'Bắt đầu phiên mới (GUI)', local: true },
-    { name: 'btw', description: 'Hỏi bên lề (Ctrl+;): hỏi nhanh về việc đang làm, không chen vào phiên chính', local: true },
-    { name: 'usage', description: 'Mức sử dụng gói: giới hạn 5 giờ, hàng tuần, giờ làm mới, điều gì đang dùng nhiều', local: true },
+    { name: 'clear', description: 'Bắt đầu session mới (GUI)', local: true },
+    { name: 'new', description: 'Bắt đầu session mới (GUI)', local: true },
+    { name: 'btw', description: 'Side question (Ctrl+;): hỏi nhanh về việc đang làm, không chen vào session chính', local: true },
+    { name: 'usage', description: 'Mức sử dụng gói: 5-hour limit, hàng tuần, giờ làm mới, điều gì đang dùng nhiều', local: true },
   ];
   const SUGGESTIONS = [
     ['search', 'Giải thích cấu trúc dự án này'],
@@ -261,8 +261,8 @@
       const ring = h('div', { class: 'lim-ring', html: '<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="bg"/><circle cx="18" cy="18" r="15" class="fg" pathLength="100" stroke-dasharray="100" transform="rotate(-90 18 18)"/></svg>' }, icon('clock', 14));
       const bar = ring.querySelector('.fg');
       const card = h('div', { class: 'limit-card' },
-        h('div', { class: 'lim-t' }, ring, h('span', { text: /tuần|week/i.test(text) ? 'Đã hết giới hạn tuần' : 'Đã hết giới hạn sử dụng' }), h('span', { class: 'spacer' }), h('span', { class: 'lim-at' }, 'hồi lúc ', atEl, ' · còn ', left)),
-        this.managed ? h('div', { class: 'note', text: 'Phiên này do Lịch & hàng đợi / dự án tự động điều khiển — kế hoạch sẽ tự chạy tiếp khi giới hạn hồi.' })
+        h('div', { class: 'lim-t' }, ring, h('span', { text: /tuần|week/i.test(text) ? 'Đã hết Weekly limit' : 'Đã hết giới hạn sử dụng' }), h('span', { class: 'spacer' }), h('span', { class: 'lim-at' }, 'hồi lúc ', atEl, ' · còn ', left)),
+        this.managed ? h('div', { class: 'note', text: 'Session này do Autopilot / Task plan điều khiển — Plan sẽ tự chạy tiếp khi giới hạn hồi.' })
           : h('label', { class: 'chk' }, ck, ' Tự chạy tiếp khi giới hạn hồi'),
         this.managed ? null : h('div', { class: 'lim-row' }, h('span', { class: 'muted', text: 'Lời nhắn sẽ gửi:' }), msg,
           h('button', { class: 'btn sm', text: 'Gửi ngay', onclick: () => { const t = msg.value.trim(); if (t) { autoResOff(this); this.send(t, t); } } })),
@@ -285,8 +285,8 @@
       const el = h('div', { class: 'msg-user' + (opts.cmd ? ' cmd' : '') + (opts.queued ? ' queued' : '') + (lk ? ' lark' : '') });
       if (images && images.length) el.append(h('div', { class: 'imgs' }, images.map((src) => h('img', { src }))));
       if (text) el.append(h('div', { class: 'bubble', text }));
-      if (opts.queued) el.append(h('div', { class: 'queued-tag', text: 'Đã gửi giữa lượt — Claude sẽ đọc ở bước kế tiếp' }));
-      else if (opts.mid) el.append(h('div', { class: 'queued-tag', text: '↳ gửi giữa lượt' }));
+      if (opts.queued) el.append(h('div', { class: 'queued-tag', text: 'Đã gửi giữa turn — Claude sẽ đọc ở bước kế tiếp' }));
+      else if (opts.mid) el.append(h('div', { class: 'queued-tag', text: '↳ gửi giữa turn' }));
       const rsTag = !opts.history && (this._rsTag || (this._rsFrom ? '🏠 gửi từ ' + this._rsFrom : ''));
       if (rsTag) el.append(h('div', { class: 'queued-tag rs-from', text: rsTag }));
       if (text) el.append(h('div', { class: 'msg-actions' }, copyBtn(() => text)));
@@ -461,14 +461,14 @@
       } else if (m.subtype === 'compact_boundary') {
         this.closeTurn();
         const md = m.compact_metadata || {};
-        this.append(h('div', { class: 'divider', text: 'Đã nén ngữ cảnh cuộc trò chuyện' + (md.pre_tokens && md.post_tokens ? `  ·  ${fmtTok(md.pre_tokens)} → ${fmtTok(md.post_tokens)}` : '') }));
+        this.append(h('div', { class: 'divider', text: 'Đã nén context cuộc trò chuyện' + (md.pre_tokens && md.post_tokens ? `  ·  ${fmtTok(md.pre_tokens)} → ${fmtTok(md.post_tokens)}` : '') }));
         // Sau khi nén, ngữ cảnh giảm ngay — không chờ lần gọi model tiếp theo
         if (md.post_tokens) { this.ctx = md.post_tokens; if (this === S.active) ctxChanged(); }
         this.fetchContext();
       } else if (/^task_(started|progress|updated|notification)$/.test(m.subtype)) {
         this.onTask(m);
       } else if (m.subtype === 'status') {
-        this.activity = m.status === 'compacting' ? 'Đang nén ngữ cảnh' : '';
+        this.activity = m.status === 'compacting' ? 'Đang nén context' : '';
         this.phase = m.status === 'compacting' ? 'compact' : this.phase === 'compact' ? 'think' : this.phase;
       } else if (m.subtype === 'api_retry') {
         this.activity = `Lỗi API, đang thử lại${m.attempt ? ` (lần ${m.attempt})` : ''}`;
@@ -788,7 +788,7 @@
       this.closeTurn();
       // Còn tin gửi giữa lượt chưa xử lý → CLI tự mở lượt kế tiếp: giữ trạng thái đang chạy
       if (!failed && m.queued_turn_count > 0) { this.setBusy(true); return; }
-      for (const q of this.queue) { q.el.classList.remove('queued'); const tag = q.el.querySelector('.queued-tag'); if (tag) tag.textContent = '↳ gửi giữa lượt'; }
+      for (const q of this.queue) { q.el.classList.remove('queued'); const tag = q.el.querySelector('.queued-tag'); if (tag) tag.textContent = '↳ gửi giữa turn'; }
       this.queue = [];
       const long = Date.now() - (this.turnStart || Date.now()) > 15000;
       if (CG.mascot && CG.mascot.onTurnEnd) CG.mascot.onTurnEnd(this, { failed, stopped, long, ms: Date.now() - (this.turnStart || Date.now()) });
@@ -805,7 +805,7 @@
       this.fetchContext();
       if (this === S.active) { renderUsageRing(); refreshDetails(); }
       maybeRefreshUsage();
-      if (!document.hasFocus() && S.settings.notifyDone && !this.nb) api.notify('Claude đã xong', this.title || 'Phiên');
+      if (!document.hasFocus() && S.settings.notifyDone && !this.nb) api.notify('Claude đã xong', this.title || 'Session');
       scheduleSessionsRefresh();
     }
     // Hộp kết thúc lượt (giống bản desktop): thời gian, tệp đã sửa (+/−), lệnh / test, nút bước tiếp theo do Claude đề xuất
@@ -842,7 +842,7 @@
       try { next = mds.length ? JSON.parse(mds[mds.length - 1].dataset.next) : []; } catch {}
       if (!next.length && this.suggestion) next = [this.suggestion];
       const box = h('div', { class: 'turn-box' },
-        h('div', { class: 'tb-head' }, h('span', { class: 'tb-ok', text: '✓' }), h('b', { text: 'Xong lượt này' }), h('span', { class: 'muted', text: ` · ${dur}${edits.size ? ` · ${edits.size} tệp` : ''}` })),
+        h('div', { class: 'tb-head' }, h('span', { class: 'tb-ok', text: '✓' }), h('b', { text: 'Xong turn này' }), h('span', { class: 'muted', text: ` · ${dur}${edits.size ? ` · ${edits.size} tệp` : ''}` })),
         h('div', { class: 'tb-facts' }, facts));
       if (next.length) {
         box.append(h('div', { class: 'tb-lbl', text: 'Bước tiếp theo' }), h('div', { class: 'tb-next' },
@@ -1032,12 +1032,12 @@
         // Nút "Phiên con" trên thẻ tác tử → mở transcript của tác tử phụ
         linkChild: (ch) => {
           if (card.childBtn) return;
-          card.childBtn = h('button', { class: 't-child', title: 'Xem toàn bộ những gì tác tử phụ này đã làm', onclick: (e) => { e.stopPropagation(); if (this.rs) CG.remote.openChild(this, ch); else openSession(ch); } }, icon('bot', 12), 'Phiên con');
+          card.childBtn = h('button', { class: 't-child', title: 'Xem toàn bộ những gì subagent này đã làm', onclick: (e) => { e.stopPropagation(); if (this.rs) CG.remote.openChild(this, ch); else openSession(ch); } }, icon('bot', 12), 'Session con');
           stat.before(card.childBtn);
         },
         setTask: (t) => {
           card.task = t;
-          if (t.type === 'local_agent' && this.sid) card.linkChild({ id: `${this.sid}/agent-${t.id}`, agentId: t.id, parentId: this.sid, cwd: this.cwd, title: t.title || t.desc || 'Tác tử phụ', agentType: t.agent || '', child: true });
+          if (t.type === 'local_agent' && this.sid) card.linkChild({ id: `${this.sid}/agent-${t.id}`, agentId: t.id, parentId: this.sid, cwd: this.cwd, title: t.title || t.desc || 'Subagent', agentType: t.agent || '', child: true });
           const run = taskRunning(t);
           if (!prog) { prog = h('div', { class: 'tool-prog' }); head.after(prog); }
           prog.className = 'tool-prog ' + (run ? 'run' : t.status === 'completed' ? 'ok' : 'bad');
@@ -1085,7 +1085,7 @@
       // đang Bỏ qua quyền (hoặc việc chạy tự động khi bật "luôn Bỏ qua quyền") mà CLI vẫn hỏi → tự cho phép, không treo chờ người
       if (name !== 'AskUserQuestion' && name !== 'ExitPlanMode' && S.settings.allowBypass && (this.mode === 'bypassPermissions' || (this.managed && autoBypassOn()))) {
         this.respond(reqId, { behavior: 'allow', updatedInput: inp });
-        this.addToTurn(h('div', { class: 'perm done' }, h('div', { class: 'perm-title' }, icon('zap', 15, 't-ok'), h('span', { text: 'Tự cho phép (Bỏ qua quyền): ' + permTitle(name, inp, this.cwd).replace(/^Claude muốn /, '') }))));
+        this.addToTurn(h('div', { class: 'perm done' }, h('div', { class: 'perm-title' }, icon('zap', 15, 't-ok'), h('span', { text: 'Tự cho phép (Bypass permissions): ' + permTitle(name, inp, this.cwd).replace(/^Claude muốn /, '') }))));
         return;
       }
       let card;
@@ -1219,25 +1219,25 @@
       const inp = r.input || {};
       const el = h('div', { class: 'perm' });
       const card = { el };
-      el.append(h('div', { class: 'perm-title' }, icon('map', 16), h('span', { text: 'Claude đã lập xong kế hoạch. Bắt đầu thực hiện?' })));
+      el.append(h('div', { class: 'perm-title' }, icon('map', 16), h('span', { text: 'Claude đã lập xong Plan. Bắt đầu thực hiện?' })));
       if (inp.plan) el.append(h('div', { class: 'plan-box' }, mdEl(inp.plan)));
       const go = h('button', { class: 'btn primary', text: 'Duyệt & tự động sửa tệp' });
       const goAsk = h('button', { class: 'btn', text: 'Duyệt, nhưng hỏi trước khi sửa' });
-      const keep = h('button', { class: 'btn', text: 'Tiếp tục lập kế hoạch' });
-      const fb = h('input', { class: 'perm-input', placeholder: 'Góp ý cho kế hoạch… (Enter để gửi)' });
+      const keep = h('button', { class: 'btn', text: 'Tiếp tục lập Plan' });
+      const fb = h('input', { class: 'perm-input', placeholder: 'Góp ý cho Plan… (Enter để gửi)' });
       const approve = (mode) => {
         this.respond(reqId, { behavior: 'allow', updatedInput: inp, updatedPermissions: [{ type: 'setMode', mode, destination: 'session' }] });
         this.mode = mode;
         if (this === S.active) updateComposer();
-        this.finishPerm(reqId, card, mode === 'acceptEdits' ? 'Đã duyệt kế hoạch — tự động sửa tệp' : 'Đã duyệt kế hoạch', true);
+        this.finishPerm(reqId, card, mode === 'acceptEdits' ? 'Đã duyệt Plan — tự động sửa tệp' : 'Đã duyệt Plan', true);
       };
       go.onclick = () => approve('acceptEdits');
       goAsk.onclick = () => approve('default');
       const reject = (msg) => {
         this.respond(reqId, msg
-          ? { behavior: 'deny', message: 'Người dùng muốn chỉnh kế hoạch: ' + msg, interrupt: false }
-          : { behavior: 'deny', message: 'Người dùng muốn tiếp tục lập kế hoạch.', interrupt: true });
-        this.finishPerm(reqId, card, msg ? `Góp ý kế hoạch — “${msg}”` : 'Chưa duyệt kế hoạch', false);
+          ? { behavior: 'deny', message: 'Người dùng muốn chỉnh Plan: ' + msg, interrupt: false }
+          : { behavior: 'deny', message: 'Người dùng muốn tiếp tục lập Plan.', interrupt: true });
+        this.finishPerm(reqId, card, msg ? `Góp ý Plan — “${msg}”` : 'Chưa duyệt Plan', false);
         if (msg) this.renderUserInline(msg);
       };
       keep.onclick = () => reject(fb.value.trim());
@@ -1246,7 +1246,7 @@
       card.deny = () => reject('');
       card.cancel = (label) => { this.respond(reqId, { behavior: 'deny', message: 'Đã hủy', interrupt: true }); this.finishPerm(reqId, card, label || 'Đã hủy', false); };
       card.focus = () => go.focus();
-      card.quick = { title: '🗺 Claude đã lập xong kế hoạch. Bắt đầu thực hiện?', acts: [{ label: 'Duyệt & tự sửa tệp', p: 1, run: () => go.click() }, { label: 'Duyệt, hỏi từng bước', run: () => goAsk.click() }] };
+      card.quick = { title: '🗺 Claude đã lập xong Plan. Bắt đầu thực hiện?', acts: [{ label: 'Duyệt & tự sửa tệp', p: 1, run: () => go.click() }, { label: 'Duyệt, hỏi từng bước', run: () => goAsk.click() }] };
       return card;
     }
 
@@ -1263,7 +1263,7 @@
               this.closeTurn();
               const md = e.compact_metadata || e.compactMetadata || {};
               const pre = md.pre_tokens || md.preTokens, post = md.post_tokens || md.postTokens;
-              this.append(h('div', { class: 'divider', text: 'Đã nén ngữ cảnh cuộc trò chuyện' + (pre && post ? `  ·  ${fmtTok(pre)} → ${fmtTok(post)}` : '') }));
+              this.append(h('div', { class: 'divider', text: 'Đã nén context cuộc trò chuyện' + (pre && post ? `  ·  ${fmtTok(pre)} → ${fmtTok(post)}` : '') }));
               if (post && !this.renderingOlder) this.ctx = post;
             }
             if (e.cwd && !this.cwd) this.cwd = e.cwd;
@@ -1449,7 +1449,7 @@
     const btwHidden = CG.btw ? CG.btw.hiddenSids() : null;
     const list = S.all.filter((s) => c && samePath(s.cwd, c.cwd) && !isArchived(s.id) && !(nbHidden && nbHidden.has(s.id)) && !(btwHidden && btwHidden.has(s.id))).slice(0, 4);
     if (list.length) {
-      rec.append(h('div', { class: 'hero-rec-title' }, `Phiên gần đây trong `, h('b', { text: basename(c.cwd) })));
+      rec.append(h('div', { class: 'hero-rec-title' }, `Session gần đây trong `, h('b', { text: basename(c.cwd) })));
       for (const it of list) {
         rec.append(h('button', { class: 'hero-rec', onclick: () => openSession(it) }, icon('clock', 14), h('span', { class: 'ellipsis', text: it.title }), h('span', { class: 'when', text: relTime(it.mtime) })));
       }
@@ -1460,7 +1460,7 @@
   function updateTitlebar() {
     const c = S.active;
     if (!c) return;
-    els.title.textContent = c.title || (c.count ? 'Phiên chưa đặt tên' : 'Phiên mới');
+    els.title.textContent = c.title || (c.count ? 'Session chưa đặt tên' : 'Session mới');
     document.title = (c.title ? c.title + ' — ' : '') + 'Claude GUI';
     const started = c.count > 0;
     $('#tb-folder').classList.toggle('hidden', !started || !c.cwd);
@@ -1492,9 +1492,9 @@
       const task = t && t.tasks.get(c.agentId);
       cb.innerHTML = '';
       cb.append(icon('bot', 15), h('div', { class: 'cb-text' },
-        h('div', { class: 'cb-title ellipsis', text: `Phiên con${c.agentType ? ` · ${c.agentType}` : ''} — chỉ xem` }),
-        h('div', { class: 'cb-sub ellipsis', text: task ? taskLine(task) : `Tác tử phụ của: ${p.title || 'phiên cha'}` })),
-        h('button', { class: 'btn sm', text: 'Về phiên cha', onclick: () => openSession(p) }));
+        h('div', { class: 'cb-title ellipsis', text: `Session con${c.agentType ? ` · ${c.agentType}` : ''} — chỉ xem` }),
+        h('div', { class: 'cb-sub ellipsis', text: task ? taskLine(task) : `Subagent của: ${p.title || 'session cha'}` })),
+        h('button', { class: 'btn sm', text: 'Về session cha', onclick: () => openSession(p) }));
       return;
     }
     const editableDir = c.count === 0 && !c.persisted;
@@ -1502,7 +1502,7 @@
     fb.disabled = !editableDir;
     fb.classList.toggle('static', !editableDir);
     $('#ctl-folder-name').textContent = c.cwd ? basename(c.cwd) : 'Chọn thư mục';
-    fb.title = (c.cwd || '') + (editableDir ? '\nBấm để đổi thư mục cho phiên mới' : '');
+    fb.title = (c.cwd || '') + (editableDir ? '\nBấm để đổi thư mục cho session mới' : '');
     $('#ctl-worktree').classList.toggle('hidden', !c.worktree);
     const mm = MODES.find((x) => x.v === c.mode) || MODES[0];
     const mb = $('#ctl-mode');
@@ -1569,7 +1569,7 @@
     }
     b.classList.toggle('hidden', !c || !v);
     b.textContent = v ? '≈ ' + fmtUsd(v) : '';
-    b.title = 'Chi phí ước tính của phiên này theo giá API — bấm xem chi tiết';
+    b.title = 'Chi phí ước tính của session này theo giá API — bấm xem chi tiết';
   }
   function costPopover(anchor) {
     const c = S.active;
@@ -1578,12 +1578,12 @@
       el.classList.add('pad', 'cost-pop');
       const x = (c.sid && S.costs[c.sid]) || { c: c.cost || 0, n: 0, m: {} };
       const short = (n) => String(n).replace(/^claude-/, '').replace(/-\d{8}$/, '');
-      el.append(h('div', { class: 'pop-title', text: 'Chi phí ước tính · phiên này' }),
+      el.append(h('div', { class: 'pop-title', text: 'Chi phí ước tính · session này' }),
         h('div', { class: 'cost-row big' }, h('span', { text: 'Tổng' }), h('b', { text: fmtUsd(x.c) })),
         ...Object.entries(x.m || {}).sort((a, b) => b[1].c - a[1].c).map(([n, u]) => h('div', { class: 'cost-row' }, h('span', { text: short(n) }), h('span', { text: fmtUsd(u.c) }))),
-        h('div', { class: 'cost-row muted' }, h('span', { text: 'Số lượt' }), h('span', { text: String(x.n || 0) })),
+        h('div', { class: 'cost-row muted' }, h('span', { text: 'Số turn' }), h('span', { text: String(x.n || 0) })),
         h('div', { class: 'cost-row muted' }, h('span', { text: 'Đọc từ cache' }), h('span', { text: fmtTok(Object.values(x.m || {}).reduce((a, u) => a + (u.cr || 0), 0)) + ' token' })),
-        h('div', { class: 'note', style: 'margin-top:8px', text: 'Quy đổi theo giá API, gồm cả tác tử phụ. Gói thuê bao (Pro / Max…) không tính tiền theo token — số này để so phiên nặng / nhẹ. Tắt ở Cài đặt → Chung.' }));
+        h('div', { class: 'note', style: 'margin-top:8px', text: 'Quy đổi theo giá API, gồm cả subagent. Gói thuê bao (Pro / Max…) không tính tiền theo token — số này để so session nặng / nhẹ. Tắt ở Cài đặt → Chung.' }));
     }, { place: 'top', align: 'right' });
   }
   function renderUsageRing() {
@@ -1597,7 +1597,7 @@
     b.innerHTML = `<svg viewBox="0 0 20 20" width="20" height="20"><circle cx="10" cy="10" r="${r}" fill="none" stroke="var(--border-strong)" stroke-width="2.4"/><circle cx="10" cy="10" r="${r}" fill="none" stroke="${col}" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="${(C * pct).toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 10 10)"/></svg>`;
     const lim = planLimits();
     const ses = lim.find((x) => x.group === 'session'), wk = lim.find((x) => x.group === 'weekly');
-    b.title = [`Ngữ cảnh ${Math.round(pct * 100)}%`, ses ? `Phiên 5 giờ ${Math.round(ses.pct)}%` : '', wk ? `Tuần ${Math.round(wk.pct)}%` : ''].filter(Boolean).join(' · ');
+    b.title = [`Context ${Math.round(pct * 100)}%`, ses ? `Session 5 giờ ${Math.round(ses.pct)}%` : '', wk ? `Tuần ${Math.round(wk.pct)}%` : ''].filter(Boolean).join(' · ');
   }
   let ctxRaf = 0;
   function ctxChanged() {
@@ -1608,7 +1608,7 @@
   const CTX_CAT = {
     system_prompt: ['System prompt', '#8a8f98'], system_tools: ['Công cụ có sẵn', '#6f7680'], memory_files: ['CLAUDE.md / memory', '#b48cff'],
     skills: ['Skill (mô tả)', '#4fc1c9'], mcp_tools: ['Công cụ MCP', '#e5b45a'], mcp_instructions: ['Hướng dẫn MCP', '#c99a45'],
-    custom_agents: ['Tác tử tuỳ chỉnh', '#7fb069'], messages: ['Hội thoại', '#5aa9ff'],
+    custom_agents: ['Agent tuỳ chỉnh', '#7fb069'], messages: ['Hội thoại', '#5aa9ff'],
   };
   const ctxOpen = new Set(); // dòng đang xổ (giữ khi thẻ vẽ lại)
   // Bộ đệm chi tiết ngữ cảnh theo phiên (localStorage, tối đa 30 phiên) — CLI tính lại mất cả phút
@@ -1689,7 +1689,7 @@
       if (cats.some((k) => k.id === 'mcp_tools')) for (const t of x.mcpTools || []) if (t.isLoaded !== false) by.set(t.serverName, (by.get(t.serverName) || 0) + t.tokens);
       for (const [srv, tok] of [...by].sort((a, b) => b[1] - a[1])) {
         if (tok < 3000 || usedServer(srv) || srv === 'claude-gui') continue;
-        tips.push([`MCP ${srv} nạp ${fmtTok(tok)} mà phiên này chưa dùng`, 'Tắt MCP này', async () => {
+        tips.push([`MCP ${srv} nạp ${fmtTok(tok)} mà session này chưa dùng`, 'Tắt MCP này', async () => {
           await c.control({ subtype: 'mcp_toggle', serverName: srv, enabled: false });
           toast(`Đã tắt MCP ${srv} — bật lại bằng /mcp.`);
           setTimeout(() => c.fetchContext(), 600);
@@ -1710,7 +1710,7 @@
 
   // --- Giới hạn gói (5 giờ / hàng tuần) từ `get_usage` của CLI; dự phòng: rate_limit_event trong luồng
   function limitLabel(l) {
-    if (l.kind === 'session') return 'Phiên hiện tại';
+    if (l.kind === 'session') return 'Session hiện tại';
     if (l.kind === 'weekly_all') return 'Tất cả model';
     const sc = l.scope || {};
     const name = (sc.model && (sc.model.display_name || sc.model.id)) || (sc.surface && (sc.surface.display_name || sc.surface.id || (typeof sc.surface === 'string' ? sc.surface : '')));
@@ -1722,12 +1722,12 @@
     if (rl && Array.isArray(rl.limits) && rl.limits.length) {
       for (const l of rl.limits) out.push({ group: l.group || (l.kind === 'session' ? 'session' : 'weekly'), label: limitLabel(l), pct: +l.percent || 0, reset: l.resets_at, severity: l.severity });
     } else if (rl) {
-      if (rl.five_hour) out.push({ group: 'session', label: 'Phiên hiện tại', pct: rl.five_hour.utilization || 0, reset: rl.five_hour.resets_at });
+      if (rl.five_hour) out.push({ group: 'session', label: 'Session hiện tại', pct: rl.five_hour.utilization || 0, reset: rl.five_hour.resets_at });
       if (rl.seven_day) out.push({ group: 'weekly', label: 'Tất cả model', pct: rl.seven_day.utilization || 0, reset: rl.seven_day.resets_at });
       for (const [k, n] of [['seven_day_opus', 'Opus'], ['seven_day_sonnet', 'Sonnet']]) if (rl[k]) out.push({ group: 'weekly', label: 'Chỉ ' + n, pct: rl[k].utilization || 0, reset: rl[k].resets_at });
     } else {
       const w = S.rate && S.rate.unifiedWindows;
-      for (const [k, g, label] of [['five_hour', 'session', 'Phiên hiện tại'], ['seven_day', 'weekly', 'Tất cả model']]) {
+      for (const [k, g, label] of [['five_hour', 'session', 'Session hiện tại'], ['seven_day', 'weekly', 'Tất cả model']]) {
         if (w && w[k] && typeof w[k].utilization === 'number') out.push({ group: g, label, pct: w[k].utilization * 100, reset: w[k].resetsAt ? w[k].resetsAt * 1000 : null });
       }
     }
@@ -1795,7 +1795,7 @@
         const msgText = (v.msg || '').trim() || 'Giới hạn sử dụng đã hồi. Hãy làm tiếp phần việc còn dở cho xong.';
         autoResOff(c);
         await c.send(msgText, msgText + ' · tự gửi khi giới hạn hồi');
-        if (!document.hasFocus()) api.notify('Claude GUI · chạy tiếp', `${c.title || 'Phiên'}: giới hạn đã hồi, đã tự gửi lời nhắn chạy tiếp.`);
+        if (!document.hasFocus()) api.notify('Claude GUI · chạy tiếp', `${c.title || 'Session'}: giới hạn đã hồi, đã tự gửi lời nhắn chạy tiếp.`);
         await new Promise((r) => setTimeout(r, 4000)); // nhiều phiên cùng chờ → gửi cách nhau
       }
     } finally { arBusy = false; }
@@ -1850,7 +1850,7 @@
     if (c) {
       const win = ctxWindowOf(c);
       const pct = c.ctx ? c.ctx / win : 0;
-      box.append(h('div', { class: 'u-row' }, h('div', { class: 'u-head' }, h('span', { text: 'Ngữ cảnh' }), h('span', { class: 'u-val', text: c.ctx ? `${fmtTok(c.ctx)} / ${fmtTok(win)} (${Math.round(pct * 100)}%)` : 'chưa có' })), bar(pct, pct > 0.85 ? 'err' : pct > 0.65 ? 'warn' : '')));
+      box.append(h('div', { class: 'u-row' }, h('div', { class: 'u-head' }, h('span', { text: 'Context' }), h('span', { class: 'u-val', text: c.ctx ? `${fmtTok(c.ctx)} / ${fmtTok(win)} (${Math.round(pct * 100)}%)` : 'chưa có' })), bar(pct, pct > 0.85 ? 'err' : pct > 0.65 ? 'warn' : '')));
       if (c.ctxMax && win < 1000000 && (c.ctxWindow || 0) > win) box.append(h('div', { class: 'u-note', text: `Tự nén khi chạm ${fmtTok(win)} (auto-compact trong cài đặt)` }));
       // Chi tiết như /context: phần nào đang chiếm ngữ cảnh (thanh màu + bấm từng dòng xem chi tiết + gợi ý cắt bớt)
       ctxCacheLoad(c);
@@ -1859,16 +1859,16 @@
         const old = c.ctxAt && Date.now() - c.ctxAt > 60e3;
         if (c.ctxAsked || old) box.append(h('div', { class: 'u-note', text: (c.ctxAt ? `Chi tiết lúc ${new Date(c.ctxAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : '') + (c.ctxAsked ? ' · đang tính lại…' : '') }));
       } else if (c.ctxAsked) {
-        box.append(h('div', { class: 'u-note', text: 'Đang phân tích ngữ cảnh từng phần… (CLI có thể mất tới 1–2 phút khi có nhiều công cụ MCP; cứ để đó, xong sẽ tự hiện)' }));
+        box.append(h('div', { class: 'u-note', text: 'Đang phân tích context từng phần… (CLI có thể mất tới 1–2 phút khi có nhiều công cụ MCP; cứ để đó, xong sẽ tự hiện)' }));
       } else if (c.started && !c.rs) {
-        box.append(h('div', { class: 'u-note', text: 'Chi tiết từng phần (system prompt, MCP, skill, hội thoại…) sẽ có sau lượt tới — phiên này chưa chạy kể từ khi mở app.' }));
+        box.append(h('div', { class: 'u-note', text: 'Chi tiết từng phần (system prompt, MCP, skill, hội thoại…) sẽ có sau turn tới — session này chưa chạy kể từ khi mở app.' }));
       }
     }
     const d = S.usage && S.usage.data;
     const rl = d && d.rate_limits;
     const lim = planLimits();
     if (lim.length) {
-      for (const [g, title] of [['session', 'Giới hạn phiên (5 giờ)'], ['weekly', 'Giới hạn hàng tuần'], ['other', 'Giới hạn khác']]) {
+      for (const [g, title] of [['session', 'Giới hạn session (5 giờ)'], ['weekly', 'Giới hạn hàng tuần'], ['other', 'Giới hạn khác']]) {
         const rows = lim.filter((x) => (g === 'other' ? x.group !== 'session' && x.group !== 'weekly' : x.group === g));
         if (!rows.length) continue;
         box.append(h('div', { class: 'u-group', text: title }), ...rows.map(limitRow));
@@ -1889,7 +1889,7 @@
       for (const r of rl.seven_day_breakdown.rows) box.append(h('div', { class: 'u-head u-break' }, h('span', { text: names[r.key] || r.display_name || r.key }), h('span', { class: 'u-val', text: `${Math.round(r.percent || 0)}%` })));
     }
     const foot = h('div', { class: 'u-foot' });
-    if (c && c.cost) foot.append(h('div', { text: `Chi phí phiên này (ước tính theo giá API): $${c.cost.toFixed(c.cost < 1 ? 3 : 2)}` }));
+    if (c && c.cost) foot.append(h('div', { text: `Chi phí session này (ước tính theo giá API): $${c.cost.toFixed(c.cost < 1 ? 3 : 2)}` }));
     const upd = h('div', { class: 'u-upd' }, h('span', { text: S.usageLoading ? 'Đang cập nhật…' : S.usage && S.usage.t ? `Cập nhật lúc ${new Date(S.usage.t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : '' }));
     if (!S.usageLoading) upd.append(h('button', { class: 'link-btn', text: 'Làm mới', onclick: (e) => { e.stopPropagation(); fetchUsage(true); onUsageChanged(); } }));
     foot.append(upd);
@@ -1898,15 +1898,15 @@
   }
   // ---------- Cửa sổ /usage (giống bản desktop: giới hạn gói + điều gì đang dùng nhiều) ----------
   const BEHAVIORS = {
-    long_context: ['Ngữ cảnh dài', 'Nhiều yêu cầu gửi kèm ngữ cảnh rất lớn. Dùng /compact hoặc mở phiên mới khi đổi việc.'],
-    always_on_context: ['Ngữ cảnh luôn nạp sẵn', 'CLAUDE.md, công cụ MCP, skill… được gửi kèm mọi yêu cầu. Bớt MCP/skill không dùng.'],
+    long_context: ['Context dài', 'Nhiều yêu cầu gửi kèm context rất lớn. Dùng /compact hoặc mở session mới khi đổi việc.'],
+    always_on_context: ['Context luôn nạp sẵn', 'CLAUDE.md, công cụ MCP, skill… được gửi kèm mọi yêu cầu. Bớt MCP/skill không dùng.'],
     cache_miss: ['Trượt bộ nhớ đệm', 'Prompt không dùng lại được cache (thường do nghỉ lâu giữa các tin nhắn).'],
-    subagent_heavy: ['Dùng nhiều tác tử phụ', 'Tác tử phụ (Agent/Task) chạy song song tốn thêm lượt.'],
-    high_parallel: ['Chạy song song nhiều', 'Nhiều phiên/tác tử chạy cùng lúc.'],
-    cron: ['Tác vụ định kỳ', 'Các lệnh /loop, lịch chạy tự động.'],
+    subagent_heavy: ['Dùng nhiều subagent', 'Subagent (Agent/Task) chạy song song tốn thêm turn.'],
+    high_parallel: ['Chạy song song nhiều', 'Nhiều session/agent chạy cùng lúc.'],
+    cron: ['Tác vụ định kỳ', 'Các lệnh /loop, Plan chạy tự động.'],
     max_effort: ['Effort tối đa', 'Mức suy nghĩ max tốn nhiều token hơn — hạ effort cho việc đơn giản.'],
-    workflow: ['Workflow nhiều tác tử', 'Các workflow điều phối nhiều tác tử.'],
-    large_tool_results: ['Kết quả công cụ lớn', 'Đọc tệp lớn / output lệnh dài làm phình ngữ cảnh.'],
+    workflow: ['Workflow nhiều agent', 'Các workflow điều phối nhiều agent.'],
+    large_tool_results: ['Kết quả công cụ lớn', 'Đọc tệp lớn / output lệnh dài làm phình context.'],
   };
   function showUsageDialog() {
     const c = S.active;
@@ -1953,14 +1953,14 @@
         const ses = full && full.key === c.key && d && d.session;
         const win = ctxWindowOf(c);
         const stats = [
-          ['Ngữ cảnh', c.ctx ? `${fmtTok(c.ctx)} / ${fmtTok(win)} (${Math.round((c.ctx / win) * 100)}%)` : 'chưa có'],
+          ['Context', c.ctx ? `${fmtTok(c.ctx)} / ${fmtTok(win)} (${Math.round((c.ctx / win) * 100)}%)` : 'chưa có'],
           ['Chi phí ước tính', `$${((ses && ses.total_cost_usd) || c.cost || 0).toFixed(3)}`],
         ];
         if (ses) {
           stats.push(['Thời gian API', `${Math.round((ses.total_api_duration_ms || 0) / 1000)} giây`], ['Dòng code', `+${fmtNum(ses.total_lines_added)} / −${fmtNum(ses.total_lines_removed)}`]);
           for (const [mn, u] of Object.entries(ses.model_usage || {})) stats.push([mn.replace(/^claude-/, ''), `${fmtTok((u.inputTokens || 0) + (u.cacheReadInputTokens || 0) + (u.cacheCreationInputTokens || 0))} vào · ${fmtTok(u.outputTokens || 0)} ra`]);
         }
-        body.append(h('div', { class: 'ud-sec' }, h('div', { class: 'ud-title', text: 'Phiên này' }),
+        body.append(h('div', { class: 'ud-sec' }, h('div', { class: 'ud-title', text: 'Session này' }),
           h('div', { class: 'ud-stats' }, stats.map(([k, v]) => h('div', { class: 'ud-stat' }, h('span', { text: k }), h('b', { text: v }))))));
       }
       // Điều gì đang dùng nhiều
@@ -1971,16 +1971,16 @@
         h('button', { class: range === 'week' ? 'on' : '', text: '7 ngày', onclick: () => { range = 'week'; render(); } }));
       sec3.append(h('div', { class: 'ud-title row' }, h('span', { text: 'Điều gì đang dùng nhiều nhất' }), h('span', { class: 'spacer' }), tabs));
       const w = bh && bh[range];
-      if (!w) sec3.append(h('div', { class: 'note', text: loading ? 'Đang phân tích các phiên gần đây…' : 'Chưa có dữ liệu phân tích.' }));
+      if (!w) sec3.append(h('div', { class: 'note', text: loading ? 'Đang phân tích các session gần đây…' : 'Chưa có dữ liệu phân tích.' }));
       else {
-        sec3.append(h('div', { class: 'ud-sub', text: `${fmtNum(w.request_count)} yêu cầu · ${fmtNum(w.session_count)} phiên trên máy này` }));
+        sec3.append(h('div', { class: 'ud-sub', text: `${fmtNum(w.request_count)} yêu cầu · ${fmtNum(w.session_count)} session trên máy này` }));
         for (const b of w.behaviors || []) {
           const [name, tip] = BEHAVIORS[b.key] || [b.key, ''];
           sec3.append(h('div', { class: 'ud-beh' },
             h('div', { class: 'u-head' }, h('span', { text: name }), h('span', { class: 'u-val', text: `${Math.round(b.pct)}% mức dùng · ${fmtNum(b.count)} yêu cầu` })),
             bar(b.pct / 100, b.pct >= 75 ? 'warn' : ''), tip ? h('div', { class: 'u-sub', text: tip }) : null));
         }
-        const groups = [['skills', 'Skill'], ['agents', 'Tác tử'], ['mcp_servers', 'MCP server'], ['plugins', 'Plugin']].filter(([k]) => (w[k] || []).length);
+        const groups = [['skills', 'Skill'], ['agents', 'Agent'], ['mcp_servers', 'MCP server'], ['plugins', 'Plugin']].filter(([k]) => (w[k] || []).length);
         if (groups.length) {
           sec3.append(h('div', { class: 'ud-tags' }, groups.flatMap(([k, lbl]) => w[k].map((x) => h('span', { class: 'ud-tag', title: lbl }, h('i', { text: lbl }), ` ${x.name} · ${Math.round(x.pct)}%`)))));
         }
@@ -2012,7 +2012,7 @@
         el.innerHTML = '';
         el.append(h('div', { class: 'pop-title row' }, h('span', { text: 'Mức sử dụng' }), h('span', { class: 'spacer' }),
           h('button', { class: 'link-btn', text: 'Chi tiết (/usage)', onclick: () => { close(); showUsageDialog(); } })), usageRows(c));
-        if (c && c.persisted && !c.busy) el.append(h('button', { class: 'btn sm', text: 'Nén ngữ cảnh (/compact)', onclick: () => { close(); c.send('/compact', '/compact'); } }));
+        if (c && c.persisted && !c.busy) el.append(h('button', { class: 'btn sm', text: 'Nén context (/compact)', onclick: () => { close(); c.send('/compact', '/compact'); } }));
         if (el.isConnected) state.reposition();
       };
       S.usagePop = render;
@@ -2030,7 +2030,7 @@
       if (m.v === 'bypassPermissions' && !S.settings.allowBypass) continue;
       items.push({ label: m.label, desc: m.desc, icon: m.icon, checked: c.mode === m.v, danger: m.danger, onClick: () => setMode(m.v) });
     }
-    if (!S.settings.allowBypass) items.push('-', { label: 'Bật chế độ "Bỏ qua quyền" trong Cài đặt…', icon: 'settings', onClick: () => CG.openSettings('code') });
+    if (!S.settings.allowBypass) items.push('-', { label: 'Bật chế độ "Bypass permissions" trong Cài đặt…', icon: 'settings', onClick: () => CG.openSettings('code') });
     menu($('#ctl-mode'), items, { checks: true, place: 'top' });
   }
   function setMode(mode) {
@@ -2149,7 +2149,7 @@
     const repo = c.git && c.git.repo;
     items.push('-', {
       label: 'Chạy trong git worktree riêng', icon: 'branch', checked: c.worktree, disabled: !repo,
-      desc: repo ? 'Tạo nhánh và thư mục làm việc tách biệt cho phiên này' : 'Chỉ dùng được khi thư mục là git repo',
+      desc: repo ? 'Tạo branch và thư mục làm việc tách biệt cho session này' : 'Chỉ dùng được khi thư mục là git repo',
       onClick: () => { c.worktree = !c.worktree; updateComposer(); },
     });
     menu($('#ctl-folder'), items, { checks: true, place: 'top', cls: 'paths' });
@@ -2288,7 +2288,7 @@
           it.argumentHint ? h('span', { class: 'ac-hint', text: it.argumentHint }) : null,
           h('span', { class: 'ac-desc', text: it.description || '' }));
       } else if (it.sess) {
-        row = h('div', { class: 'menu-item ac-row' + (i === S.ac.idx ? ' sel' : ''), title: `Nhắc tới phiên: ${it.sess.title}\n${it.sess.cwd || ''}` },
+        row = h('div', { class: 'menu-item ac-row' + (i === S.ac.idx ? ' sel' : ''), title: `Nhắc tới session: ${it.sess.title}\n${it.sess.cwd || ''}` },
           icon('message', 14, 'mi-icon'), h('span', { class: 'ac-name', text: it.sess.title }), h('span', { class: 'ac-desc', text: `${basename(it.sess.cwd || '')} · ${it.sess.status}` }));
       } else {
         const parts = it.split('/');
@@ -2310,7 +2310,7 @@
     const t = els.input;
     if (ac.type === 'slash') t.value = '/' + it.name + ' ';
     else {
-      const ins = it.sess ? `@phiên:${it.sess.id.slice(0, 8)}(${(it.sess.title || '').replace(/[()\n]/g, ' ').slice(0, 40).trim()}) ` : '@' + it + ' ';
+      const ins = it.sess ? `@session:${it.sess.id.slice(0, 8)}(${(it.sess.title || '').replace(/[()\n]/g, ' ').slice(0, 40).trim()}) ` : '@' + it + ' ';
       t.value = t.value.slice(0, ac.start) + ins + t.value.slice(ac.end);
       t.selectionStart = t.selectionEnd = ac.start + ins.length;
     }
@@ -2428,7 +2428,7 @@
     closeAc();
     const files = atts.filter((a) => a.kind === 'file').map((a) => a.path);
     let finalText = text.replace(/\s+$/, '');
-    if (CG.parity && /@phiên:/.test(finalText)) finalText = await CG.parity.expandMentions(finalText);
+    if (CG.parity && /@(?:session|phiên):/.test(finalText)) finalText = await CG.parity.expandMentions(finalText);
     if (files.length) finalText = (finalText ? finalText + '\n\n' : '') + 'Tệp đính kèm:\n' + files.map((f) => '- ' + f).join('\n');
     // ngữ cảnh đính kèm (phần tử chọn trên trang web…): mô tả dạng chữ + ảnh chụp vùng đó
     for (const a of atts.filter((x) => x.kind === 'ctx')) finalText = (finalText ? finalText + '\n\n' : '') + a.text;
@@ -2454,9 +2454,9 @@
   function taskKind(t) {
     if (t.type === 'local_bash') return 'Lệnh nền';
     if (t.type === 'local_workflow') return t.workflow ? `Workflow ${t.workflow}` : 'Workflow';
-    if (t.type === 'remote_agent') return 'Tác tử từ xa';
+    if (t.type === 'remote_agent') return 'Agent từ xa';
     if (t.type && t.type.startsWith('monitor')) return 'Theo dõi';
-    return t.agent && t.agent !== 'general-purpose' ? `Tác tử ${t.agent}` : 'Tác tử phụ';
+    return t.agent && t.agent !== 'general-purpose' ? `Agent ${t.agent}` : 'Subagent';
   }
   function taskStatusText(t) {
     if (taskRunning(t)) return t.bg ? 'Đang chạy nền' : 'Đang chạy';
@@ -2575,7 +2575,7 @@
     for (const d of S.all) if (!(nbHidden && nbHidden.has(d.id)) && !(btwHidden && btwHidden.has(d.id))) map.set(d.id, { ...d });
     for (const c of S.convs.values()) {
       if (!c.count || c.child || c.nb || c.btw || c.rs) continue;
-      const it = map.get(c.sid) || { id: c.sid, title: c.title || 'Phiên mới', cwd: c.cwd, mtime: c.lastActive };
+      const it = map.get(c.sid) || { id: c.sid, title: c.title || 'Session mới', cwd: c.cwd, mtime: c.lastActive };
       if (c.title) it.title = c.title;
       if (c.cwd) it.cwd = c.cwd;
       it.mtime = Math.max(it.mtime || 0, c.lastActive);
@@ -2597,7 +2597,7 @@
     const c = it.conv;
     if (c) for (const t of c.tasks.values()) {
       if (t.type !== 'local_agent') continue;
-      const x = map.get(t.id) || { id: `${it.id}/agent-${t.id}`, agentId: t.id, title: t.title || t.desc || 'Tác tử phụ', agentType: t.agent || '', mtime: t.start, parentId: it.id, cwd: it.cwd, child: true };
+      const x = map.get(t.id) || { id: `${it.id}/agent-${t.id}`, agentId: t.id, title: t.title || t.desc || 'Subagent', agentType: t.agent || '', mtime: t.start, parentId: it.id, cwd: it.cwd, child: true };
       x.task = t;
       x.running = taskRunning(t);
       if (x.running) x.mtime = Date.now();
@@ -2615,20 +2615,20 @@
     const side = S.side && S.side.sid === ch.id;
     const t = ch.task;
     const row = h('div', { class: 'sess child' + (active ? ' active' : '') + (side ? ' side' : '') + (last ? ' last' : ''), 'data-parent': ch.parentId || '',
-      title: [ch.title, ch.agentType ? `Tác tử: ${ch.agentType}` : '', t ? taskLine(t) : '', relTime(ch.mtime)].filter(Boolean).join('\n') },
+      title: [ch.title, ch.agentType ? `Agent: ${ch.agentType}` : '', t ? taskLine(t) : '', relTime(ch.mtime)].filter(Boolean).join('\n') },
       h('span', { class: 'st ' + (ch.running ? 'run' : '') }, ch.running ? null : icon(ch.spawned ? 'branch' : 'bot', 12)),
       h('span', { class: 's-title ellipsis', text: ch.title }),
       ch.agentType && ch.agentType !== 'general-purpose' ? h('span', { class: 's-proj ellipsis', text: ch.agentType }) : null,
-      ch.spawned && ch.branch ? h('span', { class: 's-proj ellipsis', text: ch.branch, title: 'Nhánh git riêng' }) : null,
+      ch.spawned && ch.branch ? h('span', { class: 's-proj ellipsis', text: ch.branch, title: 'Branch git riêng' }) : null,
       h('span', { class: 's-time', text: ch.running ? 'đang chạy' : relTime(ch.mtime, true) }));
     row.onclick = (e) => { if (e.ctrlKey) openSide(ch); else openSession(ch); };
     row.onauxclick = (e) => { if (e.button === 1) { e.preventDefault(); openSide(ch); } };
     row.oncontextmenu = (e) => {
       e.preventDefault();
       menu(pointAnchor(e.clientX, e.clientY), [
-        { label: 'Mở phiên con', icon: 'bot', onClick: () => openSession(ch) },
+        { label: 'Mở session con', icon: 'bot', onClick: () => openSession(ch) },
         { label: 'Mở ở khung bên phải', icon: 'columns', onClick: () => openSide(ch) },
-        { label: 'Đi tới phiên cha', icon: 'chevronLeft', onClick: () => openSession({ ...ch, ...(S.all.find((x) => x.id === ch.parentId) || {}), id: ch.parentId, child: false }) },
+        { label: 'Đi tới session cha', icon: 'chevronLeft', onClick: () => openSession({ ...ch, ...(S.all.find((x) => x.id === ch.parentId) || {}), id: ch.parentId, child: false }) },
       ]);
     };
     return row;
@@ -2644,7 +2644,7 @@
     const shown = all ? kids : kids.slice(0, 8);
     const box = h('div', { class: 'sess-kids' });
     shown.forEach((k, i) => box.append(childRow(k, i === shown.length - 1 && kids.length <= shown.length)));
-    if (kids.length > shown.length) box.append(h('button', { class: 'show-more kid', text: `Hiện thêm ${kids.length - shown.length} phiên con`, onclick: () => { S.treeAll.add(it.id); renderSidebar(); } }));
+    if (kids.length > shown.length) box.append(h('button', { class: 'show-more kid', text: `Hiện thêm ${kids.length - shown.length} session con`, onclick: () => { S.treeAll.add(it.id); renderSidebar(); } }));
     list.append(box);
   }
   function sessRow(it, showProject, kids = [], open = false) {
@@ -2662,13 +2662,13 @@
       h('span', { class: 'st ' + st }, st === 'ext' ? icon('terminal', 11) : null),
       h('span', { class: 's-title ellipsis', text: it.label || it.title }),
       CG.remote && CG.remote.isShared(it.id) ? h('span', { class: 's-rs' + (CG.remote.watching(it.id).length ? ' live' : ''), text: '📡', title: CG.remote.watching(it.id).length ? 'Đang được xem từ: ' + CG.remote.watching(it.id).join(', ') : 'Đang chia sẻ — máy có token thấy & điều khiển được' }) : null,
-      c && c.xsPending ? h('span', { class: 's-xs', title: `${c.xsPending} tin nhắn từ phiên khác đang chờ bạn xem`, html: svg('message', 12) }) : null,
+      c && c.xsPending ? h('span', { class: 's-xs', title: `${c.xsPending} tin nhắn từ session khác đang chờ bạn xem`, html: svg('message', 12) }) : null,
       autoResWaiting(it.id) ? h('span', { class: 's-ar', title: 'Đang chờ giới hạn hồi để tự chạy tiếp', html: svg('clock', 12) }) : null,
-      CG.viewer && CG.viewer.fresh(c ? c.key : it.id) ? h('span', { class: 's-vw', title: 'Có xem trước mới (tệp / trang web Claude vừa tạo) — mở phiên để xem' }) : null,
+      CG.viewer && CG.viewer.fresh(c ? c.key : it.id) ? h('span', { class: 's-vw', title: 'Có xem trước mới (tệp / trang web Claude vừa tạo) — mở session để xem' }) : null,
       CG.lark && CG.lark.unread(it.id) ? h('span', { class: 's-lark', text: String(CG.lark.unread(it.id)), title: 'Tin Lark chưa xem' }) : null,
       showProject && it.cwd ? h('span', { class: 's-proj ellipsis', text: basename(it.cwd) }) : null,
       kids.length ? h('button', {
-        class: 's-kids' + (open ? ' open' : '') + (kids.some((k) => k.running) ? ' run' : ''), title: `${kids.length} phiên con (tác tử phụ) — bấm để ${open ? 'thu gọn' : 'mở'}`,
+        class: 's-kids' + (open ? ' open' : '') + (kids.some((k) => k.running) ? ' run' : ''), title: `${kids.length} session con (subagent) — bấm để ${open ? 'thu gọn' : 'mở'}`,
         onclick: (e) => {
           e.stopPropagation(); treeState[it.id] = !open; try { localStorage.setItem('cg.tree', JSON.stringify(treeState)); } catch {} renderSidebar();
           if (!open && CG.motion) CG.motion.tree([...document.querySelectorAll(`#session-list .sess.child[data-parent="${CSS.escape(it.id)}"]`)]);
@@ -2693,7 +2693,7 @@
     const cur = starList().filter((x) => x !== id);
     const want = on != null ? on : !isStarred(id);
     saveSettings({ starred: want ? [id, ...cur] : cur }).then(renderSidebar);
-    toast(want ? '★ Đã đánh dấu — phiên được ghim lên đầu danh sách' : 'Đã bỏ đánh dấu');
+    toast(want ? '★ Đã đánh dấu — session được ghim lên đầu danh sách' : 'Đã bỏ đánh dấu');
   }
   function renderSidebar() {
     const list = els.sessions;
@@ -2708,15 +2708,15 @@
       const localRun = arr.some((it) => it.conv && it.conv.working);
       const T = (key, label, extra, tip) => h('button', { class: 'sb-tab' + (tab === key ? ' on' : ''), title: tip || '', onclick: () => { if (tab !== key) saveSettings({ sbTab: key }).then(renderSidebar); } }, ...label, extra);
       list.append(h('div', { class: 'sb-tabs' },
-        T('local', [h('span', { text: 'Máy này' })], localRun ? h('span', { class: 'st run' }) : null, 'Phiên trên máy này'),
-        ...tabs.map((m) => T(m.key, [h('span', { class: 'rs-dot ' + (m.online ? 'on' : 'off') }), h('span', { class: 'ellipsis', text: m.name })], m.run ? h('span', { class: 'st ' + (m.wait ? 'wait' : 'run') }) : null, `Phiên trên máy ${m.name} · ${m.count} phiên${m.online ? '' : ' · mất kết nối'}`))));
+        T('local', [h('span', { text: 'Máy này' })], localRun ? h('span', { class: 'st run' }) : null, 'Session trên máy này'),
+        ...tabs.map((m) => T(m.key, [h('span', { class: 'rs-dot ' + (m.online ? 'on' : 'off') }), h('span', { class: 'ellipsis', text: m.name })], m.run ? h('span', { class: 'st ' + (m.wait ? 'wait' : 'run') }) : null, `Session trên máy ${m.name} · ${m.count} session${m.online ? '' : ' · mất kết nối'}`))));
     }
     if (tab !== 'local') { if (CG.remote) CG.remote.renderGroup(list, tab); return; }
     if (S.filter !== 'all') {
       list.append(h('div', { class: 'filter-pill' }, icon('filter', 12), S.filter === 'running' ? 'Đang chạy' : 'Đã lưu trữ', h('button', { class: 'icon-btn sm', html: svg('x', 12), onclick: () => { S.filter = 'all'; renderSidebar(); } })));
     }
     if (!arr.length) {
-      list.append(h('div', { class: 'sess-empty', text: els.search.value.trim() ? 'Không tìm thấy phiên nào.' : S.filter === 'archived' ? 'Chưa có phiên nào được lưu trữ.' : 'Chưa có phiên nào. Bấm “Phiên mới” để bắt đầu.' }));
+      list.append(h('div', { class: 'sess-empty', text: els.search.value.trim() ? 'Không tìm thấy session nào.' : S.filter === 'archived' ? 'Chưa có session nào được lưu trữ.' : 'Chưa có session nào. Bấm “Session mới” để bắt đầu.' }));
       return;
     }
     const collapsed = new Set(S.settings.collapsedGroups || []);
@@ -2743,8 +2743,8 @@
         const isRun = (it) => !!(it.conv && it.conv.working);
         const total = [...byPlan.values()].reduce((n, g) => n + g.items.length, 0);
         const isCol = collapsed.has('__sched');
-        const head = h('div', { class: 'grp-head sched-head' + (isCol ? ' collapsed' : ''), title: 'Phiên do Lịch & hàng đợi chạy — gom theo kế hoạch' }, icon('chevronDown', 13, 'g-chev'), icon('clock', 14, 'g-icon'),
-          h('span', { class: 'g-name ellipsis', text: 'Lịch & hàng đợi' }), [...byPlan.values()].some((g) => g.items.some((y) => isRun(y.it))) ? h('span', { class: 'st run' }) : null, h('span', { class: 'g-count', text: total }));
+        const head = h('div', { class: 'grp-head sched-head' + (isCol ? ' collapsed' : ''), title: 'Session do Autopilot chạy — gom theo Plan' }, icon('chevronDown', 13, 'g-chev'), icon('clock', 14, 'g-icon'),
+          h('span', { class: 'g-name ellipsis', text: 'Autopilot' }), [...byPlan.values()].some((g) => g.items.some((y) => isRun(y.it))) ? h('span', { class: 'st run' }) : null, h('span', { class: 'g-count', text: total }));
         head.onclick = () => { const set = new Set(S.settings.collapsedGroups || []); set.has('__sched') ? set.delete('__sched') : set.add('__sched'); saveSettings({ collapsedGroups: [...set] }).then(renderSidebar); };
         list.append(head);
         if (!isCol) {
@@ -2755,10 +2755,10 @@
             const run = g.items.some((y) => isRun(y.it)) || (CG.sched.planRunning && CG.sched.planRunning(g.pid));
             const bd = bdOf(g.pid);
             const exp = open.has(g.pid) || (run && !open.has('-' + g.pid));
-            const sub = h('div', { class: 'grp-head sched-plan' + (exp ? '' : ' collapsed'), title: `Kế hoạch “${g.name}” — chuột phải để mở trong Lịch & hàng đợi` }, icon('chevronDown', 12, 'g-chev'),
+            const sub = h('div', { class: 'grp-head sched-plan' + (exp ? '' : ' collapsed'), title: `Plan “${g.name}” — chuột phải để mở trong Autopilot` }, icon('chevronDown', 12, 'g-chev'),
               h('span', { class: 'g-name ellipsis', text: g.name }), bd ? h('span', { class: 'sc-badge sm ' + bd[0], text: bd[1], title: bd[2] || '' }) : run ? h('span', { class: 'st run' }) : null, h('span', { class: 'g-count', text: g.items.length }));
             sub.onclick = () => { const o = new Set(S.settings.openPlans || []); o.delete(g.pid); o.delete('-' + g.pid); if (!exp) o.add(g.pid); else if (run) o.add('-' + g.pid); saveSettings({ openPlans: [...o].slice(-60) }).then(renderSidebar); };
-            sub.oncontextmenu = (e) => { e.preventDefault(); menu(pointAnchor(e.clientX, e.clientY), [{ label: 'Mở trong Lịch & hàng đợi', icon: 'clock', onClick: () => CG.sched.open(g.pid) }]); };
+            sub.oncontextmenu = (e) => { e.preventDefault(); menu(pointAnchor(e.clientX, e.clientY), [{ label: 'Mở trong Autopilot', icon: 'clock', onClick: () => CG.sched.open(g.pid) }]); };
             list.append(sub);
             if (exp) for (const y of g.items.sort((a, b) => a.x.k - b.x.k)) appendSess(list, { ...y.it, label: y.x.label }, false);
           }
@@ -2781,7 +2781,7 @@
           h('span', { class: 'g-name ellipsis', text: basename(g.cwd) || 'Khác' }),
           running ? h('span', { class: 'st run' }) : null,
           h('span', { class: 'g-count', text: g.items.length }),
-          g.cwd ? h('button', { class: 'icon-btn sm g-new', title: 'Phiên mới trong thư mục này', html: svg('plus', 14), onclick: (e) => { e.stopPropagation(); newSession(g.cwd); } }) : null);
+          g.cwd ? h('button', { class: 'icon-btn sm g-new', title: 'Session mới trong thư mục này', html: svg('plus', 14), onclick: (e) => { e.stopPropagation(); newSession(g.cwd); } }) : null);
         head.onclick = () => {
           const set = new Set(S.settings.collapsedGroups || []);
           set.has(g.key) ? set.delete(g.key) : set.add(g.key);
@@ -2791,7 +2791,7 @@
           e.preventDefault();
           if (!g.cwd) return;
           menu(pointAnchor(e.clientX, e.clientY), [
-            { label: 'Phiên mới trong thư mục này', icon: 'plus', onClick: () => newSession(g.cwd) },
+            { label: 'Session mới trong thư mục này', icon: 'plus', onClick: () => newSession(g.cwd) },
             { label: 'Mở thư mục', icon: 'folderOpen', onClick: () => api.openPath(g.cwd) },
             { label: 'Mở terminal tại đây', icon: 'terminal', onClick: () => api.openTerminal(g.cwd) },
           ]);
@@ -2801,7 +2801,7 @@
         const expanded = S.expanded.has(g.key);
         const shown = expanded ? g.items : g.items.slice(0, 6);
         for (const it of shown) appendSess(list, it, false);
-        if (g.items.length > shown.length) list.append(h('button', { class: 'show-more', text: `Hiện thêm ${g.items.length - shown.length} phiên`, onclick: () => { S.expanded.add(g.key); renderSidebar(); } }));
+        if (g.items.length > shown.length) list.append(h('button', { class: 'show-more', text: `Hiện thêm ${g.items.length - shown.length} session`, onclick: () => { S.expanded.add(g.key); renderSidebar(); } }));
         else if (expanded && g.items.length > 6) list.append(h('button', { class: 'show-more', text: 'Thu gọn', onclick: () => { S.expanded.delete(g.key); renderSidebar(); } }));
       }
     } else {
@@ -2823,13 +2823,13 @@
       { label: 'Thời gian', icon: 'clock', checked: S.settings.groupBy === 'date', onClick: () => saveSettings({ groupBy: 'date' }).then(renderSidebar) },
       '-',
       { header: 'Hiển thị' },
-      { label: 'Tất cả phiên', checked: S.filter === 'all', onClick: () => { S.filter = 'all'; renderSidebar(); } },
+      { label: 'Tất cả session', checked: S.filter === 'all', onClick: () => { S.filter = 'all'; renderSidebar(); } },
       { label: 'Đang chạy', checked: S.filter === 'running', onClick: () => { S.filter = 'running'; renderSidebar(); } },
       { label: 'Đã lưu trữ', icon: 'archive', checked: S.filter === 'archived', onClick: () => { S.filter = 'archived'; renderSidebar(); } },
       '-',
       { label: 'Làm mới danh sách', icon: 'refresh', onClick: () => refreshSessions(true) },
-      { label: 'Nhập phiên từ máy khác…', desc: '.cgsession', icon: 'download', onClick: () => CG.pack && CG.pack.importSession() },
-      { label: 'Thêm phiên từ máy khác…', desc: 'mở phiên đang chạy ở máy khác bằng token', icon: 'globe', onClick: () => CG.remote && CG.remote.addDialog() },
+      { label: 'Nhập session từ máy khác…', desc: '.cgsession', icon: 'download', onClick: () => CG.pack && CG.pack.importSession() },
+      { label: 'Thêm session từ máy khác…', desc: 'mở session đang chạy ở máy khác bằng token', icon: 'globe', onClick: () => CG.remote && CG.remote.addDialog() },
     ], { checks: true });
   }
   function sessionMenu(it, anchor) {
@@ -2848,16 +2848,16 @@
       { label: 'Xuất sang máy khác…', desc: '.cgsession', icon: 'upload', disabled: !CG.pack || !(conv ? conv.persisted : true), onClick: () => CG.pack.exportSession(it) },
       '-',
       { label: arch ? 'Bỏ lưu trữ' : 'Lưu trữ', icon: 'archive', onClick: () => archiveSession(it.id, !arch) },
-      { label: 'Xóa phiên', icon: 'trash', danger: true, onClick: () => deleteSession(it) },
+      { label: 'Xóa session', icon: 'trash', danger: true, onClick: () => deleteSession(it) },
     ]);
   }
   async function renameSession(id, current) {
     const conv = [...S.convs.values()].find((c) => c.sid === id);
-    const title = await promptDialog('Đổi tên phiên', current || (conv && conv.title) || '', 'Tên phiên');
+    const title = await promptDialog('Đổi tên session', current || (conv && conv.title) || '', 'Tên session');
     if (!title) return;
     if (!conv || conv.persisted) {
       const ok = await api.renameSession(id, title);
-      if (!ok && !conv) return toast('Không tìm thấy tệp phiên để đổi tên.', true);
+      if (!ok && !conv) return toast('Không tìm thấy tệp session để đổi tên.', true);
     }
     if (conv) conv.title = title;
     const d = S.all.find((x) => x.id === id);
@@ -2869,11 +2869,11 @@
     const set = new Set(S.settings.archived || []);
     on ? set.add(id) : set.delete(id);
     await saveSettings({ archived: [...set] });
-    toast(on ? 'Đã lưu trữ phiên (xem trong bộ lọc “Đã lưu trữ”).' : 'Đã bỏ lưu trữ phiên.');
+    toast(on ? 'Đã lưu trữ session (xem trong bộ lọc “Đã lưu trữ”).' : 'Đã bỏ lưu trữ session.');
     renderSidebar();
   }
   async function deleteSession(it) {
-    const ok = await confirmDialog('Xóa phiên?', `“${it.title}” sẽ được chuyển vào Thùng rác. Bạn có thể khôi phục từ Thùng rác nếu cần.`, 'Xóa', true);
+    const ok = await confirmDialog('Xóa session?', `“${it.title}” sẽ được chuyển vào Thùng rác. Bạn có thể khôi phục từ Thùng rác nếu cần.`, 'Xóa', true);
     if (!ok) return;
     const conv = it.conv || [...S.convs.values()].find((c) => c.sid === it.id);
     if (conv && conv === S.side) closeSide();
@@ -2883,7 +2883,7 @@
     if (isStarred(it.id)) saveSettings({ starred: starList().filter((x) => x !== it.id) });
     if (!S.active || S.active === conv) newSession(it.cwd);
     renderSidebar();
-    toast('Đã chuyển phiên vào Thùng rác.');
+    toast('Đã chuyển session vào Thùng rác.');
   }
   function sessionMenuForActive() {
     const c = S.active;
@@ -2902,7 +2902,7 @@
       { label: 'Sao chép session ID', icon: 'copy', onClick: () => { navigator.clipboard.writeText(c.sid); toast('Đã sao chép: ' + c.sid); } },
       '-',
       { label: isArchived(c.sid) ? 'Bỏ lưu trữ' : 'Lưu trữ', icon: 'archive', onClick: () => archiveSession(c.sid, !isArchived(c.sid)) },
-      { label: 'Xóa phiên', icon: 'trash', danger: true, onClick: () => deleteSession({ id: c.sid, title: c.title || 'Phiên', cwd: c.cwd, conv: c }) },
+      { label: 'Xóa session', icon: 'trash', danger: true, onClick: () => deleteSession({ id: c.sid, title: c.title || 'Session', cwd: c.cwd, conv: c }) },
     ], { checks: true });
   }
 
@@ -2912,7 +2912,7 @@
     S.all = await api.allSessions();
     renderSidebar();
     if (S.active && S.active.count === 0) updateHero();
-    if (toastIt === true) toast(`Đã tải ${S.all.length} phiên trên máy này.`);
+    if (toastIt === true) toast(`Đã tải ${S.all.length} session trên máy này.`);
   }
   async function refreshExternal() {
     try {
@@ -2971,7 +2971,7 @@
     if (S.changesTab === 'git') S.changesTab = rtabs.length ? rtabs[0].key : 'session';
     if (S.changesTab !== 'session' && !rtabs.some((r) => r.key === S.changesTab)) S.changesTab = 'session';
     const tabs = h('div', { class: 'seg gp-tabs' },
-      h('button', { class: S.changesTab === 'session' ? 'on' : '', text: 'Phiên này', onclick: () => { S.changesTab = 'session'; refreshDetails(); } }),
+      h('button', { class: S.changesTab === 'session' ? 'on' : '', text: 'Session này', onclick: () => { S.changesTab = 'session'; refreshDetails(); } }),
       rtabs.map((r) => h('button', {
         class: (S.changesTab === r.key ? 'on' : '') + (r.fresh && Date.now() - r.fresh < 2500 ? ' gp-fresh' : ''), 'data-repo': r.key, title: r.top,
         onclick: () => { S.changesTab = r.key; refreshDetails(); },
@@ -2980,7 +2980,7 @@
     if (S.changesTab !== 'session' && CG.git) {
       list.append(CG.git.view(c, rtabs.find((r) => r.key === S.changesTab).top));
     } else {
-      if (!c.edits.size) list.append(h('div', { class: 'note', text: 'Claude chưa sửa tệp nào trong phiên này.' }));
+      if (!c.edits.size) list.append(h('div', { class: 'note', text: 'Claude chưa sửa tệp nào trong session này.' }));
       for (const e of c.edits.values()) {
         list.append(fileRow(shortPath(e.path, c.cwd), e.add, e.del, () => { S.diffView = { title: shortPath(e.path, c.cwd), full: e.path, rows: patchRows(e.hunks) }; refreshDetails(); }, e.created ? 'mới' : ''));
       }
@@ -2998,7 +2998,7 @@
     body.append(card('Môi trường', null,
       envRow('Máy', 'Máy này (cục bộ, qua Claude CLI)', null, 'monitor'),
       envRow('Thư mục', c.cwd || '—', c.cwd ? () => api.openPath(c.cwd) : null, 'folder'),
-      repo ? envRow('Nhánh', c.git.branch + (c.worktree ? ' (worktree)' : ''), null, 'branch') : null,
+      repo ? envRow('Branch', c.git.branch + (c.worktree ? ' (worktree)' : ''), null, 'branch') : null,
       envRow('Model', c.modelName ? modelLabel(c.model) + ` (${c.modelName.replace(/^claude-/, '')})` : modelLabel(c.model), null, 'sparkles'),
       envRow('Effort', effortLabel(c.effort || defaultEffort(c.model)), null, 'gauge'),
       envRow('Chế độ', mm.label, null, mm.icon),
@@ -3107,17 +3107,17 @@
       // Tiếp tục bằng đúng model mà phiên này đang dùng (lựa chọn trong GUI mới hơn lịch sử thì ưu tiên lựa chọn đó)
       const used = conv.modelName && models().find((m) => m.value !== 'default' && m.resolvedModel === conv.modelName);
       if (used && !(pref && pref.model && pref.t > (it.mtime || 0))) conv.model = used.value;
-      if (!cwd && it.cwd) conv.addNote(`Thư mục ${it.cwd} không còn tồn tại — không thể tiếp tục phiên này ở đúng thư mục.`);
+      if (!cwd && it.cwd) conv.addNote(`Thư mục ${it.cwd} không còn tồn tại — không thể tiếp tục session này ở đúng thư mục.`);
       const impN = !it.child && CG.pack && CG.pack.importedNote && CG.pack.importedNote(it.id);
       if (impN) conv.addNote(impN);
-      if (!conv.count) conv.append(h('div', { class: 'note', text: it.child ? 'Tác tử phụ chưa ghi gì — nội dung sẽ hiện khi nó chạy.' : 'Phiên này chưa có tin nhắn hiển thị được. Bạn vẫn có thể tiếp tục.' }));
+      if (!conv.count) conv.append(h('div', { class: 'note', text: it.child ? 'Subagent chưa ghi gì — nội dung sẽ hiện khi nó chạy.' : 'Session này chưa có tin nhắn hiển thị được. Bạn vẫn có thể tiếp tục.' }));
       if (it.child) watchChild(conv);
       else for (const ch of it.children || []) {
         const card = ch.toolUseId && conv.tools.get(ch.toolUseId);
         if (card && card.linkChild) card.linkChild({ ...ch, parentId: it.id, cwd: it.cwd, child: true });
       }
       const ext = S.extMap.get(it.id);
-      if (ext) conv.addNote(`⚠ Phiên này đang mở ở một terminal khác (PID ${ext.pid}). Gửi tin nhắn từ đây cùng lúc có thể gây xung đột.`);
+      if (ext) conv.addNote(`⚠ Session này đang mở ở một terminal khác (PID ${ext.pid}). Gửi tin nhắn từ đây cùng lúc có thể gây xung đột.`);
       conv.closeTurn();
       conv.lastActive = it.mtime || Date.now();
       if (conv === S.side) {
@@ -3214,7 +3214,7 @@
   }
   function parentOf(conv) {
     const it = S.all.find((x) => x.id === conv.parentId);
-    return it || { id: conv.parentId, cwd: conv.cwd, title: 'Phiên cha' };
+    return it || { id: conv.parentId, cwd: conv.cwd, title: 'Session cha' };
   }
 
   async function loadInfo(cwd, refresh) {
@@ -3264,7 +3264,7 @@
       if (cli && cli.newer && S.settings.autoUpdateCli && ![...S.convs.values()].some((c) => c.busy)) {
         toast(`Đang tự cập nhật Claude CLI ${cli.current} → ${cli.latest}…`);
         const r = await api.cliUpdateRun();
-        toast(r.code === 0 ? 'Đã cập nhật Claude CLI. Phiên mới sẽ dùng bản mới.' : 'Cập nhật Claude CLI thất bại — xem Cài đặt › Cập nhật.', r.code !== 0);
+        toast(r.code === 0 ? 'Đã cập nhật Claude CLI. Session mới sẽ dùng bản mới.' : 'Cập nhật Claude CLI thất bại — xem Cài đặt › Cập nhật.', r.code !== 0);
         S.updates.cli = await api.cliUpdateInfo();
         $('#update-dot').classList.toggle('hidden', !((S.updates.cli && S.updates.cli.newer) || (gui && gui.newer)));
       } else {
@@ -3278,11 +3278,11 @@
 
   // ---------- Shortcuts ----------
   const SHORTCUTS = [
-    ['Ctrl N', 'Phiên mới'], ['Ctrl Tab / Ctrl Shift Tab', 'Phiên kế tiếp / trước'], ['Ctrl K', 'Tìm phiên'],
+    ['Ctrl N', 'Session mới'], ['Ctrl Tab / Ctrl Shift Tab', 'Session kế tiếp / trước'], ['Ctrl K', 'Tìm session'],
     ['Enter / Shift Enter', 'Gửi / xuống dòng'], ['Esc', 'Dừng Claude, từ chối yêu cầu đang chờ'], ['Shift Tab', 'Đổi chế độ quyền'],
     ['Ctrl Shift M', 'Menu chế độ quyền'], ['Ctrl Shift I', 'Chọn model'], ['Ctrl Shift E', 'Chỉnh effort'],
-    ['Ctrl O', 'Đổi chế độ xem (Bình thường / Suy nghĩ / Chi tiết / Tóm tắt)'], ['Ctrl ;', 'Hỏi bên lề (/btw) — không chen vào phiên chính'], ['Ctrl Shift S', 'Chọn phần tử trên trang ở khung xem để đính vào chat'], ['Ctrl Shift D', 'Bảng Thay đổi'], ['Ctrl `', 'Ẩn/hiện terminal tích hợp'], ['Ctrl \\', 'Chia đôi màn hình (mở/đóng khung phải)'], ['Tab', 'Dùng câu gợi ý trong ô nhập'], ['Ctrl P', 'Mở nhanh tệp trong khung xem'], ['Ctrl Shift B', 'Ẩn/hiện khung xem trước (mỗi phiên một bộ tab riêng)'],
-    ['Ctrl B', 'Ẩn/hiện thanh bên'], ['Ctrl ,', 'Cài đặt'], ['Ctrl /', 'Danh sách phím tắt'], ['@', 'Nhắc tới tệp'], ['/', 'Lệnh slash'], ['F12', 'DevTools'],
+    ['Ctrl O', 'Đổi chế độ xem (Bình thường / Suy nghĩ / Chi tiết / Tóm tắt)'], ['Ctrl ;', 'Side question (/btw) — không chen vào session chính'], ['Ctrl Shift S', 'Chọn phần tử trên trang ở Preview để đính vào chat'], ['Ctrl Shift D', 'Bảng Thay đổi'], ['Ctrl `', 'Ẩn/hiện terminal tích hợp'], ['Ctrl \\', 'Chia đôi màn hình (mở/đóng khung phải)'], ['Tab', 'Dùng câu gợi ý trong ô nhập'], ['Ctrl P', 'Mở nhanh tệp trong Preview'], ['Ctrl Shift B', 'Ẩn/hiện Preview (mỗi session một bộ tab riêng)'],
+    ['Ctrl B', 'Ẩn/hiện sidebar'], ['Ctrl ,', 'Cài đặt'], ['Ctrl /', 'Danh sách phím tắt'], ['@', 'Nhắc tới tệp'], ['/', 'Lệnh slash'], ['F12', 'DevTools'],
   ];
   function showShortcuts() {
     modal('Phím tắt', h('div', { class: 'kbd-list' }, SHORTCUTS.map(([k, d]) => h('div', { class: 'kbd-row' }, h('span', { text: d }), h('span', {}, k.split(' / ').map((g, i) => [i ? ' / ' : '', ...g.split(' ').map((x) => h('kbd', { text: x }))]))))), [], { cls: 'wide' });
@@ -3478,7 +3478,7 @@
       sideAutosize();
     }
     if (!c) return;
-    $('#split-title').textContent = c.title || 'Phiên';
+    $('#split-title').textContent = c.title || 'Session';
     const waiting = c.perms.size > 0;
     const bg = c.runningTasks.length;
     $('#split-dot').className = 'st ' + (c.busy ? (waiting ? 'wait' : 'run') : bg ? 'run bg' : '');
@@ -3492,7 +3492,7 @@
     if (stEl.textContent !== status) stEl.textContent = status;
     stEl.classList.toggle('wait', c.busy && waiting);
     const sugg = !c.busy && c.suggestion && !inp.value ? c.suggestion : '';
-    inp.placeholder = sugg || (c.busy ? 'Nhắn bổ sung giữa chừng…' : 'Nhắn phiên này…  (Enter gửi, Esc dừng)');
+    inp.placeholder = sugg || (c.busy ? 'Nhắn bổ sung giữa chừng…' : 'Nhắn session này…  (Enter gửi, Esc dừng)');
     $('.split-composer').classList.toggle('has-sugg', !!sugg);
     $('.split-composer').classList.toggle('hidden', !!c.child);
     const send = $('#split-send');
@@ -3512,7 +3512,7 @@
   }
   async function openSide(it) {
     if (!it) return;
-    if (S.active && S.active.sid === it.id) return toast('Phiên này đang ở khung chính.');
+    if (S.active && S.active.sid === it.id) return toast('Session này đang ở khung chính.');
     const have = [...S.convs.values()].find((c) => c.sid === it.id);
     if (have) return setSide(have);
     await openSession(it, { background: true, onCreate: setSide });
@@ -3529,9 +3529,9 @@
     const items = sessionItems().filter((it) => !(S.active && S.active.sid === it.id) && !(S.side && S.side.sid === it.id));
     // Phiên đang chạy lên đầu
     items.sort((a, b) => (b.conv && b.conv.busy ? 1 : 0) - (a.conv && a.conv.busy ? 1 : 0));
-    if (!items.length) return toast('Chưa có phiên nào khác để mở song song.');
+    if (!items.length) return toast('Chưa có session nào khác để mở song song.');
     menu(anchor, [
-      { header: 'Mở phiên ở khung bên phải' },
+      { header: 'Mở session ở khung bên phải' },
       ...items.slice(0, 14).map((it) => ({
         label: it.title, desc: `${it.cwd ? basename(it.cwd) + ' · ' : ''}${it.conv && it.conv.busy ? 'đang chạy' : relTime(it.mtime)}`,
         icon: it.conv && it.conv.busy ? 'circleDot' : 'clock', onClick: () => openSide(it),

@@ -37,7 +37,7 @@
     if (!g) return [];
     const w = [];
     if (g.ahead > 0) w.push(`${g.ahead} commit chưa push lên ${g.upstream || 'remote'}`);
-    if (!g.upstream && g.branch && g.branch !== 'HEAD') w.push(`nhánh ${g.branch} chưa có trên remote (chưa push lần nào)`);
+    if (!g.upstream && g.branch && g.branch !== 'HEAD') w.push(`branch ${g.branch} chưa có trên remote (chưa push lần nào)`);
     const dirty = realDirty(g);
     if (dirty.length) w.push(`${dirty.length} tệp sửa chưa commit: ${dirty.slice(0, 5).map((x) => x.slice(3)).join(', ')}${dirty.length > 5 ? '…' : ''}`);
     return w;
@@ -45,7 +45,7 @@
 
   // ---------- Xuất ----------
   async function exportPlan(p, out) {
-    if (p.run && p.run.state === 'running') return toast('Kế hoạch đang chạy — dừng trước khi xuất.', true);
+    if (p.run && p.run.state === 'running') return toast('Plan đang chạy — dừng trước khi xuất.', true);
     const plan = JSON.parse(JSON.stringify(p));
     delete plan.exported;
     const r = await api.packExport({ plan, roots: rootsOf(p), runDir: p.kind === 'project' ? p.proj.run : '', files: filesOf(p), out });
@@ -58,10 +58,10 @@
     const warns = r.roots.flatMap((x) => gitWarn(x.git).map((w) => `${x.label} (${x.path}): ${w}`));
     modal('Đã xuất', h('div', { class: 'pk-sum' },
       h('p', {}, 'Tệp: ', h('code', { text: r.file }), ` · ${size(r.size)} · ${r.files} tệp kèm theo.`),
-      h('p', { text: 'Chép tệp này sang máy kia (USB, ổ mạng…), mở Claude GUI bên đó → Lịch & hàng đợi → Nhập.' }),
-      warns.length ? h('div', { class: 'pk-warn' }, h('b', { text: '⚠ Git — máy kia sẽ không có phần này nếu bạn không push:' }), h('ul', {}, warns.map((w) => h('li', { text: w })))) : h('p', { class: 'pk-ok', text: '✓ Git sạch — máy kia chỉ cần pull đúng nhánh.' }),
+      h('p', { text: 'Chép tệp này sang máy kia (USB, ổ mạng…), mở Claude GUI bên đó → Autopilot → Nhập.' }),
+      warns.length ? h('div', { class: 'pk-warn' }, h('b', { text: '⚠ Git — máy kia sẽ không có phần này nếu bạn không push:' }), h('ul', {}, warns.map((w) => h('li', { text: w })))) : h('p', { class: 'pk-ok', text: '✓ Git sạch — máy kia chỉ cần pull đúng branch.' }),
       r.skipped.length ? h('div', { class: 'pk-warn' }, h('b', { text: 'Không đóng gói (quá lớn / thư mục bị loại trừ):' }), h('ul', {}, r.skipped.slice(0, 10).map((x) => h('li', { text: x })))) : null,
-      h('p', { class: 'pk-muted', text: 'Không gói lịch sử phiên: các phiên đã chạy vẫn ở máy này. Kế hoạch ở máy này đã được tắt; bật lại nếu muốn chạy ở đây.' }),
+      h('p', { class: 'pk-muted', text: 'Không gói lịch sử session: các session đã chạy vẫn ở máy này. Plan ở máy này đã được tắt; bật lại nếu muốn chạy ở đây.' }),
     ), [h('button', { class: 'btn', text: 'Mở thư mục chứa', onclick: () => api.showItem ? api.showItem(r.file) : api.openPath(r.file.replace(/[\\/][^\\/]+$/, '')) }), h('button', { class: 'btn primary', text: 'Xong', onclick: () => document.getElementById('modal-root').innerHTML = '' })]);
   }
 
@@ -100,7 +100,7 @@
       h('div', { class: 'pk-sec', text: 'Thư mục ở máy này (để trống = giữ đường dẫn cũ)' }), ...rows, mcpBox,
       pk.kind === 'project' ? h('label', { class: 'pk-ow' }, ow, ' Ghi đè thư mục RUN nếu máy này đã có (mặc định giữ bản đang có)') : null,
       pk.skipped.length ? h('div', { class: 'pk-warn' }, h('b', { text: 'Máy cũ không đóng gói:' }), h('ul', {}, pk.skipped.slice(0, 8).map((x) => h('li', { text: x })))) : null,
-      h('p', { class: 'pk-muted', text: 'Sau khi nhập, kế hoạch ở trạng thái TẮT. Đầu context.md / prompt có ghi chú chuyển máy và các đường dẫn có thể không còn, để Claude ở máy này không nhầm.' }));
+      h('p', { class: 'pk-muted', text: 'Sau khi nhập, Plan ở trạng thái TẮT. Đầu context.md / prompt có ghi chú chuyển máy và các đường dẫn có thể không còn, để Claude ở máy này không nhầm.' }));
     let m = null;
     const go = async () => {
       const map = {};
@@ -112,22 +112,22 @@
       SC().open(plan.id);
       toast(`Đã nhập “${plan.name}” — xem ghi chú chuyển máy rồi bật / duyệt để chạy.`);
     };
-    m = modal('Nhập kế hoạch từ máy khác', body, [h('button', { class: 'btn', text: 'Huỷ', onclick: () => m.close() }), h('button', { class: 'btn primary', text: 'Nhập', onclick: go })], { cls: 'wide' });
+    m = modal('Nhập Plan từ máy khác', body, [h('button', { class: 'btn', text: 'Huỷ', onclick: () => m.close() }), h('button', { class: 'btn primary', text: 'Nhập', onclick: go })], { cls: 'wide' });
   }
 
   // ghi chú đặt ở đầu context.md (dự án) / đầu prompt từng bước (kế hoạch thường)
   function noteText(r, pk, map) {
     const moved = pk.roots.filter((x) => map[x.key] && low(map[x.key]) !== low(x.path)).map((x) => `${x.path} → ${map[x.key]}`);
     const g = r.git.map((x) => {
-      const a = `${x.label || x.key}: máy cũ ở nhánh ${x.from.branch} @ ${(x.from.head || '').slice(0, 10)}${x.from.ahead > 0 ? ` (${x.from.ahead} commit chưa push)` : ''}${realDirty(x.from).length ? `, ${realDirty(x.from).length} tệp sửa chưa commit` : ''}`;
+      const a = `${x.label || x.key}: máy cũ ở branch ${x.from.branch} @ ${(x.from.head || '').slice(0, 10)}${x.from.ahead > 0 ? ` (${x.from.ahead} commit chưa push)` : ''}${realDirty(x.from).length ? `, ${realDirty(x.from).length} tệp sửa chưa commit` : ''}`;
       const b = x.here ? `máy này đang ở ${x.here.branch} @ ${(x.here.head || '').slice(0, 10)}${x.hasCommit ? '' : ' — CHƯA CÓ commit của máy cũ (cần fetch / pull / checkout trước khi làm)'}` : 'máy này không thấy repo git ở thư mục đó';
       return `${a}; ${b}.`;
     });
     return [
       `> ⚠ **CHUYỂN MÁY** — xuất từ máy **${pk.from.host}** (${pk.from.user}) lúc ${fmtT(pk.from.t)}, nhập vào máy **${r.me.host}** (${r.me.user}) lúc ${fmtT(Date.now())}.`,
-      moved.length ? `> - Thư mục đã đổi (đã thay trong kế hoạch / tệp RUN): ${moved.join('; ')}` : '> - Giữ nguyên đường dẫn thư mục như máy cũ.',
-      r.dead.length ? `> - Các đường dẫn sau KHÔNG có ở máy này — đừng dựa vào, cần thì hỏi người dùng: ${r.dead.slice(0, 25).join('; ')}${r.dead.length > 25 ? ` (+${r.dead.length - 25})` : ''}` : '> - Mọi đường dẫn tuyệt đối trong kế hoạch đều có ở máy này.',
-      '> - Các phiên Claude đã chạy ở máy cũ (phiên điều phối, phiên task) KHÔNG có ở máy này; bàn giao chỉ còn trong RUN/handoff.',
+      moved.length ? `> - Thư mục đã đổi (đã thay trong Plan / tệp RUN): ${moved.join('; ')}` : '> - Giữ nguyên đường dẫn thư mục như máy cũ.',
+      r.dead.length ? `> - Các đường dẫn sau KHÔNG có ở máy này — đừng dựa vào, cần thì hỏi người dùng: ${r.dead.slice(0, 25).join('; ')}${r.dead.length > 25 ? ` (+${r.dead.length - 25})` : ''}` : '> - Mọi đường dẫn tuyệt đối trong Plan đều có ở máy này.',
+      '> - Các session Claude đã chạy ở máy cũ (Orchestrator, session task) KHÔNG có ở máy này; Handoff chỉ còn trong RUN/handoff.',
       ...g.map((x) => '> - Git ' + x),
       '',
     ].join('\n');
@@ -169,7 +169,7 @@
       const I = p.imported;
       return h('div', { class: 'pk-banner in' }, h('b', { text: `📦 Nhập từ máy ${I.from.host} (${I.from.user}) lúc ${fmtT(I.t)}` }),
         I.dead && I.dead.length ? h('details', {}, h('summary', { text: `${I.dead.length} đường dẫn không có ở máy này` }), h('ul', {}, I.dead.slice(0, 30).map((x) => h('li', { text: x })))) : h('div', { text: 'Mọi đường dẫn đều có ở máy này.' }),
-        ...(I.git || []).filter((g) => !g.hasCommit).map((g) => h('div', { class: 'pk-warn-s', text: `⚠ ${g.label}: máy này chưa có commit ${String(g.head).slice(0, 8)} (nhánh ${g.branch}) — pull / checkout trước khi chạy.` })));
+        ...(I.git || []).filter((g) => !g.hasCommit).map((g) => h('div', { class: 'pk-warn-s', text: `⚠ ${g.label}: máy này chưa có commit ${String(g.head).slice(0, 8)} (branch ${g.branch}) — pull / checkout trước khi chạy.` })));
     }
     if (p.exported && p.exported.worker && CG.lan) return CG.lan.banner(p);
     if (p.exported) return h('div', { class: 'pk-banner out' }, h('b', { text: `📦 Đã xuất sang máy khác lúc ${fmtT(p.exported.t)}` }), h('div', { class: 'pk-muted', text: p.exported.file }),
@@ -188,18 +188,18 @@
 
   async function exportSession(it) {
     const conv = CG.app.convs().find((c) => c.sid === it.id);
-    if (conv && conv.busy) return toast('Phiên đang chạy — chờ xong lượt rồi xuất.', true);
+    if (conv && conv.busy) return toast('Session đang chạy — chờ xong turn rồi xuất.', true);
     const r = await api.sessExport({ id: it.id, cwd: it.cwd });
     if (!r.ok) { if (!r.canceled) toast(r.error || 'Không xuất được.', true); return; }
     const warns = gitWarn(r.git);
-    const m = modal('Đã xuất phiên', h('div', { class: 'pk-sum' },
+    const m = modal('Đã xuất session', h('div', { class: 'pk-sum' },
       h('p', {}, h('b', { text: r.title || it.title || '' })),
       h('p', {}, 'Tệp: ', h('code', { text: r.file }), ` · ${size(r.size)} (lịch sử ${size(r.raw)}, ${r.files} tệp).`),
-      h('p', { text: 'Chép tệp sang máy kia, mở Claude GUI bên đó → nút lọc ở thanh bên → Nhập phiên từ máy khác… (hoặc kéo tệp vào cửa sổ). Phiên hiện ngay trong danh sách; tin nhắn đầu tiên ở máy đó tự kèm ghi chú đổi đường dẫn.' }),
+      h('p', { text: 'Chép tệp sang máy kia, mở Claude GUI bên đó → nút lọc ở sidebar → Nhập session từ máy khác… (hoặc kéo tệp vào cửa sổ). Session hiện ngay trong danh sách; tin nhắn đầu tiên ở máy đó tự kèm ghi chú đổi đường dẫn.' }),
       r.git ? (warns.length ? h('div', { class: 'pk-warn' }, h('b', { text: `⚠ Git (${r.cwd}) — máy kia sẽ không có phần này nếu bạn không push:` }), h('ul', {}, warns.map((w) => h('li', { text: w }))))
-        : h('p', { class: 'pk-ok', text: `✓ Git sạch (${r.git.branch} @ ${String(r.git.head).slice(0, 8)}) — máy kia chỉ cần pull đúng nhánh.` })) : null,
+        : h('p', { class: 'pk-ok', text: `✓ Git sạch (${r.git.branch} @ ${String(r.git.head).slice(0, 8)}) — máy kia chỉ cần pull đúng branch.` })) : null,
       r.skipped.length ? h('div', { class: 'pk-warn' }, h('b', { text: 'Không đóng gói (quá lớn):' }), h('ul', {}, r.skipped.slice(0, 8).map((x) => h('li', { text: x })))) : null,
-      h('p', { class: 'pk-muted', text: 'Phiên ở máy này vẫn giữ nguyên. Nếu chat tiếp ở cả hai máy thì hai bản sẽ tách nhau — nên chỉ chat tiếp ở một máy.' }),
+      h('p', { class: 'pk-muted', text: 'Session ở máy này vẫn giữ nguyên. Nếu chat tiếp ở cả hai máy thì hai bản sẽ tách nhau — nên chỉ chat tiếp ở một máy.' }),
     ), [h('button', { class: 'btn', text: 'Mở thư mục chứa', onclick: () => api.showItem ? api.showItem(r.file) : api.openPath(r.file.replace(/[\\/][^\\/]+$/, '')) }), h('button', { class: 'btn primary', text: 'Xong', onclick: () => m.close() })]);
   }
 
@@ -213,14 +213,14 @@
     const g = pk.git;
     const body = h('div', { class: 'pk-imp' },
       h('div', { class: 'pk-head' }, h('b', { text: '💬 ' + (pk.title || '(Không có tiêu đề)') }),
-        h('div', { class: 'pk-muted', text: `Xuất từ máy ${pk.from.host} (${pk.from.user}) lúc ${fmtT(pk.from.t)} · Claude GUI ${pk.from.gui} · lịch sử ${size(pk.size)}${pk.files > 1 ? ` · ${pk.files - 1} tệp tác tử phụ` : ''}` })),
+        h('div', { class: 'pk-muted', text: `Xuất từ máy ${pk.from.host} (${pk.from.user}) lúc ${fmtT(pk.from.t)} · Claude GUI ${pk.from.gui} · lịch sử ${size(pk.size)}${pk.files > 1 ? ` · ${pk.files - 1} tệp subagent` : ''}` })),
       h('div', { class: 'pk-sec', text: 'Thư mục làm việc ở máy này' }),
       h('div', { class: 'pk-root' },
         h('div', { class: 'pk-rl' }, h('b', { text: 'Thư mục làm việc' }), h('span', { class: 'pk-old', title: 'Đường dẫn ở máy cũ', text: pk.cwd })),
         h('div', { class: 'pk-rr' }, inp, h('button', { class: 'btn sm', text: 'Chọn…', onclick: async () => { const d = await api.pickDir(inp.value || undefined); if (d) { inp.value = d; chk(); } } }), mark),
         g ? h('div', { class: 'pk-git' }, `git máy cũ: ${g.branch || '?'} @ ${(g.head || '').slice(0, 8)}${g.remote ? ' · ' + g.remote : ''}`, ...gitWarn(g).map((w) => h('div', { class: 'pk-warn-s', text: '⚠ ' + w }))) : null),
-      pk.exists ? h('div', { class: 'pk-warn' }, h('b', { text: 'Máy này đã có phiên này.' }), h('div', { text: 'Chỉ cập nhật được khi bản nhập là bản chat tiếp của bản đang có (không mất gì); nếu hai bản đã tách nhau thì sẽ không ghi đè.' })) : null,
-      h('p', { class: 'pk-muted', text: 'Phiên giữ nguyên lịch sử và id. Tin nhắn đầu tiên bạn gửi sẽ tự kèm ghi chú chuyển máy (thư mục cũ → mới, đường dẫn không có ở máy này, git) để Claude dùng đúng đường dẫn ở đây.' }));
+      pk.exists ? h('div', { class: 'pk-warn' }, h('b', { text: 'Máy này đã có session này.' }), h('div', { text: 'Chỉ cập nhật được khi bản nhập là bản chat tiếp của bản đang có (không mất gì); nếu hai bản đã tách nhau thì sẽ không ghi đè.' })) : null,
+      h('p', { class: 'pk-muted', text: 'Session giữ nguyên lịch sử và id. Tin nhắn đầu tiên bạn gửi sẽ tự kèm ghi chú chuyển máy (thư mục cũ → mới, đường dẫn không có ở máy này, git) để Claude dùng đúng đường dẫn ở đây.' }));
     let m = null;
     const go = async () => {
       if (!(await chk())) return toast('Chọn thư mục làm việc có ở máy này.', true);
@@ -231,19 +231,19 @@
       await CG.app.refreshSessions();
       const it = (CG.S.all || []).find((x) => x.id === r.id);
       if (it) await CG.app.openSession(it);
-      toast(r.mode === 'same' ? 'Phiên này đã có sẵn ở máy này (giống hệt).' : `${r.mode === 'update' ? 'Đã cập nhật' : 'Đã nhập'} “${r.title || 'phiên'}” — nhắn tiếp là Claude dùng đường dẫn ở máy này.`);
+      toast(r.mode === 'same' ? 'Session này đã có sẵn ở máy này (giống hệt).' : `${r.mode === 'update' ? 'Đã cập nhật' : 'Đã nhập'} “${r.title || 'session'}” — nhắn tiếp là Claude dùng đường dẫn ở máy này.`);
     };
-    m = modal('Nhập phiên từ máy khác', body, [h('button', { class: 'btn', text: 'Huỷ', onclick: () => m.close() }), h('button', { class: 'btn primary', text: 'Nhập', onclick: go })], { cls: 'wide' });
+    m = modal('Nhập session từ máy khác', body, [h('button', { class: 'btn', text: 'Huỷ', onclick: () => m.close() }), h('button', { class: 'btn primary', text: 'Nhập', onclick: go })], { cls: 'wide' });
   }
 
   // ghi chú cho Claude, kèm vào tin nhắn đầu tiên sau khi nhập (một lần)
   function moveText(I) {
-    const L = [`${NOTE_A} Phiên này được xuất từ máy ${I.from.host} (${I.from.user}) lúc ${fmtT(I.from.t)} và nhập vào máy ${I.me.host} (${I.me.user}) lúc ${fmtT(I.t)}. Lịch sử phía trên là ở máy cũ.`];
+    const L = [`${NOTE_A} Session này được xuất từ máy ${I.from.host} (${I.from.user}) lúc ${fmtT(I.from.t)} và nhập vào máy ${I.me.host} (${I.me.user}) lúc ${fmtT(I.t)}. Lịch sử phía trên là ở máy cũ.`];
     if (I.oldCwd && low(I.oldCwd) !== low(I.cwd)) L.push(`- Thư mục làm việc đã đổi: ${I.oldCwd} → ${I.cwd}. Mọi đường dẫn bắt đầu bằng ${I.oldCwd} trong lịch sử, từ giờ dùng ${I.cwd} thay thế.`);
     else L.push(`- Thư mục làm việc giữ nguyên: ${I.cwd}.`);
     if (I.deadCount) L.push(`- ${I.deadCount} đường dẫn trong lịch sử KHÔNG có ở máy này (sau khi đã đổi thư mục gốc) — đừng dựa vào, cần thì hỏi người dùng: ${I.dead.slice(0, 25).join('; ')}${I.deadCount > 25 ? ` (+${I.deadCount - 25})` : ''}`);
     if (I.git) {
-      const a = `máy cũ ở nhánh ${I.git.branch} @ ${String(I.git.head || '').slice(0, 10)}${I.git.ahead > 0 ? ` (${I.git.ahead} commit chưa push)` : ''}${I.git.dirty ? `, ${I.git.dirty} tệp sửa chưa commit (máy này KHÔNG có các thay đổi đó)` : ''}`;
+      const a = `máy cũ ở branch ${I.git.branch} @ ${String(I.git.head || '').slice(0, 10)}${I.git.ahead > 0 ? ` (${I.git.ahead} commit chưa push)` : ''}${I.git.dirty ? `, ${I.git.dirty} tệp sửa chưa commit (máy này KHÔNG có các thay đổi đó)` : ''}`;
       const b = I.here ? `máy này đang ở ${I.here.branch} @ ${String(I.here.head || '').slice(0, 10)}${I.hasCommit ? '' : ' — CHƯA CÓ commit của máy cũ (cần fetch / pull / checkout, hỏi người dùng trước)'}` : 'máy này không thấy repo git ở thư mục đó';
       L.push(`- Git: ${a}; ${b}.`);
     }
@@ -267,8 +267,8 @@
     const I = IMP[sid];
     if (!I) return '';
     const dir = I.oldCwd && low(I.oldCwd) !== low(I.cwd) ? ` · thư mục ${I.oldCwd} → ${I.cwd}` : '';
-    return `📦 Phiên nhập từ máy ${I.from.host} lúc ${fmtT(I.t)}${dir}.` + (I.noted ? '' : ' Tin nhắn tiếp theo sẽ tự kèm ghi chú chuyển máy để Claude dùng đường dẫn ở máy này.')
-      + (I.git && I.hasCommit === false ? ` ⚠ Máy này chưa có commit ${String(I.git.head).slice(0, 8)} (nhánh ${I.git.branch}).` : '');
+    return `📦 Session nhập từ máy ${I.from.host} lúc ${fmtT(I.t)}${dir}.` + (I.noted ? '' : ' Tin nhắn tiếp theo sẽ tự kèm ghi chú chuyển máy để Claude dùng đường dẫn ở máy này.')
+      + (I.git && I.hasCommit === false ? ` ⚠ Máy này chưa có commit ${String(I.git.head).slice(0, 8)} (branch ${I.git.branch}).` : '');
   }
 
   CG.pack = { exportPlan, importPlan, banner, _rootsOf: rootsOf, _finish: finish, exportSession, importSession, moveNote, importedNote, _imp: () => IMP };
