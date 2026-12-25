@@ -846,6 +846,11 @@
   // Có gì mới + hướng dẫn (8 bước, robot dẫn đường)
   // =====================================================================
   const NEWS = {
+    '2.3.1': [
+      ['phone', 'Xem ảnh Claude gửi trên điện thoại', 'Ảnh, PDF, video Claude ghi đường dẫn đầy đủ trong câu trả lời đều bấm vào xem được, kể cả ảnh chụp màn hình. Tệp nào không mở được thì bấm vào có lý do.'],
+      ['palette', 'Xưởng cơ giáp, Hầm xe đứng gần hơn', 'Lúc trò chuyện, robot và xe đứng to ở mé phải, hết khoảng trống phía sau chữ.'],
+      ['bot', 'Lắp dần luôn thấy trọn robot', 'Mảnh chưa lắp hiện bằng hình chiếu đúng chỗ, biển ở giàn ghi đã lắp bao nhiêu phần trăm.'],
+    ],
     '2.3.0': [
       ['phone', 'Mở demo, PDF, tài liệu trên điện thoại', 'Bấm tên tệp trong chat là xem được. Trang HTML tự nằm ngang, bấm Góp ý thì Claude nhận kèm ảnh đúng màn bạn đang xem, bấm Duyệt là làm tiếp.', true],
       ['gauge', 'Đổi model, effort, quyền từ điện thoại', 'Bấm nhãn ngay trên ô nhập, áp dụng từ tin kế tiếp. Session mới cũng chọn được đủ, hoặc mở trống rồi nhắn sau.', true],
@@ -897,7 +902,7 @@
     const close = () => m && m.close();
     m = modal(null, body, [
       h('button', { class: 'btn', text: 'Để sau', onclick: () => { close(); renderNav(); } }),
-      v === '2.1.0' || v === '2.3.0' ? h('button', { class: 'btn primary', text: v === '2.1.0' ? 'Kết nối điện thoại' : 'Mở trang Điện thoại', onclick: () => { close(); CG.openSettings('phone'); } })
+      v === '2.1.0' || v === '2.3.0' || v === '2.3.1' ? h('button', { class: 'btn primary', text: v === '2.1.0' ? 'Kết nối điện thoại' : 'Mở trang Điện thoại', onclick: () => { close(); CG.openSettings('phone'); } })
         : h('button', { class: 'btn primary', text: 'Xem hướng dẫn Autopilot (1 phút)', onclick: () => { close(); openPage(); setTimeout(tour, 250); } }),
     ], { cls: 'wn-modal' });
     if (CG.mascot && CG.mascot.createBot) { const b = CG.mascot.createBot(bot, 96); b.state('love'); setTimeout(() => b.state('done'), 1500); }
