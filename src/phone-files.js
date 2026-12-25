@@ -15,8 +15,8 @@ const TEXT_MAX = 600 * 1024, HTML_MAX = 12e6, FILE_MAX = 600e6, UP_MAX = 60e6, T
 const WRITES = /^(Write|Edit|MultiEdit|NotebookEdit)$/;
 const IMG = { png: 1, jpg: 1, jpeg: 1, gif: 1, webp: 1, bmp: 1, ico: 1, svg: 1, avif: 1 };
 const kindOf = (p) => { const e = path.extname(p).slice(1).toLowerCase(); return /^html?$/.test(e) ? 'html' : e === 'pdf' ? 'pdf' : /^(md|markdown|mdx)$/.test(e) ? 'md' : IMG[e] ? 'img' : /^(mp4|webm|mov|m4v)$/.test(e) ? 'vid' : /^(mp3|wav|ogg|m4a)$/.test(e) ? 'aud' : 'code'; };
-// demo chạy trên điện thoại không được lấy tệp bí mật của dự án; người dùng tự bấm mở thì vẫn xem được
-const SECRET = /^(\.git|\.env.*|\.npmrc|\.netrc|\.pgpass|\.ssh|\.aws|\.credentials.*|credentials(\.json)?|id_(rsa|dsa|ecdsa|ed25519).*|settings\.local\.json|.*\.(pem|key|pfx|p12|keystore|jks))$/i;
+// demo chạy trên điện thoại chỉ lấy được loại tệp mà trang web cần, không lấy tệp ẩn hay tệp bí mật; người dùng tự bấm mở thì vẫn xem được
+const SECRET = /^(\..+|.*\.env|env\.(json|txt|ya?ml)|secrets?|credentials?|(.*[-_.])?(secrets?|credentials?|passwords?)([-_.].*)?\.(json|txt|csv|xml|ya?ml)|id_(rsa|dsa|ecdsa|ed25519).*|appsettings.*\.json|service[-_]?account.*\.json|google-services\.json|settings\.local\.json|web\.config|.*\.(pem|key|pfx|p12|keystore|jks|ppk|kdbx|ovpn))$/i;
 const secret = (rel) => rel.split(/[\\/]/).some((s) => SECRET.test(s));
 const cleanName = (n) => { n = path.basename(String(n || '').replace(/\\/g, '/')).replace(/[\u0000-\u001f<>:"/\\|?*]/g, '_').replace(/^\.+/, '').replace(/[. ]+$/, '').slice(-90) || 'tep'; return /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(n) ? '_' + n : n; };
 const SANDBOX = 'sandbox allow-scripts allow-modals allow-forms allow-pointer-lock';
@@ -97,17 +97,19 @@ module.exports = (D) => {
         if (!b || b.type !== 'tool_use' || !b.input) continue;
         const f = b.input.file_path || b.input.notebook_path;
         if (typeof f !== 'string' || !path.isAbsolute(f)) continue;
-        const p = path.resolve(f); s.files.set(wkey(p), p);
-        if (WRITES.test(b.name)) { if (!broad(path.dirname(p))) s.dirs.add(wkey(path.dirname(p))); L.pend.set(b.id, { p, h: hunksOf(b.name, b.input).map(slim), t: Date.parse(m.timestamp) || 0 }); if (L.pend.size > 200) L.pend.delete(L.pend.keys().next().value); }
+        const w = WRITES.test(b.name); L.pend.set(b.id, { p: path.resolve(f), w, h: w ? hunksOf(b.name, b.input).map(slim) : null, t: Date.parse(m.timestamp) || 0 }); if (L.pend.size > 400) L.pend.delete(L.pend.keys().next().value);
       }
     } else if (L.pend.size && l.includes('"tool_use_id"')) {
-      const id = [...L.pend.keys()].find((k) => l.includes(k)); if (!id) return;
+      // chỉ mở phạm vi khi công cụ đã chạy xong và thành công: Claude xin đọc / ghi mà bị từ chối thì tệp đó vẫn ngoài phạm vi
+      const ids = [...l.matchAll(/"tool_use_id":\s*"([\w-]+)"/g)].map((x) => x[1]).filter((k) => L.pend.has(k)); if (!ids.length) return;
+      if (ids.every((k) => !L.pend.get(k).w)) { const bad = /"is_error":\s*true/.test(l); for (const k of ids) { const p = L.pend.get(k).p; L.pend.delete(k); if (!bad) s.files.set(wkey(p), p); } return; } // kết quả đọc có thể rất dài, khỏi phân tích
       let m; try { m = JSON.parse(l); } catch { return; }
       for (const b of m && m.message && Array.isArray(m.message.content) ? m.message.content : []) {
         const w = b && b.type === 'tool_result' && L.pend.get(b.tool_use_id); if (!w) continue;
         L.pend.delete(b.tool_use_id); if (b.is_error) continue; // sửa hỏng / bị từ chối thì không tính
-        const sp = m.toolUseResult && Array.isArray(m.toolUseResult.structuredPatch) ? m.toolUseResult.structuredPatch : [];
-        const h = sp.length ? fromPatch(sp).map(slim) : w.h, k = wkey(w.p), e = s.edits.get(k) || { p: w.p, add: 0, del: 0, n: 0, t: 0, h: [] };
+        s.files.set(wkey(w.p), w.p); if (!w.w) continue; if (!broad(path.dirname(w.p))) s.dirs.add(wkey(path.dirname(w.p)));
+        const tr = m.toolUseResult, sp = tr && Array.isArray(tr.structuredPatch) ? tr.structuredPatch : [], same = tr && tr.type === 'update' && !sp.length;
+        const h = same ? [] : sp.length ? fromPatch(sp).map(slim) : w.h, k = wkey(w.p), e = s.edits.get(k) || { p: w.p, add: 0, del: 0, n: 0, t: 0, h: [] };
         for (const x of h) { e.add += x.add; e.del += x.del; } e.n++; e.t = Math.max(e.t, w.t); e.h.push(...h.map((x) => ({ ...x, t: w.t }))); if (e.h.length > 60) e.h.splice(0, e.h.length - 60);
         s.edits.set(k, e);
       }
@@ -118,11 +120,12 @@ module.exports = (D) => {
     try {
       const size = (await fd.stat()).size; let L = s.logs.get(f);
       if (L && size < L.size) return false; // tệp bị cắt ngắn (khôi phục về tin cũ) → đọc lại từ đầu
-      if (!L) s.logs.set(f, (L = { size: 0, rem: Buffer.alloc(0), pend: new Map() }));
+      if (!L) s.logs.set(f, (L = { size: 0, rem: Buffer.alloc(0), end: Buffer.alloc(0), pend: new Map() }));
+      if (size > L.size && L.end.length) { const x = Buffer.alloc(L.end.length); await fd.read(x, 0, x.length, L.size - x.length); if (!x.equals(L.end)) return false; } // bị ghi lại bằng nội dung khác dài hơn
       const CH = 4 << 20;
       while (L.size < size) {
         const buf = Buffer.alloc(Math.min(CH, size - L.size)), { bytesRead } = await fd.read(buf, 0, buf.length, L.size); if (!bytesRead) break;
-        L.size += bytesRead; const all = Buffer.concat([L.rem, buf.subarray(0, bytesRead)]), cut = all.lastIndexOf(10) + 1; L.rem = Buffer.from(all.subarray(cut));
+        L.size += bytesRead; L.end = Buffer.from(Buffer.concat([L.end, buf.subarray(0, bytesRead)]).subarray(-64)); const all = Buffer.concat([L.rem, buf.subarray(0, bytesRead)]), cut = all.lastIndexOf(10) + 1; L.rem = Buffer.from(all.subarray(cut));
         if (cut) for (const l of all.toString('utf8', 0, cut).split('\n')) if (l) oneLine(s, L, l);
         await new Promise((r) => setImmediate(r));
       }
@@ -153,7 +156,7 @@ module.exports = (D) => {
   async function find(s, raw) {
     const p = String(raw || '').slice(0, 2000).trim(); if (!p) throw err('Thiếu tên tệp');
     let dec = p; try { dec = decodeURIComponent(p); } catch {}
-    for (const x of [p, dec]) { const y = x.replace(/^["'`<([\s]+/, ''); if (/^[\\/]{2}/.test(y) && !inScope(s, y)) throw err('Tệp nằm ngoài thư mục của session nên không mở được trên điện thoại.', 403); } // không để máy tính tự nối tới máy lạ
+    for (const x of [p, dec]) { const y = x.replace(/^["'`<([\s]+/, ''); if (/^file:/i.test(y) || (/^[\\/]{2}/.test(y) && !inScope(s, y))) throw err('Tệp nằm ngoài thư mục của session nên không mở được trên điện thoại.', 403); } // không để máy tính tự nối tới máy lạ
     const r = await D.resolve(s.cwd, p, [...s.files.values()]);
     if (!r || !r.ok) throw err('Không thấy tệp này trên máy tính.', 404);
     if (odd(r.path)) throw err('Đường dẫn không hợp lệ');
@@ -166,19 +169,22 @@ module.exports = (D) => {
   // =====================================================================
   // Mã mở tệp: /v/<mã>/<đường dẫn trong thư mục gốc>
   // =====================================================================
-  const TK = new Map(); // mã -> { dev, sid, root, run, t, snaps }
-  function token(dev, sid, root, run) {
+  const TK = new Map(); // mã -> { dev, sid, root, run, one, dirs, t, snaps }; one: chỉ mở đúng tệp này (không phải demo)
+  const LIVE = new Map(); // dev -> các tệp đang gửi dở, gỡ máy là cắt
+  const track = (dev, res) => { let S = LIVE.get(dev); if (!S) LIVE.set(dev, (S = new Set())); S.add(res); res.on('close', () => { S.delete(res); if (!S.size && LIVE.get(dev) === S) LIVE.delete(dev); }); };
+  function token(dev, sid, root, run, one) {
     const now = Date.now(); for (const [k, t] of TK) if (now - t.t > TK_MS) TK.delete(k);
-    for (const [k, t] of TK) if (t.dev === dev && t.sid === sid && t.root === root && t.run === run) { t.t = now; return k; }
+    for (const [k, t] of TK) if (t.dev === dev && t.sid === sid && t.root === root && t.run === run && t.one === one) { t.t = now; return k; }
     while (TK.size >= 80) TK.delete(TK.keys().next().value);
-    const k = crypto.randomBytes(24).toString('base64url'); TK.set(k, { dev, sid, root, run, t: now, snaps: new Map() }); return k;
+    const k = crypto.randomBytes(24).toString('base64url'); TK.set(k, { dev, sid, root, run, one, dirs: new Set(), t: now, snaps: new Map() }); return k;
   }
   const rootOf = (s, f) => { let c = s.cwd; if (c && !broad(c)) { try { c = fs.realpathSync.native(c); } catch {} if (underDir(wkey(f), wkey(c))) return c; } return path.dirname(f); };
   const urlOf = (tk, root, f) => `/v/${tk}/` + path.relative(root, f).split(path.sep).map(encodeURIComponent).join('/');
 
   async function info(dev, sid, raw, o = {}) {
     const s = await scan(sid), { p, line } = await find(s, raw), st = await fs.promises.stat(p), b = brief(s, p, st), root = rootOf(s, p);
-    const run = b.k !== 'html' || !!o.run || !!D.mayRun(p, s.cwd), out = { ok: true, ...b, line, u: urlOf(token(dev, sid, root, run), root, p) };
+    const run = b.k !== 'html' || !!o.run || !!D.mayRun(p, s.cwd), tk = token(dev, sid, root, run, b.k === 'html' ? '' : wkey(p)), out = { ok: true, ...b, line, u: urlOf(tk, root, p) };
+    if (b.k === 'html') TK.get(tk).dirs.add(path.dirname(p)); // demo nằm trong thư mục ẩn (.claude/worktrees/…) vẫn lấy được tệp cạnh nó
     if (b.k === 'html' && !run) out.stat = 1; // cài đặt trên máy tính chưa cho trang này chạy script
     if (b.k === 'md' || b.k === 'code' || o.src) {
       const fd = await fs.promises.open(p, 'r');
@@ -189,7 +195,7 @@ module.exports = (D) => {
   // nhiều tên cùng lúc (câu trả lời nhắc tới tệp nào) — tên không có thật thì bỏ qua
   async function many(sid, ps) {
     const s = await scan(sid), out = {};
-    for (const x of [...new Set((Array.isArray(ps) ? ps : []).map(String))].slice(0, 60)) { try { const { p, line } = await find(s, x); out[x] = { ...brief(s, p, await fs.promises.stat(p)), ...(line ? { line } : {}) }; } catch {} }
+    for (const x of [...new Set((Array.isArray(ps) ? ps : []).map(String))].slice(0, 60)) { try { const { p, line } = await find(s, x); out[x] = { ...brief(s, p, await fs.promises.stat(p)), ...(line ? { line } : {}) }; } catch {} await new Promise((r) => setImmediate(r)); } // dò tên trong dự án lớn: nhường lượt giữa các tên
     return { ok: true, files: out };
   }
   async function list(sid) {
@@ -209,6 +215,7 @@ module.exports = (D) => {
     h['Content-Length'] = Math.max(0, b - a + 1); res.writeHead(code, h); if (req.method === 'HEAD' || !st.size) return res.end();
     const r = fs.createReadStream(p, { start: a, end: b }); r.on('error', () => res.destroy()); res.on('close', () => r.destroy()); r.pipe(res);
   }
+  const webOk = (t, f) => { const near = [...t.dirs].filter((d) => underDir(wkey(f), wkey(d))).sort((a, b) => b.length - a.length)[0]; return !!D.mime[path.extname(f).slice(1).toLowerCase()] && !secret(path.relative(near || t.root, f)); };
   const typeOf = (p) => { const t = D.mime[path.extname(p).slice(1).toLowerCase()] || 'application/octet-stream'; return /^(text|application\/(json|javascript|xml))/.test(t) ? t + '; charset=utf-8' : t; };
   const text = (res, code, base, t) => { res.writeHead(code, { ...base, 'Content-Type': 'text/plain; charset=utf-8' }); res.end(t); };
   async function serve(req, res, u, alive) {
@@ -223,7 +230,8 @@ module.exports = (D) => {
     let p = path.resolve(t.root, rel); if (!underDir(wkey(p), wkey(t.root))) return text(res, 403, base, 'Tệp nằm ngoài thư mục của trang này');
     const s = await scan(t.sid); let f = real(s, p), st = null; try { st = f && fs.statSync(f); if (st && st.isDirectory()) { p = path.join(p, 'index.html'); f = real(s, p); st = f && fs.statSync(f); } } catch { st = null; }
     if (!f || !st) return text(res, 404, base, 'Không có tệp này trong thư mục của session');
-    if (secret(path.relative(t.root, f)) || secret(path.basename(f))) return text(res, 403, base, 'Tệp này không mở qua demo được');
+    if (t.one ? wkey(f) !== t.one : !webOk(t, f)) return text(res, 403, base, 'Tệp này không mở qua demo được');
+    track(t.dev, res);
     if (st.size > FILE_MAX) return text(res, 413, base, 'Tệp quá lớn');
     const type = typeOf(f), h = { ...base, 'Content-Type': type, ETag: `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"` };
     if (!t.run) h['Content-Security-Policy'] = D.staticCsp + '; sandbox'; else if (type === 'application/pdf') delete h['Content-Security-Policy']; // trình xem PDF của điện thoại không chạy trong sandbox; PDF không có script chạm được trang
@@ -238,13 +246,13 @@ module.exports = (D) => {
     return stream(req, res, f, st, h);
   }
   // ảnh trong khung chat / tài liệu md: có cookie, chỉ ảnh; w = thu nhỏ cho nhẹ mạng
-  async function raw(req, res, sid, p, w) {
+  async function raw(req, res, sid, p, w, dev) {
     const base = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'private, no-cache', 'Cross-Origin-Resource-Policy': 'same-origin', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox" };
     const s = await scan(sid), { p: f } = await find(s, p); if (kindOf(f) !== 'img') throw err('Không phải ảnh', 415);
-    const st = await fs.promises.stat(f); if (st.size > 60e6) throw err('Ảnh quá lớn', 413);
+    track(dev, res); const st = await fs.promises.stat(f); if (st.size > 60e6) throw err('Ảnh quá lớn', 413);
     const h = { ...base, 'Content-Type': typeOf(f), ETag: `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}-${w || 0}"` };
     if (req.headers['if-none-match'] === h.ETag) { res.writeHead(304, h); return res.end(); }
-    if (w && st.size > 60e3) { const b = D.thumb && D.thumb(f, Math.min(2000, w)); if (b && b.length < st.size) { res.writeHead(200, { ...h, 'Content-Type': 'image/jpeg', 'Content-Length': b.length }); return res.end(b); } }
+    if (w && st.size > 60e3) { const b = D.thumb && D.thumb(f, Math.min(2000, w)); if (b && b.length < st.size) { res.writeHead(200, { ...h, 'Content-Type': b[0] === 0x89 ? 'image/png' : 'image/jpeg', 'Content-Length': b.length }); return res.end(b); } }
     stream(req, res, f, st, h);
   }
 
@@ -278,6 +286,6 @@ module.exports = (D) => {
   const takeUp = (dev, ids) => (Array.isArray(ids) ? ids : []).slice(0, 10).map((id) => { const x = UP.get(String(id)); if (!x || x.dev !== dev) throw err('Tệp đính kèm đã hết hạn, chọn lại tệp.'); return x.path; });
   function tidy() { try { for (const n of fs.readdirSync(D.upDir)) { const d = path.join(D.upDir, n), m = /^(\d{4}-\d\d-\d\d)-[a-f0-9]{6}$/.exec(n); if (m && Date.now() - Date.parse(m[1]) > 30 * 864e5) fs.rmSync(d, { recursive: true, force: true }); } } catch {} }
 
-  return { info, many, list, diff, serve, raw, shot, upload, takeUp, tidy, drop: (dev) => { for (const [k, t] of TK) if (t.dev === dev) TK.delete(k); for (const [k, x] of UP) if (x.dev === dev) UP.delete(k); }, _scan: scan };
+  return { info, many, list, diff, serve, raw, shot, upload, takeUp, tidy, drop: (dev) => { for (const r of LIVE.get(dev) || []) r.destroy(); LIVE.delete(dev); for (const [k, t] of TK) if (t.dev === dev) TK.delete(k); for (const [k, x] of UP) if (x.dev === dev) UP.delete(k); }, _scan: scan };
 };
 Object.assign(module.exports, { kindOf, countOf, inject, secret, cleanName, INJECT });

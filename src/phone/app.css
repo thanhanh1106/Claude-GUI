@@ -337,3 +337,4 @@ p { margin: 0; }
 .toast { z-index: 60; }
 .net { z-index: 61; }
 @media (max-width: 360px) { .seg button { font-size: .82em; padding: 0 2px; } .seg.e5 button { font-size: .72em; } }
+.vw.still { animation: none; }

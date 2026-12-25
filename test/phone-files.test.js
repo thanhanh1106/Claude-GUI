@@ -44,8 +44,8 @@ test('đếm dòng thêm bớt, loại tệp, tên tệp nhận từ điện tho
   assert.deepStrictEqual(countOf('Edit', {}), [0, 0]);
   assert.deepStrictEqual(['a.HTML', 'b.pdf', 'c.md', 'd.png', 'e.mp4', 'f.cs'].map(kindOf), ['html', 'pdf', 'md', 'img', 'vid', 'code']);
   assert.strictEqual(cleanName('../../x/ảnh chụp.png'), 'ảnh chụp.png'); assert.strictEqual(cleanName('C:\\Windows\\a.txt'), 'a.txt'); assert.strictEqual(cleanName('.env'), 'env'); assert.strictEqual(cleanName('con.txt'), '_con.txt'); assert.strictEqual(cleanName('a?.pdf. '), 'a_.pdf'); assert.strictEqual(cleanName(''), 'tep');
-  for (const x of ['.env', '.env.local', 'a/.git/config', 'x/id_rsa', 'k.pem', '.claude/settings.local.json']) assert.ok(secret(x), x);
-  for (const x of ['a/environment.js', 'demo.html', '.claude/worktrees/x/demo.html', 'gitlab.css']) assert.ok(!secret(x), x);
+  for (const x of ['.env', '.env.local', 'prod.env', 'a/.git/config', '.git-credentials', '.mcp.json', 'x/id_rsa', 'k.pem', '.claude/settings.local.json', 'secrets.json', 'db-password.txt', 'secrets/a.json', 'appsettings.Production.json']) assert.ok(secret(x), x);
+  for (const x of ['a/environment.js', 'demo.html', 'forgot-password.html', 'gitlab.css', 'tokens.json']) assert.ok(!secret(x), x);
 });
 test('đoạn chèn vào demo nằm ngay sau <head>, trang không có head vẫn chạy', () => {
   const a = inject('<!doctype html><html lang="vi"><head data-x="1"><title>t</title></head>'); assert.match(a, /<head data-x="1"><script>\(function/); assert.ok(a.indexOf('<!doctype') === 0);
@@ -67,6 +67,7 @@ using('chỉ mở được tệp trong phạm vi của session', async (W) => {
   for (const p of [W.P('ngoai/bi-mat.txt'), '../ngoai/bi-mat.txt', W.log, __filename]) { const r = await W.file(p); assert.strictEqual(r.st, 403, p); assert.ok(!r.t.includes('khong duoc')); }
   assert.strictEqual((await W.file('khong-co.txt')).st, 404); assert.strictEqual((await W.file('src')).st, 400);
   assert.strictEqual((await W.get(`/api/file?sid=${SID2}&p=${encodeURIComponent(W.P('du-an/demo.html'))}`)).st, 403, 'session khác');
+  for (const p of ['file:////may-la/share/x.html', 'file%3A////may-la/share/x.html', 'FILE://may-la/x', '`file:////may-la/x`']) assert.strictEqual((await W.file(p)).st, 403, p);
   if (process.platform === 'win32') for (const p of ['\\\\may-la\\share\\x.html', '//may-la/share/x.html', '%5C%5Cmay-la%5Cshare%5Cx', '\\\\?\\C:\\Windows\\win.ini']) assert.strictEqual((await W.file(p)).st, 403, p);
 });
 using('đường tắt (junction) trỏ ra ngoài thì không theo', async (W) => {
@@ -82,6 +83,9 @@ using('demo HTML: chạy trong khung cách ly, lấy được tệp kèm, không
   for (const p of ['.env', '.ENV', '.git/config', 'lib/%2e%2e/.env', '.env::$DATA', '.env.']) assert.ok([400, 403, 404].includes((await at(p)).st), p);
   for (const p of ['..%2fngoai%2fbi-mat.txt', '..%5cngoai%5cbi-mat.txt', '%2e%2e/%2e%2e/x', encodeURIComponent(W.P('ngoai/bi-mat.txt'))]) { const x = await at(p); assert.ok(x.st >= 400, p); assert.ok(!x.t.includes('khong duoc')); }
   assert.match((await at('xau.svg')).h['content-security-policy'], /^sandbox/);
+  for (const p of ['src/a.cs', 'nhi-phan.dat', '.mcp.json', 'prod.env', 'secrets.json']) { if (!fs.existsSync(W.P('du-an', p))) W.put('du-an/' + p, 'bi mat'); assert.strictEqual((await at(p)).st, 403, p); }
+  assert.strictEqual((await at('du-lieu.json')).st, 200);
+  W.put('du-an/.claude/worktrees/x/demo2.html', '<p>'); W.put('du-an/.claude/worktrees/x/b.js', '1'); W.put('du-an/.claude/cau-hinh.json', '{}'); const u2 = (await W.file('.claude/worktrees/x/demo2.html')).j.u; assert.strictEqual((await W.req('GET', u2.replace('demo2.html', 'b.js'))).st, 200, 'demo trong thư mục ẩn vẫn lấy được tệp cạnh nó'); assert.strictEqual((await W.req('GET', u2.replace('worktrees/x/demo2.html', 'cau-hinh.json'))).st, 403);
   const g = await W.req('GET', u, { headers: { 'Accept-Encoding': 'gzip' } }); assert.strictEqual(g.h['content-encoding'], 'gzip'); assert.ok(g.t.includes('<title>x</title>'));
   assert.strictEqual((await W.req('POST', u, { body: {} })).st, 405);
 });
@@ -93,6 +97,17 @@ using('từ trong demo không gọi được API ra lệnh', async (W) => {
 });
 using('gỡ điện thoại thì mọi đường dẫn tệp đang mở hết hiệu lực', async (W) => {
   const u = (await W.file('demo.html')).j.u; assert.strictEqual((await W.req('GET', u)).st, 200); W.ph.remove(Object.keys(W.settings.phDevs)[0]); assert.strictEqual((await W.req('GET', u)).st, 404);
+});
+using('mã mở tệp thường chỉ mở đúng tệp đó; demo không lấy được tệp người dùng mở riêng', async (W) => {
+  const u = (await W.file('.env')).j.u, d = (await W.file('demo.html')).j.u; assert.strictEqual((await W.req('GET', u + '?dl=1')).t, 'KEY=bimat'); assert.strictEqual((await W.req('GET', u.replace('.env', 'demo.html'))).st, 403); assert.strictEqual((await W.req('GET', d.replace('demo.html', '.env'))).st, 403);
+});
+using('xin đọc / ghi mà bị từ chối thì không mở thêm phạm vi', async (W) => {
+  const p = W.P('ngoai/bi-mat.txt'); fs.appendFileSync(W.log, [W.use(20, 'Read', { file_path: p }), W.res(20, { err: true }), W.use(21, 'Write', { file_path: W.P('ngoai/x.txt'), content: 'a' }), W.res(21, { err: true }), W.use(22, 'Read', { file_path: p })].join('\n') + '\n');
+  assert.strictEqual((await W.file(p)).st, 403); fs.appendFileSync(W.log, W.res(22) + '\n'); assert.strictEqual((await W.file(p)).st, 200, 'đọc xong thật thì xem được');
+});
+using('gỡ điện thoại lúc đang tải tệp thì cắt ngay', async (W) => {
+  W.put('du-an/to.bin', Buffer.alloc(40e6, 1)); const u = (await W.file('to.bin')).j.u; let n = 0;
+  await new Promise((ok) => { const r = http.get({ host: '127.0.0.1', port: W.srv.address().port, path: u, headers: { Host: '127.0.0.1' } }, (s) => { s.on('data', (c) => { const f = !n; n += c.length; if (f) { s.pause(); W.ph.remove(Object.keys(W.settings.phDevs)[0]); setTimeout(() => s.resume(), 50); } }); s.on('error', ok); s.on('close', ok); }); r.on('error', ok); }); assert.ok(n < 40e6, 'nhận ' + n);
 });
 using('trang chưa được tin thì chỉ hiện tĩnh, bấm cho chạy mới có script', async (W) => {
   W.run = false; const a = (await W.file('demo.html')).j; assert.strictEqual(a.stat, 1); const r = await W.req('GET', a.u); assert.match(r.h['content-security-policy'], /script-src 'none'.*sandbox$/); assert.ok(!r.t.includes("'snap'"));
@@ -114,6 +129,8 @@ using('danh sách tệp và các lần sửa: bỏ lần hỏng, tính cả suba
   assert.strictEqual((await W.get(`/api/diff?sid=${SID}&p=${encodeURIComponent(W.P('ngoai/bi-mat.txt'))}`)).st, 404);
   const x = W.use(5, 'Write', { file_path: W.P('du-an/README.md'), content: '1\n2\n3\n' }) + '\n' + W.res(5) + '\n'; fs.appendFileSync(W.log, x.slice(0, 90)); await W.get('/api/files?sid=' + SID); fs.appendFileSync(W.log, x.slice(90)); // dòng ghi dở
   assert.strictEqual((await W.get('/api/files?sid=' + SID)).j.files.find((f) => f.n === 'README.md').add, 3);
+  const y = W.use(8, 'Write', { file_path: W.P('du-an/README.md'), content: '1\n2\n3\n4\n' }) + '\n' + W.res(8, { r: { type: 'update', structuredPatch: [{ oldStart: 3, newStart: 3, lines: [' 3', '+4'] }] } }) + '\n'; fs.appendFileSync(W.log, y); assert.strictEqual((await W.get('/api/files?sid=' + SID)).j.files.find((f) => f.n === 'README.md').add, 4, 'ghi đè chỉ tính dòng thật sự đổi');
+  const long = fs.readFileSync(W.log).length; fs.writeFileSync(W.P('du-an/dai.txt'), 'a'); fs.writeFileSync(W.log, W.use(7, 'Write', { file_path: W.P('du-an/dai.txt'), content: 'a'.repeat(long) }) + '\n' + W.res(7) + '\n'); assert.deepStrictEqual((await W.get('/api/files?sid=' + SID)).j.files.map((f) => f.n).sort(), ['a.js', 'dai.txt'], 'nhật ký bị thay bằng nội dung dài hơn');
   fs.writeFileSync(W.log, W.use(6, 'Write', { file_path: W.P('du-an/moi.txt'), content: 'a' }) + '\n' + W.res(6) + '\n'); fs.writeFileSync(W.P('du-an/moi.txt'), 'a');
   assert.deepStrictEqual((await W.get('/api/files?sid=' + SID)).j.files.map((f) => f.n).sort(), ['a.js', 'moi.txt'], 'nhật ký bị cắt ngắn thì đọc lại từ đầu');
   const m = (await W.req('POST', '/api/files', { cookie: W.ck, body: { sid: SID, ps: ['demo.html', 'khong-co.md', W.P('ngoai/bi-mat.txt')] } })).j.files; assert.deepStrictEqual(Object.keys(m), ['demo.html']);

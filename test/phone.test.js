@@ -4,12 +4,16 @@ const assert = require('node:assert');
 const http = require('node:http');
 const path = require('node:path');
 const make = require('../src/phone-main.js');
-const { itemsOf, liveOf, userText, ipOk, hostOk } = make;
+const { itemsOf, liveOf, userText, ipOk, hostOk, isPublicIp } = make;
 
 test('chỉ nhận máy trong Tailscale, chính máy này; Wi-Fi nội bộ khi bật', () => {
   for (const ip of ['127.0.0.1', '::1', '100.100.20.30', '100.64.0.1', 'fd7a:115c:a1e0::1']) assert.ok(ipOk(ip, false), ip);
   for (const ip of ['192.168.1.5', '10.0.0.2', '172.16.0.1']) { assert.ok(!ipOk(ip, false), ip); assert.ok(ipOk(ip, true), ip); }
   for (const ip of ['8.8.8.8', '100.63.0.1', '100.128.0.1', '172.32.0.1', '192.169.0.1', '']) assert.ok(!ipOk(ip, true), ip);
+});
+test('chụp demo chỉ lấy ảnh / font từ máy chủ công khai', () => {
+  for (const ip of ['8.8.8.8', '151.101.1.229', '2606:4700::1111']) assert.ok(isPublicIp(ip), ip);
+  for (const ip of ['127.0.0.1', '10.0.0.1', '192.168.1.1', '172.20.0.1', '100.100.20.30', '169.254.169.254', '0.0.0.0', '224.0.0.1', '::1', '::ffff:127.0.0.1', '::ffff:10.0.0.1', 'fd7a:115c:a1e0::1', 'fe80::1', '', 'a.com']) assert.ok(!isPublicIp(ip), ip);
 });
 test('Host lạ (tên miền trỏ về máy này) bị từ chối', () => {
   for (const x of ['100.100.20.30:8768', 'localhost:8768', '192.168.1.9:8768', '[::1]:8768', 'may-cong-ty:8768', 'may-cong-ty.tail1.ts.net']) assert.ok(hostOk(x, ['may-cong-ty', 'may-cong-ty.tail1.ts.net']), x);
@@ -34,6 +38,8 @@ test('lịch sử và sự kiện trực tiếp ra cùng một dạng; subagent,
   assert.deepStrictEqual(itemsOf({ type: 'user', isMeta: true, message: { content: 'x' } }), []);
   const r = itemsOf({ type: 'user', uuid: 'U', message: { content: [{ type: 'tool_result', tool_use_id: 'T1', is_error: true, content: [{ type: 'text', text: 'hỏng' }] }] } });
   assert.deepStrictEqual(r, [{ k: 'r', id: 'T1', ok: false, x: 'hỏng' }]);
+  const w = itemsOf({ type: 'user', uuid: 'U', toolUseResult: { type: 'update', structuredPatch: [{ lines: [' a', '-b', '+c', '+d'] }] }, message: { content: [{ type: 'tool_result', tool_use_id: 'T1', content: 'ok' }] } }); assert.deepStrictEqual(w[0].d, [2, 1]);
+  assert.strictEqual(itemsOf({ type: 'user', toolUseResult: { type: 'create', structuredPatch: [] }, message: { content: [{ type: 'tool_result', tool_use_id: 'T1', content: 'ok' }] } })[0].d, undefined);
   assert.deepStrictEqual(liveOf({ type: 'stream_event', event: { type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text: 'a' } } }), [{ k: 'd', i: 1, x: 'a' }]);
   assert.deepStrictEqual(liveOf({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'a' } } }), []);
 });

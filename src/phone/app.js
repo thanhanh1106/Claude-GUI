@@ -285,7 +285,7 @@
     const flush = () => { if (turn.length) { const slot = h('div', {}); m.append(slot); ends.push([slot, turn]); turn = []; } }; // tệp Claude ghi / nhắc tới trong lượt
     for (const i of X.items) {
       if (i.k === 'r') continue; if (i.id && i.k !== 'n') { if (seen.has(i.id)) continue; seen.add(i.id); }
-      if (i.k === 't') { if (!g) { g = []; } g.push(i); const f = i.i.d && (i.i.file_path || i.i.notebook_path); if (f && (res.get(i.id) || {}).ok !== false) { turn.push([f, 1, i.i.d]); want.add(f); } continue; }
+      if (i.k === 't') { if (!g) { g = []; } g.push(i); const f = i.i.d && (i.i.file_path || i.i.notebook_path); if (f && (res.get(i.id) || {}).ok !== false) { turn.push([f, 1, (res.get(i.id) || {}).d || i.i.d]); want.add(f); } continue; }
       if (g) { m.append(group(g, res, false)); g = null; }
       if (i.k === 'u') { flush(); m.append(bubble(i)); lastA = null; } else if (i.k === 'a') { const e = answer(i); if (e) { m.append(e.el); lastA = e; for (const c of e.el.querySelectorAll('code[data-f]')) { turn.push([c.dataset.f, 0]); want.add(c.dataset.f); } } } else if (i.k === 'n') m.append(h('div', { class: 'nt', text: i.x }));
     }
@@ -430,7 +430,7 @@
   addEventListener('keydown', (e) => { if (e.key === 'Escape') { if ($app.querySelector('.sheet')) closeSheet(); else VW.esc(); } });
 
   // ---------- màn xem tệp (viewer.js) ----------
-  const VW = window.CGViewer({ h, I, api, toast, fail, sheet, closeSheet, $app, md: (el, t, f) => md(el, t, f), sid: () => R.id, send: (t, imgs) => send(t, imgs || []) });
+  const VW = window.CGViewer({ h, I, api, toast, fail, sheet, closeSheet, $app, md: (el, t, f) => md(el, t, f), sid: () => R.id, send: (t, imgs) => send(t, imgs || []), busy: () => { if (!(C && C.sending)) return false; toast('Tin trước đang gửi, chờ một chút'); return true; } });
 
   // =====================================================================
   // PLAN

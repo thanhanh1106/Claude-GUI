@@ -235,7 +235,9 @@ const VIEW_IMG_MAX = 40 * 1024 * 1024;
 // Đường dẫn trong tin nhắn: tương đối theo thư mục phiên, có thể là file:///…, kèm :dòng hoặc #L12
 // hints: các tệp phiên này đã đọc/sửa/tạo (đường dẫn tuyệt đối) — dùng khi Claude chỉ ghi tên tệp hoặc đường dẫn tương đối
 // theo một thư mục khác thư mục phiên.
-async function resolveFile(base, p, hints) {
+// net === false: không đụng tới đường dẫn mạng (\\máy\thư mục) nằm ngoài thư mục phiên — chỉ kiểm tra tệp có tồn tại cũng đủ làm Windows
+// tự nối tới máy đó và gửi kèm thông tin đăng nhập
+async function resolveFile(base, p, hints, net) {
   let s = String(p || '').trim().replace(/^["'`<(\[]+|["'`>),.;:\]]+$/g, '');
   let line = 0;
   const hash = /#L(\d+)(?:-L?\d+)?$/i.exec(s);
@@ -251,7 +253,8 @@ async function resolveFile(base, p, hints) {
     if (gb) s = gb[1].toUpperCase() + ':' + (gb[2] || '\\');
   }
   if (/^~[\\/]/.test(s)) s = path.join(os.homedir(), s.slice(2));
-  const tryPath = (x) => { try { const st = fs.statSync(x); return { path: x, isDir: st.isDirectory() }; } catch { return null; } };
+  const far = (x) => net === false && /^[\\/]{2}/.test(x) && !(base && /^[\\/]{2}/.test(base) && underDir(wkey(path.resolve(x)), wkey(path.resolve(base))));
+  const tryPath = (x) => { if (far(x)) return null; try { const st = fs.statSync(x); return { path: x, isDir: st.isDirectory() }; } catch { return null; } };
   const abs = (x) => (path.isAbsolute(x) ? path.normalize(x) : path.resolve(base || os.homedir(), x));
   const done = (r) => ({ ok: true, path: r.path, isDir: r.isDir, line });
   let r = tryPath(abs(s));
@@ -3986,13 +3989,16 @@ let PH = null; // Claude GUI trên điện thoại (src/phone-main.js)
 // Chụp lại màn demo mà điện thoại đang xem (để gửi kèm góp ý). Trang là bản tĩnh do điện thoại gửi: CSP chặn mọi script, cửa sổ ẩn dùng
 // phiên riêng không có cookie, chỉ lấy tệp qua đúng mã /v/ của trang đó và ảnh / font https.
 async function phShot(url, w, h) {
+  const { isPublicIp } = require('./src/phone-main.js');
   const root = url.slice(0, url.indexOf('/', url.indexOf('/v/') + 3) + 1);
   const bw = new BrowserWindow({ show: false, frame: false, skipTaskbar: true, width: w, height: h, webPreferences: { offscreen: true, partition: 'ph-shot', sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, webgl: false } });
   const wc = bw.webContents, wait = (ms) => new Promise((r) => setTimeout(r, ms));
   try {
     wc.setAudioMuted(true); wc.setWindowOpenHandler(() => ({ action: 'deny' })); wc.on('will-navigate', (e) => e.preventDefault());
     wc.session.setPermissionRequestHandler((_w, _p, cb) => cb(false)); wc.session.setPermissionCheckHandler(() => false);
-    wc.session.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !(/^(data|blob|https):/.test(d.url) || d.url.startsWith(root)) }));
+    // ảnh / font https: chỉ máy chủ công khai, không phải máy trong mạng nội bộ
+    const pub = async (u) => { try { const h = new URL(u).hostname.replace(/^\[|\]$/g, ''); if (require('net').isIP(h)) return isPublicIp(h); const r = await wc.session.resolveHost(h); return r.endpoints.length > 0 && r.endpoints.every((e) => isPublicIp(e.address)); } catch { return false; } };
+    wc.session.webRequest.onBeforeRequest((d, cb) => { if (/^(data|blob):/.test(d.url) || d.url === 'about:blank' || d.url.startsWith(root)) return cb({}); if (!/^https:/.test(d.url)) return cb({ cancel: true }); pub(d.url).then((ok) => cb({ cancel: !ok })); });
     const d = wc.debugger; await wc.loadURL('about:blank').catch(() => {}); d.attach('1.3');
     await d.sendCommand('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: Math.min(2, 1600 / Math.max(w, h)), mobile: false }); await d.sendCommand('Emulation.setScrollbarsHidden', { hidden: true });
     await Promise.race([wc.loadURL(url), wait(9000)]);
@@ -4149,8 +4155,8 @@ function registerIpc() {
     subs: (sid, sub, on) => { if (on) { if (!rsSubs.has(sid)) rsSubs.set(sid, new Set()); rsSubs.get(sid).add(sub); } else if (rsSubs.has(sid)) rsSubs.get(sid).delete(sub); rsLive(); },
     names: () => [os.hostname(), PHTS.dns, String(PHTS.dns || '').split('.')[0]], tsIp: () => lanAddrs().find((a) => /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a)) || '', version: app.getVersion(), dev: isDev,
     dir: path.join(__dirname, 'src', 'phone'), nm: path.join(__dirname, 'node_modules'), assets: path.join(__dirname, 'assets'), find: (q) => FIND.search(q, 20, 1),
-    files: { sess: (sid) => { const file = rsFileOf(sid); if (!file) return null; let cwd = ''; try { cwd = (sessionMeta(file, fs.statSync(file)) || {}).cwd || ''; } catch {} return { file, cwd }; }, resolve: resolveFile, mime: MIME, staticCsp: STATIC_CSP, mayRun: (f, cwd) => PV.mayRun(f, cwd), home: os.homedir(),
-      thumb: (p, w) => { try { const im = nativeImage.createFromPath(p), s = im.getSize(); return s.width > w ? im.resize({ width: w, quality: 'good' }).toJPEG(78) : null; } catch { return null; } }, shot: phShot, upDir: path.join(app.getPath('userData'), 'phone-files') } });
+    files: { sess: (sid) => { const file = rsFileOf(sid); if (!file) return null; let cwd = ''; try { cwd = (sessionMeta(file, fs.statSync(file)) || {}).cwd || ''; } catch {} return { file, cwd }; }, resolve: (b, p, hints) => resolveFile(b, p, hints, false), mime: MIME, staticCsp: STATIC_CSP, mayRun: (f, cwd) => PV.mayRun(f, cwd), home: os.homedir(),
+      thumb: (p, w) => { try { const im = nativeImage.createFromPath(p), s = im.getSize(); if (!(s.width > w)) return null; const r = im.resize({ width: w, quality: 'good' }); return /\.png$/i.test(p) ? r.toPNG() : r.toJPEG(78); } catch { return null; } }, shot: phShot, upDir: path.join(app.getPath('userData'), 'phone-files') } });
   const phInfo = async () => { const t = await rsTailscale(); PHTS = t; return { ...PH.info(), host: os.hostname(), tailscale: t, lans: lanAddrs().filter((a) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a)), guide: await previewUrl(path.join(__dirname, 'assets', 'huong-dan', 'index.html')).catch(() => '') }; }; // mở được cả khi tính năng đang tắt
   ipcMain.handle('ph:info', phInfo);
   ipcMain.handle('ph:apply', () => { PH.apply(); return true; });

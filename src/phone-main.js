@@ -19,6 +19,12 @@ const cutS = (s, n) => { s = String(s == null ? '' : s); return s.length > n ? s
 const isTs = (ip) => /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ip);
 const isLan = (ip) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
 const isMe = (ip) => /^127\./.test(ip) || ip === '::1';
+// địa chỉ ngoài Internet (không phải máy này, mạng nội bộ, Tailscale, địa chỉ đặc biệt)
+function isPublicIp(ip) {
+  ip = String(ip || '').toLowerCase().replace(/^::ffff:(?=\d+\.)/, ''); const v = require('net').isIP(ip); if (!v) return false;
+  if (v === 6) return /^[23]/.test(ip);
+  const [a, b] = ip.split('.').map(Number); return !(isLan(ip) || isTs(ip) || a === 0 || a === 127 || a >= 224 || (a === 169 && b === 254) || (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19)));
+}
 // máy nào được nói chuyện: Tailscale + chính máy này; thêm Wi-Fi nội bộ khi người dùng bật
 const ipOk = (ip, lan) => isMe(ip) || isTs(ip) || /^fd7a:115c:a1e0:/i.test(ip) || (!!lan && isLan(ip));
 // Host phải là địa chỉ của chính máy này — trang web lạ trỏ tên miền của nó về đây (DNS rebinding) thì từ chối
@@ -69,7 +75,8 @@ function itemsOf(m) {
     if (typeof c === 'string') { const x = userText(c); if (x) out.push({ k: 'u', id, t, x }); return out; }
     let x = '', img = 0;
     for (const b of Array.isArray(c) ? c : []) {
-      if (b.type === 'tool_result') out.push({ k: 'r', id: b.tool_use_id, ok: !b.is_error, x: cutS(resText(b.content), 2500) });
+      if (b.type === 'tool_result') { const p = m.toolUseResult, sp = p && Array.isArray(p.structuredPatch) && (p.structuredPatch.length || p.type === 'update') ? p.structuredPatch.flatMap((h) => h.lines || []) : null; out.push({ k: 'r', id: b.tool_use_id, ok: !b.is_error, x: cutS(resText(b.content), 2500), ...(sp ? { d: [sp.filter((l) => l[0] === '+').length, sp.filter((l) => l[0] === '-').length] } : {}) }); } // d: số dòng thật sự đổi (Write đè tệp cũ)
+     
       else if (b.type === 'text') { const y = userText(b.text); if (y) x += (x ? '\n' : '') + y; } else if (b.type === 'image') img++;
     }
     if (x || img) out.push({ k: 'u', id, t, x, img });
@@ -217,7 +224,7 @@ module.exports = (D) => {
         if (p === '/api/find') { const v = D.find ? await D.find(q('q').slice(0, 200)) : { groups: [] }; const r = await D.ask('find', { q: q('q').slice(0, 200), hits: (v.groups || []).map((g) => ({ sid: g.sid, n: g.n, hit: (g.hits || [])[0] || null })) }, 10000); return json(r.ok ? 200 : 400, { ...r, off: !!v.off }); }
         if (/^\/api\/(file|files|diff|raw)$/.test(p) && FX) {
           if (!SID.test(q('sid'))) return json(400, { error: 'Thiếu session' });
-          if (p === '/api/raw') return await FX.raw(req, res, q('sid'), q('p'), +q('w') || 0);
+          if (p === '/api/raw') return await FX.raw(req, res, q('sid'), q('p'), +q('w') || 0, dev.id);
           return json(200, p === '/api/file' ? await FX.info(dev.id, q('sid'), q('p'), { run: q('run') === '1', src: q('src') === '1' }) : p === '/api/files' ? await FX.list(q('sid')) : await FX.diff(q('sid'), q('p')));
         }
         return json(404, { error: 'Không có' });
@@ -252,7 +259,8 @@ module.exports = (D) => {
     for (const s of [...srvs]) if (!W.includes(s.addr) || s.port !== pt) { try { s.srv.close(); s.srv.closeAllConnections(); } catch {} srvs.splice(srvs.indexOf(s), 1); }
     for (const addr of W) {
       if (srvs.some((s) => s.addr === addr)) continue;
-      const srv = http.createServer({ requestTimeout: 60e3, headersTimeout: 15e3, maxHeaderSize: 16384 }, handle), it = { addr, port: pt, srv };
+      const srv = http.createServer({ requestTimeout: 20 * 60e3, // gửi tệp 60 MB qua 4G chậm mất nhiều phút; đầu yêu cầu vẫn bị giới hạn 15 giây
+        headersTimeout: 15e3, maxHeaderSize: 16384 }, handle), it = { addr, port: pt, srv };
       srv.on('error', (e) => { const i = srvs.indexOf(it); if (i >= 0) srvs.splice(i, 1); err = e.code === 'EADDRINUSE' ? `Cổng ${pt} đang bị chương trình khác dùng` : e.message; D.notify('state', {}); });
       srv.on('listening', () => { err = ''; D.notify('state', {}); });
       srv.listen(pt, addr); srvs.push(it);
@@ -270,4 +278,4 @@ module.exports = (D) => {
     _pair: pair, _handle: handle, _fx: FX,
   };
 };
-Object.assign(module.exports, { itemsOf, liveOf, userText, ipOk, hostOk, PORT });
+Object.assign(module.exports, { itemsOf, liveOf, userText, ipOk, hostOk, isPublicIp, PORT });

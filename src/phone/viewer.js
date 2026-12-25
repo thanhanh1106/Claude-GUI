@@ -2,7 +2,7 @@
 // Xem tệp trên điện thoại: demo HTML (tự nằm ngang, kể cả khi điện thoại khoá xoay), PDF, Markdown, ảnh, phim, code và các lần sửa.
 // Demo chạy trong khung cách ly: không có cookie, không gọi được API của trang này (xem phone-files.js).
 window.CGViewer = (X) => {
-  // X: { h, I, api, toast, fail, sheet, closeSheet, md, send(text, imgs), sid(), $app }
+  // X: { h, I, api, toast, fail, sheet, closeSheet, md, send(text, imgs), busy() -> đang gửi dở tin khác (đã tự báo), sid(), $app }
   const { h, I, api, toast, fail, sheet, closeSheet, $app } = X;
   let V = null; // { el, f, kind, fit, frame, reload }
   const NAME = { html: 'Trang chạy được', pdf: 'PDF', md: 'Tài liệu', img: 'Ảnh', vid: 'Video', aud: 'Âm thanh', code: 'Code', bin: 'Tệp' }, ICON = { html: 'play', pdf: 'file', md: 'file', img: 'img', vid: 'play', aud: 'play', code: 'code', bin: 'file' };
@@ -24,13 +24,15 @@ window.CGViewer = (X) => {
   // ---------- mở / đóng: nút Quay lại của điện thoại cũng đóng được ----------
   function drop() { if (!V) return; const v = V; V = null; v.el.remove(); if (v.off) v.off(); }
   // mở từ link trong một tài liệu thì đóng lại là về đúng tài liệu đó
-  function close(all) { if (!V) return; if (all !== true && V.from) return open(V.from); drop(); if (history.state && history.state.vw) history.back(); }
+  function close(all) { if (!V) return; if (all !== true && V.from) return open(V.from); const n = V.n0 ? Math.min(48, history.length - V.n0) : 0; drop(); unwind(n); }
+  // demo bấm link #… tạo thêm mục lịch sử của riêng nó: lùi từng bước tới khi ra khỏi màn xem tệp, không lùi quá
+  function unwind(n) { if (V || !(history.state && history.state.vw)) return; history.back(); if (n > 0) setTimeout(() => unwind(n - 1), 140); }
   addEventListener('popstate', (e) => { if (!V || (e.state && e.state.vw)) return; const b = V.from; drop(); if (b) open(b); });
-  function mount(v) { drop(); V = v; if (!(history.state && history.state.vw)) history.pushState({ vw: 1 }, ''); $app.append(v.el); }
+  let n0 = 0; function mount(v) { drop(); V = v; if (!(history.state && history.state.vw)) { history.pushState({ vw: 1 }, ''); n0 = history.length; } v.n0 = n0; $app.append(v.el); }
 
   const act = (i, l, fn) => h('button', { class: 'ib', 'aria-label': l, title: l, onclick: fn }, I(i, 22));
   function save(f) { const a = h('a', { href: f.u + '?dl=1', download: f.n, style: 'display:none' }); $app.append(a); a.click(); setTimeout(() => a.remove(), 1000); toast('Đang lưu ' + f.n); }
-  function approve(f) { close(true); X.send(`Duyệt ${f.n}, làm tiếp đi.`); }
+  function approve(f) { if (X.busy()) return; close(true); X.send(`Duyệt ${f.n}, làm tiếp đi.`); }
   async function comment(f) {
     let snap = null; if (V && V.frame) snap = await ask(V.frame); // chụp trạng thái trang trước khi đóng
     const u = V && V.frame ? f.u : ''; close(true);
@@ -42,7 +44,7 @@ window.CGViewer = (X) => {
         wait = api('shot', { u, html: snap.html, w: snap.w, h: snap.h }).then((r) => { img = { t: r.t, d: r.d }; pic.replaceChildren(h('img', { src: `data:${r.t};base64,${r.d}`, alt: 'Màn demo lúc bấm Góp ý' }), h('span', { class: 'mut', text: 'Gửi kèm ảnh này' }), h('button', { class: 'btn t', text: 'Bỏ ảnh', onclick: () => { img = null; pic.remove(); } })); }, no);
       }
     }
-    ok.onclick = async () => { const x = t.value.trim(); if (!x) return t.focus(); ok.disabled = true; if (wait && pic.isConnected) { ok.textContent = 'Đang chụp màn…'; await wait; } closeSheet(); X.send(`Góp ý về ${f.n}: ${x}`, img ? [img] : []); };
+    ok.onclick = async () => { const x = t.value.trim(); if (!x) return t.focus(); ok.disabled = true; if (wait && pic.isConnected) { ok.textContent = 'Đang chụp màn…'; await wait; } ok.textContent = 'Gửi cho Claude'; if (X.busy()) { ok.disabled = false; return; } closeSheet(); X.send(`Góp ý về ${f.n}: ${x}`, img ? [img] : []); };
     sheet('Góp ý về ' + f.n, [t, pic, ok]); setTimeout(() => t.focus(), 260);
   }
   const ask = (fr) => new Promise((done) => { const id = Math.random().toString(36).slice(2), on = (e) => { if (e.source !== fr.contentWindow || !e.data || e.data.cg !== 'snap' || e.data.id !== id) return; end(e.data); }, end = (v) => { clearTimeout(tm); removeEventListener('message', on); done(v && typeof v.html === 'string' ? v : null); }, tm = setTimeout(() => end(null), 2500); addEventListener('message', on); try { fr.contentWindow.postMessage({ cg: 'snap', id }, '*'); } catch { end(null); } });
@@ -51,10 +53,10 @@ window.CGViewer = (X) => {
   async function open(p, o = {}) {
     closeSheet(); const name = String(p).split(/[\\/]/).pop().replace(/:\d.*$/, '');
     const body = h('div', { class: 'body' }, h('div', { class: 'wait' }, h('span', { class: 'spin' }))), ttl = h('div', { class: 'ttl' }, h('b', { class: 'el', text: name }), h('small', { class: 'el', text: 'Đang mở' })), acts = h('span', { class: 'acts' });
-    const el = h('div', { class: 'vw' }, h('header', { class: 'bar' }, h('button', { class: 'ib', 'aria-label': 'Đóng', onclick: () => close() }, I('x', 24)), ttl, acts), body), v = { el, kind: '', path: '', from: o.from || '' }; mount(v);
+    const el = h('div', { class: 'vw' + (o.y != null ? ' still' : '') }, h('header', { class: 'bar' }, h('button', { class: 'ib', 'aria-label': 'Đóng', onclick: () => close() }, I('x', 24)), ttl, acts), body), v = { el, kind: '', path: '', from: o.from || '' }; mount(v);
     const bad = (msg) => body.replaceChildren(h('div', { class: 'empty', style: 'padding-top:110px' }, I('file', 34, 1.4), h('b', { text: 'Chưa mở được' }), msg, h('div', { style: 'margin-top:16px' }, h('button', { class: 'btn', text: 'Thử lại', onclick: () => open(p, o) }))));
     let f; try { f = await api(`file?sid=${X.sid()}&p=${encodeURIComponent(p)}${o.run ? '&run=1' : ''}${o.src ? '&src=1' : ''}`); } catch (e) { if (V === v) { ttl.lastChild.textContent = ''; bad(e.message); } return; }
-    if (V !== v) return; v.f = f; v.path = f.p; v.kind = f.k; v.reload = () => open(f.p, o);
+    if (V !== v) return; v.f = f; v.path = f.p; v.kind = f.k; v.reload = () => open(f.p, { ...o, from: v.from, y: body.scrollTop }); if (o.y) requestAnimationFrame(() => { body.scrollTop = o.y; });
     ttl.firstChild.textContent = f.n; ttl.lastChild.textContent = sub(f);
     if (f.k === 'html' && !o.src) return html(f, v);
     const foot = (...k) => el.append(h('div', { class: 'ft2' }, k)), say = h('button', { class: 'btn', onclick: () => comment(f) }, I('say', 20), 'Góp ý'), yes = h('button', { class: 'btn p', onclick: () => approve(f) }, I('check', 20, 2.2), 'Duyệt');
@@ -96,18 +98,18 @@ window.CGViewer = (X) => {
   // ---------- PDF: điện thoại không xem được PDF trong khung nên tự vẽ từng trang ----------
   let lib = null;
   async function pdf(f, v, body, bad) {
-    let doc, task; const old = () => bad(h('span', {}, 'Trình duyệt này quá cũ để đọc PDF tại đây. ', h('a', { href: f.u, target: '_blank', rel: 'noopener', text: 'Mở bằng trình đọc của điện thoại' })));
+    let doc, task, now = 1; const Ps = []; const old = () => bad(h('span', {}, 'Trình duyệt này quá cũ để đọc PDF tại đây. ', h('a', { href: f.u, target: '_blank', rel: 'noopener', text: 'Mở bằng trình đọc của điện thoại' })));
     try { lib = lib || (await import('/pdfjs/pdf.min.mjs')); lib.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs'; } catch { return old(); }
     try { task = lib.getDocument({ url: f.u, cMapUrl: '/pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: '/pdfjs/fonts/', wasmUrl: '/pdfjs/wasm/', useWasm: false, enableXfa: false }); doc = await task.promise; } catch (e) { return V === v && bad(e && e.name === 'PasswordException' ? 'PDF này có mật khẩu, hãy mở trên máy tính.' : 'Tệp PDF này bị hỏng hoặc chưa ghi xong.'); }
-    v.off = () => { io.disconnect(); task.destroy().catch(() => {}); }; const io = new IntersectionObserver((es) => { for (const e of es) { const P = e.target._p; P.on = e.isIntersecting; if (P.on) draw(P); else if (P.cv && Math.abs(P.i - now) > 4) { P.cv.width = 0; P.cv.remove(); P.cv = null; P.k = 0; } } }, { root: body, rootMargin: '700px 0px' });
+    v.off = () => { io.disconnect(); task.destroy().catch(() => {}); }; const io = new IntersectionObserver((es) => { for (const e of es) { const P = e.target._p; P.on = e.isIntersecting; if (P.on) draw(P); } for (const P of Ps) if (!P.on && P.k && Math.abs(P.i - now) > 2) { if (P.job) try { P.job.cancel(); } catch {} P.k = 0; if (P.cv) { P.cv.width = 0; P.cv.remove(); P.cv = null; } } }, { root: body, rootMargin: '700px 0px' });
     if (V !== v) return v.off();
-    const first = await doc.getPage(1), v1 = first.getViewport({ scale: 1 }), box = h('div', { class: 'pdf' }), num = h('div', { class: 'pgn' }), Ps = []; let z = 1, now = 1;
+    const first = await doc.getPage(1), v1 = first.getViewport({ scale: 1 }), box = h('div', { class: 'pdf' }), num = h('div', { class: 'pgn' }); let z = 1;
     for (let i = 1; i <= doc.numPages; i++) { const el = h('div', { class: 'p', style: `aspect-ratio:${v1.width}/${v1.height}` }), P = { i, el, cv: null, k: 0, on: false }; el._p = P; Ps.push(P); box.append(el); }
     async function draw(P) {
-      const w = P.el.clientWidth; if (!w || P.k === w) return; P.k = w; const pg = await doc.getPage(P.i), a = pg.getViewport({ scale: 1 }); P.el.style.aspectRatio = `${a.width}/${a.height}`;
-      let s = (w / a.width) * Math.min(3, devicePixelRatio || 1); s = Math.min(s, Math.sqrt(12e6 / (a.width * a.height))); // iPhone giới hạn cỡ canvas
+      const w = P.el.clientWidth; if (!w || P.k === w) return; P.k = w; const pg = await doc.getPage(P.i); if (P.k !== w) return; const a = pg.getViewport({ scale: 1 }); P.el.style.aspectRatio = `${a.width}/${a.height}`;
+      let s = (w / a.width) * Math.min(3, devicePixelRatio || 1); s = Math.min(s, Math.sqrt(8e6 / (a.width * a.height))); // iPhone giới hạn cỡ canvas
       const vp = pg.getViewport({ scale: s }), cv = h('canvas', {}); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height); if (P.job) try { P.job.cancel(); } catch {}
-      P.job = pg.render({ canvas: cv, canvasContext: cv.getContext('2d'), viewport: vp }); try { await P.job.promise; } catch { return; } if (P.k !== w) return; if (P.cv) { P.cv.width = 0; P.cv.remove(); } P.cv = cv; P.el.append(cv);
+      P.job = pg.render({ canvas: cv, canvasContext: cv.getContext('2d'), viewport: vp }); try { await P.job.promise; } catch { cv.width = 0; return; } if (P.k !== w) { cv.width = 0; return; } if (P.cv) { P.cv.width = 0; P.cv.remove(); } P.cv = cv; P.el.append(cv);
     }
     const at = () => { const y = body.scrollTop + body.clientHeight * 0.4; let k = 1; for (const P of Ps) if (P.el.offsetTop <= y) k = P.i; else break; now = k; num.textContent = `Trang ${k} / ${doc.numPages}`; };
     v.zoom = () => { const c = (body.scrollTop + body.clientHeight / 2) / body.scrollHeight, cx = z === 1 ? 0.5 : (body.scrollLeft + body.clientWidth / 2) / body.scrollWidth; z = z >= 2.5 ? 1 : z === 1 ? 1.6 : 2.5; box.style.setProperty('--z', z); body.scrollTop = c * body.scrollHeight - body.clientHeight / 2; body.scrollLeft = cx * body.scrollWidth - body.clientWidth / 2; for (const P of Ps) if (P.on) draw(P); at(); };

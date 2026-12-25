@@ -121,7 +121,7 @@
       const p = payload(d), empty = !p.text && !p.imgs.length;
       // để trống: mở sẵn session, nhắn sau. Đã có session trống ở thư mục đó thì dùng lại, không tạo thêm.
       const c = (empty && A().convs().find((x) => fresh.has(x.sid) && !x.count && x.cwd === okDir.p)) || (await A().createConv({ cwd: okDir.p }));
-      A().applyPref(c, pf); if (pf.mode) A().setModeOf(c, pf.mode);
+      A().applyPref(c, pf); A().setModeOf(c, pf.mode || modeNow(null, okDir.p)); // session trống dùng lại: không giữ quyền đã chọn lần trước
       if (empty) { fresh.add(c.sid); c.lastActive = Date.now(); return { ok: true, sid: c.sid }; }
       const r = await sendTo(c, d);
       if (r.ok) A().renderSidebar();
