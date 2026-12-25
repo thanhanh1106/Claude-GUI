@@ -3400,13 +3400,14 @@ function rsPush(sid, m, onlyHash) {
   const seq = (rsSeq.get(sid) || 0) + 1;
   rsSeq.set(sid, seq);
   const line = 'data: ' + JSON.stringify({ seq, m }) + '\n\n';
-  for (const s of subs) if (!onlyHash || s.hash === onlyHash) { try { s.res.write(line); if (!s.gz) rsCount('up', Buffer.byteLength(line)); } catch {} }
+  for (const s of subs) if (s.phone) { if (!onlyHash) s.phone(m); } else if (!onlyHash || s.hash === onlyHash) { try { s.res.write(line); if (!s.gz) rsCount('up', Buffer.byteLength(line)); } catch {} }
 }
 // ngắt máy đang xem (tắt chia sẻ / đổi token): báo trước rồi đóng · only(s) → chỉ ngắt kết nối thoả điều kiện
 function rsKick(sid, keepHash, only) {
   const subs = rsSubs.get(sid);
   if (!subs) return;
   for (const s of [...subs]) {
+    if (s.phone) continue; // điện thoại vào bằng khoá riêng, không theo token chia sẻ của phiên
     if (keepHash && s.hash === keepHash) continue;
     if (only && !only(s)) continue;
     try { s.res.write('data: ' + JSON.stringify({ m: { type: 'gui_revoked' } }) + '\n\n'); s.res.end(); } catch {}
@@ -3958,7 +3959,9 @@ function relaunchApp() {
 // ---------- IPC ----------
 const busyKeys = new Set();
 let MODS = null; // ổ cắm mod (src/mods-main.js)
+let PHTS = {}; // Tailscale của máy này (tên máy hợp lệ cho trang điện thoại)
 let FIND = null; // tìm trong nội dung chat (src/search-main.js)
+let PH = null; // Claude GUI trên điện thoại (src/phone-main.js)
 let PV = null; // Claude tự thao tác trang web đang làm (src/pv-main.js)
 function registerIpc() {
   MODS = require('./src/mods-main.js')({ ipcMain, app, net, dialog, getWin: () => win, run, runCli, getSettings: () => settings, patchSettings: (p) => { settings = { ...settings, ...p }; saveSettings(); } });
@@ -4099,8 +4102,21 @@ function registerIpc() {
   ipcMain.handle('sessions:load', (_e, id, cwd) => loadSession(id, cwd));
   ipcMain.handle('sessions:tail', (_e, id, cwd) => loadSessionTail(id, cwd));
   // tìm trong nội dung mọi session
-  PV = require('./src/pv-main.js')({ BrowserWindow, app, send, settings: () => settings, previewUrl, home: os.homedir(), ownPorts: () => [XS.port, lanPort(), rsPort()].filter(Boolean),
+  PV = require('./src/pv-main.js')({ BrowserWindow, app, send, settings: () => settings, previewUrl, home: os.homedir(), ownPorts: () => [XS.port, lanPort(), rsPort(), PH && PH.port()].filter(Boolean),
     dirsOf: (key) => { const e = procs.get(key) || {}; return [e.cwd, ...(e.dirs || []), ...(settings.addDirs || []), ...(settings.trustedPreviewDirs || [])].filter(Boolean); } });
+  PH = require('./src/phone-main.js')({ settings: () => settings, save: (o) => { settings = { ...settings, ...o }; saveSettings(); }, ask: (op, d, ms) => rsAsk('ph', { ...d, op }, ms), notify: (k, d) => send('ph:ev', k, d),
+    tail: (sid) => { rsFileOf(sid); return loadSessionTail(sid, null); }, chunk: (sid, off, end) => { rsFileOf(sid); return historyChunk(sid, null, off, end); },
+    subs: (sid, sub, on) => { if (on) { if (!rsSubs.has(sid)) rsSubs.set(sid, new Set()); rsSubs.get(sid).add(sub); } else if (rsSubs.has(sid)) rsSubs.get(sid).delete(sub); rsLive(); },
+    names: () => [os.hostname(), PHTS.dns, String(PHTS.dns || '').split('.')[0]], tsIp: () => lanAddrs().find((a) => /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a)) || '', version: app.getVersion(), dev: isDev,
+    dir: path.join(__dirname, 'src', 'phone'), nm: path.join(__dirname, 'node_modules'), assets: path.join(__dirname, 'assets') });
+  const phInfo = async () => { const t = await rsTailscale(); PHTS = t; return { ...PH.info(), host: os.hostname(), tailscale: t, lans: lanAddrs().filter((a) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a)), guide: await previewUrl(path.join(__dirname, 'assets', 'huong-dan', 'index.html')).catch(() => '') }; }; // mở được cả khi tính năng đang tắt
+  ipcMain.handle('ph:info', phInfo);
+  ipcMain.handle('ph:apply', () => { PH.apply(); return true; });
+  ipcMain.handle('ph:code', () => PH.newCode());
+  ipcMain.handle('ph:remove', (_e, id) => { PH.remove(String(id)); return true; });
+  ipcMain.on('ph:home', (_e, h) => PH.push(h));
+  setTimeout(() => { PH.apply(); rsTailscale().then((t) => { PHTS = t; }).catch(() => {}); }, 2700);
+  setInterval(() => PH.flushSeen(), 5 * 60e3).unref();
   ipcMain.handle('pv:watch', (_e, key, on) => PV.watch(key, !!on));
   ipcMain.handle('pv:halt', (_e, key, on) => PV.halt(key, !!on));
   ipcMain.handle('pv:state', (_e, key) => PV.state(key));

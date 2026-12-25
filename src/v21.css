@@ -59,3 +59,33 @@
 .pv-li { display: flex; gap: 10px; color: var(--muted); line-height: 1.7; min-width: 0; }
 .pv-li time { font-variant-numeric: tabular-nums; color: var(--faint); flex: none; }
 .pv-li.now { color: var(--text); }
+/* ---- Cài đặt › Điện thoại (phone.js) ---- */
+.ph-hero { display: grid; grid-template-columns: 96px 1fr; gap: 26px; align-items: center; padding: 22px 24px; margin-bottom: 28px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.ph-mock { line-height: 0; }
+.ph-hero h2 { margin: 0 0 8px; font-size: 19px; font-weight: 650; letter-spacing: -.01em; }
+.ph-hero p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--text-2); max-width: 56ch; }
+.ph-hero-a { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+.ph-state { display: inline-flex; align-items: center; gap: 8px; margin-right: 6px; font-size: 13.5px; font-weight: 550; color: var(--muted); }
+.ph-state::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
+.ph-state.ok { color: var(--ok); }
+.ph-state.ok::before { background: var(--ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 18%, transparent); }
+.ph-state.bad { color: var(--err); }
+.ph-state.bad::before { background: var(--err); }
+.ph-step { display: grid; grid-template-columns: 26px 1fr; gap: 14px; padding: 16px 18px; border-top: 1px solid var(--border); font-size: 13.5px; }
+.ph-step:first-child { border-top: 0; }
+.ph-n { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2); font-size: 12.5px; font-weight: 650; }
+.ph-step.ok .ph-n { background: color-mix(in srgb, var(--ok) 14%, transparent); border-color: transparent; color: var(--ok); }
+.ph-sb { min-width: 0; padding-top: 3px; }
+.ph-sb > b { font-weight: 600; }
+.ph-sb p { margin: 5px 0 0; line-height: 1.6; color: var(--text-2); max-width: 62ch; }
+.ph-lan { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--text-2); cursor: pointer; }
+.ph-lan input { accent-color: var(--accent); margin: 0; }
+.ph-qr { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 12px; }
+.ph-qrimg { flex: none; line-height: 0; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: #fff; }
+.ph-qrt { flex: 1 1 230px; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; line-height: 1.55; }
+.ph-qr .note, .ph-qrt .note { font-size: 12.5px; color: var(--muted); }
+.ph-qrt > .note:nth-of-type(2) { margin-top: 6px; }
+.ph-url { font-family: var(--mono); font-size: 13px; padding: 3px 9px; border-radius: 7px; border: 1px solid var(--border); background: var(--code-bg); overflow-wrap: anywhere; user-select: text; }
+.ph-code { font-family: var(--mono); font-size: 23px; font-weight: 600; letter-spacing: .12em; user-select: text; }
+.ph-foot { font-size: 12.5px; line-height: 1.65; color: var(--muted); margin: -8px 2px 0; }
+@media (max-width: 760px) { .ph-hero { grid-template-columns: 1fr; } .ph-mock { display: none; } }

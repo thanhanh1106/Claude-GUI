@@ -57,6 +57,8 @@
   // phiên chia sẻ đổi model / effort ở máy này → máy đang xem cập nhật theo
   function prefChanged(c) { if (!c.rs && live.has(c.sid)) api.rsEmit(c.sid, { type: 'gui_pref', model: c.model, effort: c.effort || '' }); }
   async function onReq(kind, d) {
+    // từ trang điện thoại (phone-main.js đã kiểm khoá thiết bị; đường /rs/* không gửi được loại này)
+    if (kind === 'ph') return CG.phone ? CG.phone.onReq(d) : { ok: false, error: 'Claude GUI đang mở, chờ vài giây' };
     // máy đã kết nối hỏi danh sách phiên công khai
     if (kind === 'states') { const v = {}; for (const sid of d.sids || []) v[sid] = stateOf(localConv(sid), sid); return { ok: true, v }; }
     if (kind === 'sched') return CG.sched ? CG.sched.remoteSnapshot() : { ok: false, error: 'Plan chưa sẵn sàng' };

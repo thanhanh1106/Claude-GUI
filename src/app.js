@@ -2596,9 +2596,10 @@
   }
 
   // ---------- Sidebar ----------
-  function sessionItems() {
-    const q = els.search.value.trim().toLowerCase();
-    const showArchived = S.filter === 'archived';
+  // all: danh sách đầy đủ, không theo ô tìm / bộ lọc của sidebar (điện thoại)
+  function sessionItems(all) {
+    const q = all ? '' : els.search.value.trim().toLowerCase();
+    const showArchived = !all && S.filter === 'archived';
     const map = new Map();
     const nbHidden = CG.nb ? CG.nb.hiddenSids() : null;
     const btwHidden = CG.btw ? CG.btw.hiddenSids() : null;
@@ -2615,7 +2616,7 @@
     let arr = [...map.values()].filter((it) => isArchived(it.id) === showArchived);
     // phiên con mở từ thẻ gợi ý việc: nằm dưới phiên cha (nếu phiên cha đang trong danh sách)
     if (CG.suggest) { const ids = new Set(arr.map((it) => it.id)); arr = arr.filter((it) => { const p = CG.suggest.parentOf(it.id); return !p || !ids.has(p) || !!q; }); }
-    if (S.filter === 'running') arr = arr.filter((it) => (it.conv && it.conv.working) || S.extMap.has(it.id));
+    if (!all && S.filter === 'running') arr = arr.filter((it) => (it.conv && it.conv.working) || S.extMap.has(it.id));
     if (q) arr = arr.filter((it) => it.title.toLowerCase().includes(q) || (it.cwd || '').toLowerCase().includes(q));
     return arr.sort((a, b) => b.mtime - a.mtime);
   }
@@ -3838,7 +3839,7 @@
     autoMode, autoBypassOn,
     // vừa bật Bỏ qua quyền cho việc tự động → cho phép luôn các yêu cầu quyền đang treo của phiên tự động
     flushAutoPerms: () => { if (!autoBypassOn()) return 0; let n = 0; for (const c of S.convs.values()) if (c.managed || c.mode === 'bypassPermissions') for (const card of [...c.perms.values()]) if (card.allow && card.tool !== 'AskUserQuestion' && card.tool !== 'ExitPlanMode') { card.allow(); n++; } return n; },
-    loadInfo, refreshSessions, renderSidebar, updateComposer, refreshDetails, applyViewMode, newSession, openSession, usageRows, fetchUsage,
+    sessionItems, loadInfo, refreshSessions, renderSidebar, updateComposer, refreshDetails, applyViewMode, newSession, openSession, usageRows, fetchUsage,
     showUsageDialog, toggleTerminal, setModel, setEffort, openSide, closeSide,
     planLimits, fmtReset, models, activate, toggleDetails,
     ctxPct: (c) => (c && c.ctx ? Math.min(1, c.ctx / ctxWindowOf(c)) : 0),

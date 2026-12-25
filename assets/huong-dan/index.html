@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Dùng Claude GUI trên điện thoại</title>
+<style>
+:root { --bg:#faf9f5; --card:#fff; --line:#e4e0d6; --text:#1f1e1b; --soft:#5c594f; --accent:#b84a22; --tint:#f7e4dc; --code:#f1eee6; --frame:#d9d4c7; }
+@media (prefers-color-scheme: dark) { :root { --bg:#21201e; --card:#2b2a27; --line:#3b3934; --text:#f3f1ea; --soft:#b3afa3; --accent:#e58a68; --tint:#46302a; --code:#191816; --frame:#4a4740; } }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 900px; margin: 0 auto; padding: max(36px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 80px max(20px, env(safe-area-inset-left)); }
+h1 { font-size: clamp(28px, 6vw, 40px); line-height: 1.2; letter-spacing: -.02em; margin: 0 0 12px; text-wrap: balance; }
+h2 { font-size: 24px; line-height: 1.3; letter-spacing: -.01em; margin: 64px 0 6px; scroll-margin-top: 20px; }
+h3 { font-size: 18px; line-height: 1.4; margin: 0 0 6px; }
+p { margin: 0 0 12px; max-width: 62ch; }
+.lead { font-size: 18px; color: var(--soft); max-width: 56ch; }
+.sub { color: var(--soft); margin-bottom: 22px; }
+a { color: var(--accent); }
+nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 0; }
+nav a { padding: 9px 15px; border: 1px solid var(--line); border-radius: 99px; background: var(--card); color: var(--text); text-decoration: none; font-size: 15px; font-weight: 550; }
+nav a:hover { border-color: var(--accent); }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+code, .key { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .9em; padding: 2px 7px; border-radius: 6px; background: var(--code); overflow-wrap: anywhere; }
+ol.steps { list-style: none; counter-reset: s; margin: 0; padding: 0; }
+ol.steps > li { counter-increment: s; position: relative; padding: 0 0 30px 52px; }
+ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--tint); color: var(--accent); font-weight: 700; }
+ol.steps > li:not(:last-child)::after { content: ''; position: absolute; left: 16.5px; top: 42px; bottom: 8px; width: 1px; background: var(--line); }
+ol.steps > li:last-child { padding-bottom: 0; }
+ol.steps h3 { padding-top: 4px; }
+.pc { display: block; width: 100%; max-width: 640px; height: auto; margin: 14px 0 4px; border: 1px solid var(--line); border-radius: 14px; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.box { padding: 20px 22px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.box ol { margin: 0; padding-left: 20px; }
+.box li { margin: 5px 0; }
+.box li::marker { color: var(--soft); }
+.scr { display: grid; grid-template-columns: 250px 1fr; gap: 40px; align-items: center; padding: 34px 0; border-top: 1px solid var(--line); }
+.scr:first-of-type { border-top: 0; padding-top: 16px; }
+.scr img { display: block; width: 100%; height: auto; border-radius: 26px; border: 6px solid var(--frame); }
+.scr ul { margin: 8px 0 0; padding-left: 20px; max-width: 58ch; }
+.scr li { margin: 7px 0; }
+.scr li::marker { color: var(--accent); }
+.note { padding: 14px 18px; border-radius: 12px; background: var(--tint); max-width: 68ch; }
+.note p:last-child { margin: 0; }
+details { border-top: 1px solid var(--line); }
+details:last-of-type { border-bottom: 1px solid var(--line); }
+summary { padding: 15px 2px; font-weight: 600; cursor: pointer; }
+details > div { padding: 0 2px 16px 20px; color: var(--soft); }
+details ul { margin: 0; padding-left: 18px; max-width: 64ch; }
+details li { margin: 5px 0; }
+@media (max-width: 640px) {
+  h2 { margin-top: 52px; }
+  .scr { grid-template-columns: 1fr; gap: 18px; padding: 28px 0; }
+  .scr img { width: min(250px, 78%); margin: 0 auto; order: 2; }
+  ol.steps > li { padding-left: 46px; }
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Dùng Claude GUI trên điện thoại</h1>
+<p class="lead">Rời máy tính vẫn xem được Claude làm tới đâu, bấm cho phép, trả lời câu hỏi và giao thêm việc. Cài một lần mất khoảng năm phút.</p>
+<nav aria-label="Mục lục">
+  <a href="#ket-noi">Kết nối</a><a href="#man-hinh-chinh">Đưa ra màn hình chính</a><a href="#dung">Cách dùng</a><a href="#loi">Không vào được?</a><a href="#an-toan">An toàn</a>
+</nav>
+
+<h2 id="ket-noi">Kết nối lần đầu</h2>
+<p class="sub">Làm trên máy tính và điện thoại, chỉ một lần cho mỗi điện thoại.</p>
+<ol class="steps">
+  <li>
+    <h3>Cài Tailscale trên cả hai máy</h3>
+    <p>Tailscale nối điện thoại với máy tính của bạn bằng đường riêng có mã hoá, dùng được cả khi ra ngoài với 4G. Gói cá nhân miễn phí.</p>
+    <p>Trên máy tính, tải ở <code>tailscale.com/download</code>. Trên điện thoại, tìm "Tailscale" trong App Store hoặc Google Play. <b>Đăng nhập cùng một tài khoản</b> ở cả hai, rồi bật lên.</p>
+  </li>
+  <li>
+    <h3>Bật trên máy tính</h3>
+    <p>Mở Claude GUI, vào <b>Cài đặt › Điện thoại</b>, bấm <b>Bật và kết nối điện thoại</b>, rồi bấm <b>Hiện mã kết nối</b>.</p>
+    <img class="pc" src="may-tinh.jpg" width="696" height="394" alt="Trang Cài đặt › Điện thoại trên máy tính, đang hiện hình mã QR và mã 8 ký tự">
+  </li>
+  <li>
+    <h3>Quét mã bằng máy ảnh của điện thoại</h3>
+    <p>Bấm vào đường dẫn hiện ra là xong, điện thoại tự kết nối. Nếu không quét được, mở trình duyệt, gõ địa chỉ in cạnh hình rồi nhập mã 8 ký tự.</p>
+    <p>Mỗi mã dùng cho một điện thoại và hết hạn sau 5 phút. Hết hạn thì bấm lấy mã khác.</p>
+  </li>
+</ol>
+
+<h2 id="man-hinh-chinh">Đưa ra màn hình chính</h2>
+<p class="sub">Không bắt buộc, nhưng mở nhanh như một app. Trên iPhone còn ẩn luôn thanh địa chỉ.</p>
+<div class="two">
+  <div class="box"><h3>iPhone</h3><ol><li>Mở trang bằng <b>Safari</b></li><li>Bấm nút <b>Chia sẻ</b> (hình vuông có mũi tên lên)</li><li>Chọn <b>Thêm vào MH chính</b></li></ol></div>
+  <div class="box"><h3>Android</h3><ol><li>Mở trang bằng <b>Chrome</b></li><li>Bấm <b>⋮</b> ở góc trên</li><li>Chọn <b>Thêm vào màn hình chính</b></li></ol></div>
+</div>
+<p style="margin-top:16px">Trên iPhone, biểu tượng mới có thể hỏi mã thêm một lần nữa. Trên máy tính bấm <b>Thêm điện thoại</b> để lấy mã khác rồi nhập vào.</p>
+
+<h2 id="dung">Cách dùng</h2>
+<section class="scr">
+  <img src="viec.jpg" width="780" height="1688" loading="lazy" alt="Màn Việc với hai thẻ đang chờ trả lời">
+  <div><h3>Màn Việc: chỗ nào cần bạn thì nằm trên cùng</h3>
+    <ul><li>Thẻ viền cam là Claude đang dừng lại chờ bạn. Bấm trả lời ngay tại đây, không cần mở vào trong.</li><li>Dưới đó là việc đang chạy, việc vừa xong và các việc cũ hơn.</li><li>Bấm vào tên việc để mở cuộc trò chuyện.</li></ul></div>
+</section>
+<section class="scr">
+  <img src="quyen.jpg" width="780" height="1688" loading="lazy" alt="Thẻ xin quyền chạy lệnh, có nút Từ chối và Cho phép">
+  <div><h3>Duyệt quyền</h3>
+    <ul><li>Đọc lệnh trong khung rồi bấm <b>Cho phép</b> hoặc <b>Từ chối</b>.</li><li><b>Luôn cho phép</b> thì lần sau Claude không hỏi lại lệnh đó nữa.</li><li>Muốn Claude làm cách khác thì gõ vào ô <b>Bảo Claude làm khác đi</b>.</li></ul></div>
+</section>
+<section class="scr">
+  <img src="hoi.jpg" width="780" height="1688" loading="lazy" alt="Thẻ câu hỏi với hai lựa chọn và ô ý khác">
+  <div><h3>Trả lời câu hỏi</h3>
+    <ul><li>Chọn một đáp án rồi bấm <b>Gửi trả lời</b>.</li><li>Không có đáp án nào hợp thì ghi vào ô <b>Ý khác</b>.</li><li>Trả lời ở điện thoại hay máy tính đều được, bên kia tự cập nhật.</li></ul></div>
+</section>
+<section class="scr">
+  <img src="chat.jpg" width="780" height="1688" loading="lazy" alt="Khung trò chuyện với kết quả và các nút bước tiếp theo">
+  <div><h3>Trò chuyện</h3>
+    <ul><li>Nhắn tiếp ở ô dưới cùng, kèm được ảnh chụp từ điện thoại.</li><li>Đang chạy mà nhắn thêm thì Claude nhận ngay, không phải chờ xong.</li><li>Nút vuông là dừng lại.</li><li>Dòng "4 bước…" mở ra xem Claude đã làm những gì.</li><li>Bấm một câu dưới <b>Bước tiếp theo</b> là gửi luôn câu đó.</li></ul></div>
+</section>
+<section class="scr">
+  <img src="moi.jpg" width="780" height="1688" loading="lazy" alt="Bảng giao việc mới với ô nhập và danh sách thư mục">
+  <div><h3>Giao việc mới</h3>
+    <ul><li>Bấm nút <b>+</b> ở màn Việc, ghi việc cần làm, chọn thư mục rồi bấm <b>Giao cho Claude</b>.</li><li>Việc mới dùng model và chế độ quyền đang đặt trên máy tính.</li><li>Đang gõ dở mà thoát ra thì chữ vẫn còn đó.</li></ul></div>
+</section>
+<section class="scr">
+  <img src="plan.jpg" width="780" height="1688" loading="lazy" alt="Một Plan đang chờ xử lý vì task chưa đạt tiêu chí">
+  <div><h3>Màn Plan</h3>
+    <ul><li>Theo dõi từng task của Autopilot, dừng hoặc cho chạy tiếp.</li><li>Task chưa đạt thì chọn cách xử lý ngay trên thẻ.</li><li>Lập Plan mới và sửa chi tiết vẫn làm trên máy tính.</li></ul></div>
+</section>
+
+<h2 id="loi">Không vào được?</h2>
+<p class="sub">Mở câu gần giống tình trạng của bạn.</p>
+<details><summary>Trang quay mãi hoặc báo không kết nối được</summary><div><ul>
+  <li>Mở app Tailscale trên điện thoại, xem đã bật chưa. Điện thoại hay tự tắt khi tiết kiệm pin.</li>
+  <li>Máy tính phải đang mở, không ngủ, và Claude GUI đang chạy.</li>
+  <li>Cả hai phải đăng nhập cùng một tài khoản Tailscale.</li>
+  <li>Windows hỏi về tường lửa thì bấm <b>Cho phép</b>. Lỡ từ chối: mở "Cho phép ứng dụng qua Tường lửa" trong Windows rồi đánh dấu Claude GUI.</li></ul></div></details>
+<details><summary>Điện thoại đang bật một VPN khác</summary><div><p>Điện thoại chỉ chạy được một VPN mỗi lúc, bật Tailscale là VPN kia tắt. Nếu cần giữ VPN kia, dùng cách nối qua Wi-Fi bên dưới.</p></div></details>
+<details><summary>Không cài được Tailscale, chỉ dùng trong nhà hoặc văn phòng</summary><div><p>Ở <b>Cài đặt › Điện thoại</b>, đánh dấu <b>Không dùng Tailscale, chỉ nối qua Wi-Fi nội bộ</b>, rồi quét mã. Điện thoại và máy tính phải chung Wi-Fi. Đường này không mã hoá, đừng bật khi dùng Wi-Fi công cộng.</p></div></details>
+<details><summary>Báo mã không đúng hoặc đã hết hạn</summary><div><p>Lấy mã mới trên máy tính. Mã không có số 0, số 1, chữ O, I và L nên không lo nhầm. Nhập sai 5 lần thì mã đó bị huỷ.</p></div></details>
+<details><summary>Đang dùng thì bị đưa về màn nhập mã</summary><div><p>Điện thoại đã bị gỡ trên máy tính, trình duyệt đã xoá dữ liệu trang, hoặc quá 180 ngày kể từ lần kết nối. Quét mã mới là dùng lại được.</p></div></details>
+<details><summary>Không thấy thông báo khi Claude cần mình</summary><div><p>Trang web này không gửi được thông báo khi điện thoại khoá màn hình. Đang mở trang thì máy rung nhẹ (Android) và số trên biểu tượng Việc tăng lên.</p></div></details>
+
+<h2 id="an-toan">An toàn</h2>
+<div class="note"><p><b>Điện thoại đã kết nối ra lệnh được cho Claude trên máy tính của bạn.</b> Hãy đặt khoá màn hình cho điện thoại.</p><p>Mất điện thoại thì vào <b>Cài đặt › Điện thoại</b> trên máy tính, bấm <b>Gỡ</b>. Điện thoại đó mất quyền vào ngay lập tức.</p></div>
+<p style="margin-top:16px">Muốn chắc hơn, tắt <b>Cho duyệt quyền từ điện thoại</b>. Khi đó điện thoại chỉ xem được yêu cầu, còn bấm cho phép phải ngồi ở máy tính.</p>
+</main>
+</body>
+</html>
