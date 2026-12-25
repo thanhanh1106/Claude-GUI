@@ -387,6 +387,7 @@
       for (const p of [...this.perms.values()]) p.cancel('Đã dừng');
       // Dừng có tóm tắt: lượt đã đụng tới công cụ thì sau khi dừng hỏi Claude tóm tắt phần đã làm / còn dở
       this.wantSummary = S.settings.stopSummary !== false && !this.summarizing && !this.pendingRedirect && !this.noStopSummary && this.turnTools > 0;
+      this.noStopSummary = false; // Autopilot đặt cho đúng một lần dừng
       this.control({ subtype: 'interrupt' });
       clearTimeout(this.intTimer);
       this.intTimer = setTimeout(async () => {

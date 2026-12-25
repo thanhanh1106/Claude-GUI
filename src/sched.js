@@ -844,6 +844,14 @@
   // Có gì mới + hướng dẫn (8 bước, robot dẫn đường)
   // =====================================================================
   const NEWS = {
+    '2.0.0': [
+      ['terminal', 'Lệnh /autopilot', 'Gõ /autopilot <việc cần làm> là Claude lập Plan nhiều task và nộp cho bạn duyệt, không phải mô tả lại. Để trống = lập từ điều vừa bàn.', true],
+      ['clock', 'Plan luôn hiện', 'Claude ghi Plan bằng cách nào cũng nhận được. Có thông báo kèm nút “Mở để duyệt” và số Plan chờ duyệt ở sidebar. Draft bạn đã sửa tay không bị đè.'],
+      ['shield', 'Arbiter: task tắc có người gỡ', 'Task đỏ hoài hoặc sửa mãi một lỗi thì GUI gọi Arbiter tìm nguyên nhân gốc. Chọn quyền cho từng Plan: Ask · Safe · Full (chạy qua đêm, sáng đọc báo cáo).', true],
+      ['check', 'Build / test không giẫm nhau', 'Mỗi task build trong bản sao git riêng, không dính code đang viết dở của task khác; các lượt build xếp hàng chung.'],
+      ['layers', 'Plugin: dán link là quét', 'Cài đặt › Plugin: dán link, xem danh sách plugin có trong đó rồi chọn cài; từng mod có công tắc riêng.'],
+      ['book', 'Tên gọi mới', 'Lịch & hàng đợi → Autopilot · Kế hoạch → Plan · Giai đoạn → Phase · Phiên → Session · Phiên điều phối → Orchestrator · Bàn giao → Handoff · Vùng sửa → Scope · Tiêu chí xong → Acceptance · Dừng chờ duyệt → Checkpoint · Bản sửa lịch → Revision'],
+    ],
     '1.7.0': [
       ['clock', 'Autopilot', 'Hẹn giờ cho Claude chạy, xếp nhiều prompt nối đuôi, tự chạy khi giới hạn hồi.', true],
       ['bot', 'Linh vật robot mới', 'Mắt LED biểu cảm theo việc Claude đang làm, đeo tai nghe khi bạn mở nhạc. Kéo để đổi chỗ.', true],

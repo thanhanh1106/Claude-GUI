@@ -1146,7 +1146,7 @@ Nếu thấy Plan sai: dùng skill claude-gui:xin-doi-lich (ghi ${join(P.run, 'r
     let c;
     const ord = ordered(P), oi = ord.indexOf(t);
     const prev = oi > 0 ? ord[oi - 1] : null;
-    if (resume) c = await A().convFor(t.sid);
+    if (resume) { c = await A().convFor(t.sid); if (c && c.busy) await H.waitIdle(c, 30000, alive); } // vừa Dừng xong chạy tiếp ngay: đợi turn cũ tắt hẳn
     else if (t.cont && prev && prev.sid) {
       c = await A().convFor(prev.sid);
       if (c) await H.waitIdle(c, 0, alive);
@@ -1253,7 +1253,7 @@ Nếu thấy Plan sai: dùng skill claude-gui:xin-doi-lich (ghi ${join(P.run, 'r
     again.delete(p.id);
     for (const t of P.tasks.filter((x) => x.st === 'run' || (x.st === 'pause' && INF.has(p.id + ':' + x.id)))) {
       const c = convOf(t);
-      if (c && c.busy) c.interrupt();
+      if (c && c.busy) { c.noStopSummary = true; c.interrupt(); } // không mở turn tóm tắt: bấm chạy tiếp ngay sẽ lẫn vào turn đó
       t.st = 'part'; t.pauseBy = [];
     }
     for (const [k, w] of [...WAIT]) if (k.startsWith(p.id + ':')) wake(p, w.me, { kind: 'stopped' });
