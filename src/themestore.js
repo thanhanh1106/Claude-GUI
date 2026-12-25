@@ -1,5 +1,5 @@
 'use strict';
-// Kho theme: 7 nền sống (src/live) + 134 theme có cảnh động + 908 bộ màu, mở thành ngăn bên phải để vừa xem vừa chọn.
+// Kho theme: 9 nền sống (src/live) + 134 theme có cảnh động + 908 bộ màu, mở thành ngăn bên phải để vừa xem vừa chọn.
 // Chọn = áp ngay và lưu. Theme có cảnh riêng / tương phản cao thì ảnh nền của người dùng tạm tắt, về bộ màu là tự bật lại.
 (() => {
   const api = window.api, CG = window.CG, T = window.CGTheme;

@@ -2050,5 +2050,5 @@ Autopilot là trình chạy nhiều task có sẵn trong Claude GUI (không ph�
     }
     return { ok: true };
   }
-  CG.autopilot = { onToolResult, onToolDone, onTurnEnd, submitPlan, arbDecide, commandText, recheckPlan, run, stop, status, renderFlow, planFromComposer, skillsDialog, remoteView, remoteAct, xs, _intake: intake, _tick: tick20, _scan: scan, _callArb: callArb, _doAct: doAct, _feed: feed, _finishTask: finishTask, _hold: hold, _designCheck: designCheck, _applyPending: applyPending, _pickNext: pickNext, _partners: partners };
+  CG.autopilot = { progress: () => C.progress(plans()), onToolResult, onToolDone, onTurnEnd, submitPlan, arbDecide, commandText, recheckPlan, run, stop, status, renderFlow, planFromComposer, skillsDialog, remoteView, remoteAct, xs, _intake: intake, _tick: tick20, _scan: scan, _callArb: callArb, _doAct: doAct, _feed: feed, _finishTask: finishTask, _hold: hold, _designCheck: designCheck, _applyPending: applyPending, _pickNext: pickNext, _partners: partners };
 })();

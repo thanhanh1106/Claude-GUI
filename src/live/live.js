@@ -1,5 +1,5 @@
 'use strict';
-// Nền sống: nối bảy cảnh WebGL (scenes.js, ink.js, water.js…) vào app. Mỗi cảnh là một theme trong kho ("x:live-<mã>").
+// Nền sống: nối các cảnh WebGL (scenes.js, ink.js, water.js…) vào app. Mỗi cảnh là một theme trong kho ("x:live-<mã>").
 // - engine chỉ nạp khi thật sự dùng tới; màu áp ngay từ bảng màu đã lưu
 // - đọc trạng thái phiên đang mở (nghĩ / trả lời / sửa / chạy lệnh / chờ / lỗi / xong) để cảnh phản ứng theo
 // - lựa chọn lưu ở settings.decor.live, mô hình 3D của người dùng lưu trong IndexedDB trên máy
@@ -8,7 +8,7 @@
   if (!T || !window.CGLiveList) return;
   const { $, h, toast } = CG, S = () => CG.S, KINDS = window.CGLiveList.map((x) => x[0]);
   const DEF = { matrix: { model: 'head', style: 'grid', color: 'green', rain: 1, cell: 9, act: 'look' }, cosmos: { sky: 'violet', lens: 1, lines: true, galaxy: true } };
-  const FILES = ['scenes', 'editor', 'ink', 'water', 'city-sample', 'city', 'firefly', 'terrain'];
+  const FILES = ['scenes', 'editor', 'ink', 'water', 'city-sample', 'city', 'firefly', 'terrain', 'mech', 'mo-hinh', 'phong', 'hangar', 'garage'];
   let L = null, loading = null, cur = null, mine = null, mem = null, saveT = 0, panelEl = null;
 
   // ---------- Nạp engine (một lần) ----------
@@ -65,7 +65,7 @@
     }
     if (!me.inst) { picture(lay, kind); toast(err ? 'Không vẽ được nền sống: ' + String(err.message).split('\n')[0].slice(0, 140) : 'Máy này không có card đồ hoạ nên chỉ hiện ảnh tĩnh của nền.', true); }
     lay._free = () => { if (me.inst) me.inst.destroy(); if (cur === me) off(); };
-    cur = me; lastMode = null; lastFile = ''; if (me.inst && asleep) me.inst.pause(true);
+    cur = me; lastMode = null; lastFile = ''; lastPct = null; if (me.inst && asleep) me.inst.pause(true);
     lay.getBoundingClientRect(); lay.classList.add('in'); drop(); place(); start(); panel();
     if (kind === 'terrain' && opt('terrain').src === 'system') armMusic();
   }
@@ -79,7 +79,7 @@
     if (k === 'cosmos') { root.setProperty('--calm', '60%'); return cur.inst.anchor(hero ? { x: (m.left + m.width * .5) / W, y: .4, s: .74 } : right > 150 ? { x: (m.right - right * .42) / W, y: .3, s: .5 } : { x: (m.left + m.width * .74) / W, y: .3, s: .46 }); }
     if (k !== 'matrix') {
       root.setProperty('--calm', (L.SCENES[k].calm || 60) + '%');
-      const b = hero ? { x: (m.left + m.width / 2) / W, y: .44, s: Math.min(.8, (m.width / H) * .6), hero: 1 } : right > 150 ? { x: (m.right - right / 2) / W, y: .46, s: Math.min(.78, (right * 1.25) / H) } : { x: (m.left + m.width * .74) / W, y: .4, s: .5 };
+      const b = hero ? { x: (m.left + m.width / 2) / W, y: L.SCENES[k].hy || .44, s: Math.min(.8, (m.width / H) * .6), hero: 1 } : right > 150 ? { x: (m.right - right / 2) / W, y: .46, s: Math.min(.78, (right * 1.25) / H) } : { x: (m.left + m.width * .74) / W, y: .4, s: .5 };
       return cur.inst.anchor({ ...b, nar: !hero && right <= 150, l: m.left / W, r: m.right / W, fl: (hero ? m.left : m.right - Math.max(right, m.width * .3)) / W });
     }
     const o = opt('matrix'), mid = M().place === 'center', wide = o.model === 'mine' ? isWide(mine) : o.model === 'dragon' || o.model === 'koi'; root.setProperty('--calm', right < 190 || mid ? '52%' : '68%');
@@ -109,9 +109,12 @@
   function tick() {
     if (!cur || !cur.inst || asleep) return; const c = S().active, m = modeOf(c);
     if (cur.kind === 'city') { if (cur.dir !== cityDir()) reCity(); const f = m === 'write' || m === 'idle' || m === 'done' ? null : fileOf(c), k = f ? f.join('|') : ''; if (k !== lastFile) { lastFile = k; cur.inst.call('focus', f && f[0], f && f[1]); } }
+    if (cur.kind === 'hangar') { const v = opt('hangar').kit ? planPct() : 1; if (v !== lastPct) { lastPct = v; cur.inst.set({ build: v }); } }
     if (cur.kind === 'terrain') { const A = window.CGAudio, want = A.kind === 'system', robot = !!(CG.decor && CG.decor.cfg().mascot !== 'off' && CG.decor.cfg().mascotMusic !== false); if (want !== meter) { meter = want; if (!robot) api.mediaWatch(want).catch(() => {}); } if (A.flat !== wasFlat) { wasFlat = A.flat; panel(); } }
     if (m !== lastMode) { lastMode = m; cur.inst.mood(m); }
   }
+  // Xưởng cơ giáp, mục “Lắp dần”: giáp lắp theo số task đã xong của Plan đang chạy; không có Plan thì robot đủ giáp
+  let lastPct = null; const planPct = () => { const v = CG.autopilot && CG.autopilot.progress ? CG.autopilot.progress() : null; return v == null ? 1 : v; };
   const start = () => { clearInterval(timer); timer = setInterval(tick, 200); tick(); };
   // app.js: phiên đang mở vừa gửi tin
   function send() { if (!cur || !cur.inst || asleep || !M().alive || document.hidden) return; stopTry(); const q = $('#composer').getBoundingClientRect(); lastMode = 'think'; cur.inst.send({ x: (q.left + q.width / 2) / innerWidth, y: q.top / innerHeight }); }
@@ -145,6 +148,7 @@
   const dots = (map, v, f, paint) => { const w = h('div', { class: 'lv-dots' }); for (const [k, c] of Object.entries(map)) { const b = h('button', { class: 'lv-dot' + (k === v ? ' on' : ''), title: c[0], 'aria-label': c[0], onclick: () => { [...w.children].forEach((x) => x.classList.toggle('on', x === b)); f(k); } }); b.style.background = paint(c); w.append(b); } return w; };
   const hint = (t) => h('p', { class: 'lv-hint', text: t });
   const appCtx = {
+    plan: () => { const v = CG.autopilot && CG.autopilot.progress ? CG.autopilot.progress() : null; return v == null ? 'Chưa có Plan nào đang chạy nên robot đủ giáp. Plan chạy thì tháo ra, mỗi task xong lắp thêm một phần.' : `Plan đang chạy: xong ${Math.round(v * 100)}%. Mỗi task xong thì lắp thêm giáp.`; },
     src: (v) => { (M().o.terrain = M().o.terrain || {}).src = v; saveSoon(); },
     city: (c) => { const o = opt('city'); return [{ t: 'hint', l: `${o.dir ? 'Thư mục đã chọn' : 'Theo session đang mở'}: ${c.name} · ${c.files.toLocaleString('vi')} tệp · khoảng ${c.lines.toLocaleString('vi')} dòng.${window.CG_CITY && c.name === window.CG_CITY.name && !/claude/i.test(cityDir()) ? ' Session này chưa có tệp mã nào nên đang dùng thành phố mẫu.' : ''}` },
       { t: 'buttons', l: 'Dự án', list: [['Chọn thư mục…', async () => { const d = await api.pickDir(cityDir()); if (!d) return; set('dir', d); reCity(true); }], ...(o.dir ? [['Theo session đang mở', () => { set('dir', ''); reCity(); }]] : [])] }]; },

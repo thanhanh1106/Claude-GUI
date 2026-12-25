@@ -226,5 +226,11 @@
   // Revision chỉ đổi thứ tự (phase, deps, parallel) — Safe được tự áp
   const orderOnly = (d) => !d.add.length && !d.del.length && d.chg.length > 0 && d.chg.every((c) => c.keys.every((k) => ['deps', 'par', 'phase'].includes(k)));
 
-  return { slash, globRe, owns, jsonError, checkPlan, isCheckCmd, readCheck, blame, newWatch, watchCheck, isLong, EST, LIM, ARB, ARB_MAX, ARB_GAP, arbOf, allowed, checkActs, actText, orderOnly };
+  // Plan đang chạy (hoặc đang tạm dừng giữa chừng) đã xong bao nhiêu phần, 0..1; không có Plan nào thì null. Nền "Xưởng cơ giáp" lắp giáp theo số này
+  function progress(plans) {
+    const A = (plans || []).filter((p) => p && p.kind === 'project' && p.proj && p.proj.approved && (p.proj.tasks || []).length && p.run), p = A.find((x) => x.run.state === 'running') || A.find((x) => x.run.state === 'paused' && x.proj.tasks.some((t) => t.st !== 'wait')); if (!p) return null;
+    const T = p.proj.tasks; return T.filter((t) => t.st === 'done' || t.st === 'skip').length / T.length;
+  }
+
+  return { progress, slash, globRe, owns, jsonError, checkPlan, isCheckCmd, readCheck, blame, newWatch, watchCheck, isLong, EST, LIM, ARB, ARB_MAX, ARB_GAP, arbOf, allowed, checkActs, actText, orderOnly };
 });

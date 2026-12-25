@@ -13,6 +13,9 @@ if (!fs.existsSync(path.join(dist, file))) {
   console.error(`Không thấy dist/${file}. Hãy chạy "npm run dist" trước.`);
   process.exit(1);
 }
+// Mô hình của nền sống không nằm trong git (assets/live/mo-hinh/NOTICE.md) → lấy mã mới về mà chưa chép sang thì đừng phát hành bản thiếu
+const thieu = ['bael', 'bugatti', 'ham', 'nu', 'porsche', 'unicorn', 'xuong'].filter((n) => !fs.existsSync(path.join(root, 'assets/live/mo-hinh', n + '.js')));
+if (thieu.length) { console.error('Thiếu gói mô hình trong assets/live/mo-hinh: ' + thieu.join(', ') + '. Xem NOTICE.md trong thư mục đó.'); process.exit(1); }
 // Kiểm tra app.asar vừa đóng gói khớp mã nguồn (sửa tệp trong lúc electron-builder đang đóng gói làm lệch vị trí dữ liệu
 // trong asar → bản phát hành treo ngay khi mở, như 1.24.4). Lệch thì dừng, không tạo latest.json / không phát hành.
 {
