@@ -9,6 +9,11 @@ Giao diện desktop cho Claude Code, bố cục theo bản Claude Code desktop m
 
 ## Tính năng
 
+**Mới ở 2.3.0 (trên điện thoại)**
+- **Mở tệp ngay trong chat**: bấm tên tệp hoặc thẻ tệp dưới câu trả lời để xem HTML, PDF, Markdown, ảnh, video, code và các lần sửa. Trang HTML tự nằm ngang kể cả khi điện thoại khoá xoay; có nút **Góp ý** (gửi kèm ảnh chụp đúng màn đang xem) và **Duyệt**. Chỉ mở được tệp trong thư mục của session và tệp Claude đã đụng tới. Demo chạy trong khung cách ly: không đọc được cookie, không gọi được API của trang, không lấy được `.env`, `.git`.
+- **Đổi model, effort, quyền khi đang chat** và khi mở session mới (được mở session trống). **Bypass permissions** chỉ hiện khi đã bật trên máy tính; tắt "Cho duyệt quyền từ điện thoại" thì cũng không nới quyền được từ điện thoại.
+- **Gửi tệp bất kỳ** (tới 60 MB, lưu ở thư mục dữ liệu của app, tự xoá sau 30 ngày), chọn lệnh / skill, đổi tên, nén context, tìm trong nội dung chat.
+
 **Mới ở 2.1.0**
 - **Claude GUI trên điện thoại** (Cài đặt → Điện thoại): trang web riêng ở cổng 8768, mở bằng trình duyệt điện thoại qua Tailscale (hoặc Wi-Fi nội bộ nếu tự bật). Xem việc đang chạy, duyệt quyền, trả lời câu hỏi, nhắn tiếp, gửi ảnh, giao việc mới, điều khiển Plan. Ghép bằng mã QR dùng một lần, gỡ thiết bị là mất quyền ngay; có thể cấm duyệt quyền từ điện thoại. Nút **Hướng dẫn có hình** chỉ từng bước. Trang không gửi được thông báo khi điện thoại khoá màn hình.
 - **Quay lại tin nhắn cũ**: nút ↶ trên tin của bạn → khôi phục tệp về trước tin đó, tách hội thoại sang session mới, hoặc cả hai. Session cũ còn nguyên, tệp được sao lưu nên có nút **Hoàn tác**. Chỉ gồm tệp Claude chính sửa bằng Edit / Write: tệp do lệnh hoặc subagent sửa không khôi phục được (hộp thoại liệt kê tệp subagent đã sửa). Chỉ có với tin gửi từ 2.1.0 trở đi.

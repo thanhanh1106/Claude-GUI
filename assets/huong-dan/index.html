@@ -43,6 +43,9 @@ ol.steps h3 { padding-top: 4px; }
 .scr ul { margin: 8px 0 0; padding-left: 20px; max-width: 58ch; }
 .scr li { margin: 7px 0; }
 .scr li::marker { color: var(--accent); }
+.wide { margin: 4px 0 26px; }
+.wide img { display: block; width: 100%; max-width: 640px; height: auto; border-radius: 22px; border: 6px solid var(--frame); }
+.wide p { margin: 10px 0 0; color: var(--soft); }
 .note { padding: 14px 18px; border-radius: 12px; background: var(--tint); max-width: 68ch; }
 .note p:last-child { margin: 0; }
 details { border-top: 1px solid var(--line); }
@@ -64,7 +67,7 @@ details li { margin: 5px 0; }
 <h1>Dùng Claude GUI trên điện thoại</h1>
 <p class="lead">Rời máy tính vẫn xem được Claude làm tới đâu, bấm cho phép, trả lời câu hỏi và giao thêm việc. Cài một lần mất khoảng năm phút.</p>
 <nav aria-label="Mục lục">
-  <a href="#ket-noi">Kết nối</a><a href="#man-hinh-chinh">Đưa ra màn hình chính</a><a href="#dung">Cách dùng</a><a href="#loi">Không vào được?</a><a href="#an-toan">An toàn</a>
+  <a href="#ket-noi">Kết nối</a><a href="#man-hinh-chinh">Đưa ra màn hình chính</a><a href="#dung">Cách dùng</a><a href="#tep">Mở tệp và demo</a><a href="#loi">Không vào được?</a><a href="#an-toan">An toàn</a>
 </nav>
 
 <h2 id="ket-noi">Kết nối lần đầu</h2>
@@ -90,7 +93,7 @@ details li { margin: 5px 0; }
 <h2 id="man-hinh-chinh">Đưa ra màn hình chính</h2>
 <p class="sub">Không bắt buộc, nhưng mở nhanh như một app. Trên iPhone còn ẩn luôn thanh địa chỉ.</p>
 <div class="two">
-  <div class="box"><h3>iPhone</h3><ol><li>Mở trang bằng <b>Safari</b></li><li>Bấm nút <b>Chia sẻ</b> (hình vuông có mũi tên lên)</li><li>Chọn <b>Thêm vào MH chính</b></li></ol></div>
+  <div class="box"><h3>iPhone</h3><ol><li>Mở trang bằng <b>Safari</b> hoặc <b>Chrome</b></li><li>Bấm nút <b>Chia sẻ</b> (hình vuông có mũi tên lên): Safari ở thanh dưới, Chrome ở góc phải thanh địa chỉ</li><li>Kéo xuống, chọn <b>Thêm vào MH chính</b></li></ol><p style="margin:10px 0 0;color:var(--soft)">Dùng Chrome thì cần iOS 16.4 trở lên.</p></div>
   <div class="box"><h3>Android</h3><ol><li>Mở trang bằng <b>Chrome</b></li><li>Bấm <b>⋮</b> ở góc trên</li><li>Chọn <b>Thêm vào màn hình chính</b></li></ol></div>
 </div>
 <p style="margin-top:16px">Trên iPhone, biểu tượng mới có thể hỏi mã thêm một lần nữa. Trên máy tính bấm <b>Thêm điện thoại</b> để lấy mã khác rồi nhập vào.</p>
@@ -112,19 +115,41 @@ details li { margin: 5px 0; }
     <ul><li>Chọn một đáp án rồi bấm <b>Gửi trả lời</b>.</li><li>Không có đáp án nào hợp thì ghi vào ô <b>Ý khác</b>.</li><li>Trả lời ở điện thoại hay máy tính đều được, bên kia tự cập nhật.</li></ul></div>
 </section>
 <section class="scr">
-  <img src="chat.jpg" width="780" height="1688" loading="lazy" alt="Khung trò chuyện với kết quả và các nút bước tiếp theo">
+  <img src="chat.jpg" width="780" height="1688" loading="lazy" alt="Khung trò chuyện có thẻ tệp dưới câu trả lời, nhãn model, quyền và tệp nằm trên ô nhập">
   <div><h3>Trò chuyện</h3>
-    <ul><li>Nhắn tiếp ở ô dưới cùng, kèm được ảnh chụp từ điện thoại.</li><li>Đang chạy mà nhắn thêm thì Claude nhận ngay, không phải chờ xong.</li><li>Nút vuông là dừng lại.</li><li>Dòng "4 bước…" mở ra xem Claude đã làm những gì.</li><li>Bấm một câu dưới <b>Bước tiếp theo</b> là gửi luôn câu đó.</li></ul></div>
+    <ul><li>Nhắn tiếp ở ô dưới cùng. Nút <b>+</b> để kèm ảnh, tệp hoặc chọn lệnh, skill.</li><li>Đang chạy mà nhắn thêm thì Claude nhận ngay, không phải chờ xong.</li><li>Nút vuông là dừng lại.</li><li>Dòng "4 bước…" mở ra xem Claude đã làm những gì.</li><li>Bấm một câu dưới <b>Bước tiếp theo</b> là gửi luôn câu đó.</li><li>Nút <b>⋯</b> ở góc trên: đổi tên, nén context, xem Claude đã sửa gì trong code.</li></ul></div>
 </section>
 <section class="scr">
-  <img src="moi.jpg" width="780" height="1688" loading="lazy" alt="Bảng giao việc mới với ô nhập và danh sách thư mục">
-  <div><h3>Giao việc mới</h3>
-    <ul><li>Bấm nút <b>+</b> ở màn Việc, ghi việc cần làm, chọn thư mục rồi bấm <b>Giao cho Claude</b>.</li><li>Việc mới dùng model và chế độ quyền đang đặt trên máy tính.</li><li>Đang gõ dở mà thoát ra thì chữ vẫn còn đó.</li></ul></div>
+  <img src="chon.jpg" width="780" height="1688" loading="lazy" alt="Tấm chọn model và năm mức effort">
+  <div><h3>Đổi model, effort và quyền</h3>
+    <ul><li>Bấm nhãn ngay trên ô nhập, vd <b>Opus 5.6 · High</b>. Đổi lúc nào cũng được, áp dụng từ tin kế tiếp.</li><li>Nhãn cạnh đó là quyền: <b>Ask</b> hỏi trước khi sửa, <b>Accept edits</b> tự sửa tệp, <b>Plan mode</b> chỉ lập kế hoạch.</li><li>Chỉ đổi cho session đang mở, không đụng tới session khác.</li><li>Mức <b>Bypass permissions</b> chỉ hiện khi bạn đã bật sẵn trên máy tính.</li></ul></div>
+</section>
+<section class="scr">
+  <img src="moi.jpg" width="780" height="1688" loading="lazy" alt="Bảng Session mới có ô nhập, thư mục, model, effort và quyền">
+  <div><h3>Mở session mới</h3>
+    <ul><li>Bấm <b>Session mới</b> ở màn Việc, ghi việc cần làm, chọn thư mục, model, effort rồi bấm <b>Bắt đầu</b>.</li><li>Để trống ô việc thì mở sẵn một session trống, nhắn sau.</li><li>Lần sau điện thoại nhớ lựa chọn gần nhất.</li><li>Đang gõ dở mà thoát ra thì chữ vẫn còn đó.</li></ul></div>
 </section>
 <section class="scr">
   <img src="plan.jpg" width="780" height="1688" loading="lazy" alt="Một Plan đang chờ xử lý vì task chưa đạt tiêu chí">
   <div><h3>Màn Plan</h3>
     <ul><li>Theo dõi từng task của Autopilot, dừng hoặc cho chạy tiếp.</li><li>Task chưa đạt thì chọn cách xử lý ngay trên thẻ.</li><li>Lập Plan mới và sửa chi tiết vẫn làm trên máy tính.</li></ul></div>
+</section>
+
+<h2 id="tep">Mở tệp và demo</h2>
+<p class="sub">Tệp Claude vừa tạo hoặc nhắc tới đều bấm mở được ngay trong khung chat.</p>
+<div class="wide">
+  <img src="demo.jpg" width="1688" height="780" loading="lazy" alt="Demo màn Shop nằm ngang, thanh nút ở cạnh phải">
+  <p>Trang HTML tự nằm ngang, kể cả khi điện thoại đang khoá xoay. Thanh nút bên phải, từ trên xuống: đóng, xoay dọc, xem cỡ máy tính, tải lại, ẩn thanh, góp ý, duyệt.</p>
+</div>
+<section class="scr">
+  <img src="gop-y.jpg" width="780" height="1688" loading="lazy" alt="Ô góp ý có kèm ảnh chụp màn demo đang xem">
+  <div><h3>Góp ý hoặc duyệt ngay trên màn đang xem</h3>
+    <ul><li><b>Góp ý</b>: gõ điều muốn sửa, Claude nhận kèm ảnh đúng màn bạn đang xem.</li><li><b>Duyệt</b>: báo Claude làm tiếp, không phải gõ gì.</li></ul></div>
+</section>
+<section class="scr">
+  <img src="tep.jpg" width="780" height="1688" loading="lazy" alt="Đang đọc một tệp PDF, có số trang và nút phóng to">
+  <div><h3>PDF, tài liệu, ảnh và code</h3>
+    <ul><li>PDF có số trang và phóng to, tài liệu Markdown đổi được cỡ chữ.</li><li>Nút mũi tên xuống lưu tệp về điện thoại.</li><li>Nhãn <b>Tệp</b> trên ô nhập liệt kê mọi tệp Claude đã tạo hoặc sửa trong session.</li><li>Chỉ mở được tệp trong thư mục của session và tệp Claude đã đụng tới.</li></ul></div>
 </section>
 
 <h2 id="loi">Không vào được?</h2>
@@ -138,11 +163,14 @@ details li { margin: 5px 0; }
 <details><summary>Không cài được Tailscale, chỉ dùng trong nhà hoặc văn phòng</summary><div><p>Ở <b>Cài đặt › Điện thoại</b>, đánh dấu <b>Không dùng Tailscale, chỉ nối qua Wi-Fi nội bộ</b>, rồi quét mã. Điện thoại và máy tính phải chung Wi-Fi. Đường này không mã hoá, đừng bật khi dùng Wi-Fi công cộng.</p></div></details>
 <details><summary>Báo mã không đúng hoặc đã hết hạn</summary><div><p>Lấy mã mới trên máy tính. Mã không có số 0, số 1, chữ O, I và L nên không lo nhầm. Nhập sai 5 lần thì mã đó bị huỷ.</p></div></details>
 <details><summary>Đang dùng thì bị đưa về màn nhập mã</summary><div><p>Điện thoại đã bị gỡ trên máy tính, trình duyệt đã xoá dữ liệu trang, hoặc quá 180 ngày kể từ lần kết nối. Quét mã mới là dùng lại được.</p></div></details>
+<details><summary>Bấm vào demo nhưng trang trắng hoặc báo đang tắt script</summary><div><ul>
+  <li>Trang nằm ngoài thư mục của session thì mở ở dạng tĩnh. Bấm <b>Cho chạy</b> nếu bạn tin trang đó.</li>
+  <li>Demo cần máy chủ riêng (địa chỉ <code>localhost</code>) chưa mở được trên điện thoại. Nhờ Claude gói thành một tệp HTML chạy độc lập.</li></ul></div></details>
 <details><summary>Không thấy thông báo khi Claude cần mình</summary><div><p>Trang web này không gửi được thông báo khi điện thoại khoá màn hình. Đang mở trang thì máy rung nhẹ (Android) và số trên biểu tượng Việc tăng lên.</p></div></details>
 
 <h2 id="an-toan">An toàn</h2>
 <div class="note"><p><b>Điện thoại đã kết nối ra lệnh được cho Claude trên máy tính của bạn.</b> Hãy đặt khoá màn hình cho điện thoại.</p><p>Mất điện thoại thì vào <b>Cài đặt › Điện thoại</b> trên máy tính, bấm <b>Gỡ</b>. Điện thoại đó mất quyền vào ngay lập tức.</p></div>
-<p style="margin-top:16px">Muốn chắc hơn, tắt <b>Cho duyệt quyền từ điện thoại</b>. Khi đó điện thoại chỉ xem được yêu cầu, còn cho phép, trả lời câu hỏi và duyệt Plan phải ngồi ở máy tính. Điện thoại vẫn nhắn tin và giao việc mới được.</p>
+<p style="margin-top:16px">Muốn chắc hơn, tắt <b>Cho duyệt quyền từ điện thoại</b>. Khi đó điện thoại chỉ xem được yêu cầu, còn cho phép, nới quyền, trả lời câu hỏi và duyệt Plan phải ngồi ở máy tính. Điện thoại vẫn nhắn tin và giao việc mới được.</p>
 </main>
 </body>
 </html>

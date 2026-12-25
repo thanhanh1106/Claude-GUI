@@ -63,7 +63,7 @@
   function look() { const t = LS.get('theme', ''), z = LS.get('size', ''); t ? (root.dataset.theme = t) : delete root.dataset.theme; z ? (root.dataset.size = z) : delete root.dataset.size; requestAnimationFrame(() => { const m = document.querySelector('meta[name=theme-color]'); m.content = getComputedStyle(root).getPropertyValue('--bg').trim(); }); }
   look(); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', look);
   const vv = window.visualViewport;
-  const fit = () => { root.style.setProperty('--vh', Math.round(vv ? vv.height : innerHeight) + 'px'); if (vv && vv.offsetTop) scrollTo(0, 0); };
+  const fit = () => { const k = vv ? vv.scale : 1; root.style.setProperty('--vh', Math.round(vv ? vv.height * k : innerHeight) + 'px'); if (vv && vv.offsetTop && k < 1.01) scrollTo(0, 0); }; // đang phóng to bằng hai ngón thì khung nhìn nhỏ lại nhưng trang vẫn cao như cũ
   if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); } addEventListener('resize', fit); fit();
 
   // ---------- đường dẫn trong trang ----------
@@ -217,7 +217,7 @@
   function md(el, t, doc) {
     const dir = doc ? doc.p.replace(/[^\\/]*$/, '') : '', join = (u) => { u = String(u).replace(/[?#].*$/, ''); try { u = decodeURIComponent(u); } catch {} return /^([a-z]:)?[\\/]/i.test(u) ? u : dir + u; };
     el.innerHTML = DOMPurify.sanitize(marked.parse(String(t || '')), { FORBID_TAGS: ['style', 'form', 'input', 'button', 'iframe', 'video', 'audio', 'svg', 'math'], FORBID_ATTR: ['style', 'id', 'class'] });
-    for (const a of el.querySelectorAll('a')) { const u = a.getAttribute('href') || ''; if (/^https?:/i.test(u)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; } else if (u && !u.startsWith('#') && !/^[a-z][a-z\d+.-]+:/i.test(u)) { const p = join(u.replace(/#L?(\d+)[\w-]*$/, ':$1')); a.replaceWith(doc ? h('button', { class: 'fl', text: a.textContent || p, onclick: () => VW.open(p) }) : h('code', { 'data-f': p, text: a.textContent || p })); } else a.replaceWith(h('span', {}, ...a.childNodes)); }
+    for (const a of el.querySelectorAll('a')) { const u = a.getAttribute('href') || ''; if (/^https?:/i.test(u)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; } else if (u && !u.startsWith('#') && !/^[a-z][a-z\d+.-]+:/i.test(u)) { const p = join(u.replace(/#L?(\d+)[\w-]*$/, ':$1')); a.replaceWith(doc ? h('button', { class: 'fl', text: a.textContent || p, onclick: () => VW.open(p, { from: doc.p }) }) : h('code', { 'data-f': p, text: a.textContent || p })); } else a.replaceWith(h('span', {}, ...a.childNodes)); }
     if (!doc) for (const c of el.querySelectorAll('code')) if (!c.dataset.f && !c.closest('pre') && c.textContent.length < 400 && PATH_RE.test(c.textContent.trim())) c.dataset.f = c.textContent.trim();
     for (const i of el.querySelectorAll('img')) { const u = i.getAttribute('src') || ''; if (/^data:/i.test(u)) continue; if (u && !/^(https?:)?\/\//i.test(u) && (doc || PATH_RE.test(u))) { i.src = `/api/raw?sid=${R.id}&w=1400&p=${encodeURIComponent(join(u))}`; i.loading = 'lazy'; i.onerror = () => i.replaceWith(h('span', { class: 'mut', text: `[ảnh${i.alt ? ': ' + i.alt : ''}]` })); } else i.replaceWith(h('span', { class: 'mut', text: `[ảnh${i.alt ? ': ' + i.alt : ''}]` })); }
     for (const p of el.querySelectorAll('pre')) { const w = h('div', { class: 'pre' }); p.replaceWith(w); w.append(p, h('button', { class: 'cp', 'aria-label': 'Sao chép', onclick: (e) => { copy(p.innerText); e.currentTarget.innerHTML = ic('check', 18, 2.4); } }, I('copy', 18))); }
@@ -366,7 +366,7 @@
     const push = () => { clearTimeout(tm); tm = 0; const p = {}; if (o.m !== was.m) p.model = o.m; if (o.e !== was.e) p.effort = o.e; if (!Object.keys(p).length) return; was = { ...o }; setPref(p); };
     sheet('Model và effort', [tune(o, () => { clearTimeout(tm); tm = setTimeout(push, 500); }), h('p', { class: 'mut', style: 'margin:14px 2px 0', text: isRun() ? 'Claude đang chạy: effort áp dụng từ tin kế tiếp. Chỉ đổi cho session này.' : 'Áp dụng từ tin kế tiếp, chỉ đổi cho session này.' }), h('button', { class: 'btn w', style: 'margin-top:16px', text: 'Xong', onclick: closeSheet })], () => { if (tm) push(); });
   }
-  const lockNote = () => (H.perm === false ? h('p', { class: 'mut', style: 'margin:12px 2px 0', text: 'Máy tính đang đặt chỉ nới quyền tại máy tính nên ở đây chỉ chọn được mức hỏi trước.' }) : null);
+  const lockNote = () => (H.perm === false ? h('p', { class: 'mut', style: 'margin:12px 2px 0', text: 'Máy tính đang tắt duyệt quyền từ điện thoại, nên ở đây chỉ chọn được hai mức này.' }) : null);
   function modeSheet() { const o = { q: cur().q }; sheet('Quyền của session này', [modes(o, async () => { closeSheet(); if (await setPref({ mode: o.q })) toast('Quyền: ' + modeOf(o.q).n); }), lockNote()]); }
   async function filesSheet(diff) {
     diff = diff === true; const box = h('div', {}, h('div', { class: 'st' }, h('span', { class: 'spin' }), 'Đang đọc nhật ký session')); sheet(diff ? 'Thay đổi trong code' : 'Tệp của session', box);
@@ -427,7 +427,7 @@
   let onShut = null; // gọi khi tấm đang mở đóng lại
   function sheet(t, body, shut) { closeSheet(); onShut = shut || null; const c = () => closeSheet(), s = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' }, h('div', { class: 'grab' }), t ? h('h2', { text: t }) : null, body); let y0 = null; s.addEventListener('touchstart', (e) => { y0 = s.scrollTop <= 0 && !e.target.closest('textarea,.dirs,input') ? e.touches[0].clientY : null; }, { passive: true }); s.addEventListener('touchmove', (e) => { if (y0 != null) { const d = e.touches[0].clientY - y0; s.style.transform = d > 0 ? `translateY(${d}px)` : ''; } }, { passive: true }); s.addEventListener('touchend', (e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 90) c(); else s.style.transform = ''; }); $app.append(h('div', { class: 'shade', onclick: c }), s); }
   function closeSheet() { $app.querySelectorAll('.sheet,.shade').forEach((x) => x.remove()); const f = onShut; onShut = null; if (f) f(); }
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') { if ($app.querySelector('.sheet')) closeSheet(); else VW.close(); } });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') { if ($app.querySelector('.sheet')) closeSheet(); else VW.esc(); } });
 
   // ---------- màn xem tệp (viewer.js) ----------
   const VW = window.CGViewer({ h, I, api, toast, fail, sheet, closeSheet, $app, md: (el, t, f) => md(el, t, f), sid: () => R.id, send: (t, imgs) => send(t, imgs || []) });

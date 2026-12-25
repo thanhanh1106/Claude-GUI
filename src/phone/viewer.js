@@ -23,16 +23,17 @@ window.CGViewer = (X) => {
 
   // ---------- mở / đóng: nút Quay lại của điện thoại cũng đóng được ----------
   function drop() { if (!V) return; const v = V; V = null; v.el.remove(); if (v.off) v.off(); }
-  function close() { if (!V) return; drop(); if (history.state && history.state.vw) history.back(); }
-  addEventListener('popstate', (e) => { if (V && !(e.state && e.state.vw)) drop(); });
+  // mở từ link trong một tài liệu thì đóng lại là về đúng tài liệu đó
+  function close(all) { if (!V) return; if (all !== true && V.from) return open(V.from); drop(); if (history.state && history.state.vw) history.back(); }
+  addEventListener('popstate', (e) => { if (!V || (e.state && e.state.vw)) return; const b = V.from; drop(); if (b) open(b); });
   function mount(v) { drop(); V = v; if (!(history.state && history.state.vw)) history.pushState({ vw: 1 }, ''); $app.append(v.el); }
 
   const act = (i, l, fn) => h('button', { class: 'ib', 'aria-label': l, title: l, onclick: fn }, I(i, 22));
   function save(f) { const a = h('a', { href: f.u + '?dl=1', download: f.n, style: 'display:none' }); $app.append(a); a.click(); setTimeout(() => a.remove(), 1000); toast('Đang lưu ' + f.n); }
-  function approve(f) { close(); X.send(`Duyệt ${f.n}, làm tiếp đi.`); }
+  function approve(f) { close(true); X.send(`Duyệt ${f.n}, làm tiếp đi.`); }
   async function comment(f) {
     let snap = null; if (V && V.frame) snap = await ask(V.frame); // chụp trạng thái trang trước khi đóng
-    const u = V && V.frame ? f.u : ''; close();
+    const u = V && V.frame ? f.u : ''; close(true);
     const t = h('textarea', { class: 'fld', rows: 4, placeholder: f.k === 'html' ? 'Vd: nút mua to hơn, bỏ tab thứ ba' : 'Vd: phần cài đặt viết ngắn lại', 'aria-label': 'Góp ý' }), pic = h('div', { class: 'snap' }), ok = h('button', { class: 'btn p w', style: 'margin-top:14px', text: 'Gửi cho Claude' }); let img = null, wait = null;
     if (u) {
       const no = () => pic.replaceChildren(h('span', { class: 'mut', text: 'Không chụp được màn này, góp ý vẫn gửi bình thường.' }));
@@ -50,7 +51,7 @@ window.CGViewer = (X) => {
   async function open(p, o = {}) {
     closeSheet(); const name = String(p).split(/[\\/]/).pop().replace(/:\d.*$/, '');
     const body = h('div', { class: 'body' }, h('div', { class: 'wait' }, h('span', { class: 'spin' }))), ttl = h('div', { class: 'ttl' }, h('b', { class: 'el', text: name }), h('small', { class: 'el', text: 'Đang mở' })), acts = h('span', { class: 'acts' });
-    const el = h('div', { class: 'vw' }, h('header', { class: 'bar' }, h('button', { class: 'ib', 'aria-label': 'Đóng', onclick: close }, I('x', 24)), ttl, acts), body), v = { el, kind: '', path: '' }; mount(v);
+    const el = h('div', { class: 'vw' }, h('header', { class: 'bar' }, h('button', { class: 'ib', 'aria-label': 'Đóng', onclick: () => close() }, I('x', 24)), ttl, acts), body), v = { el, kind: '', path: '', from: o.from || '' }; mount(v);
     const bad = (msg) => body.replaceChildren(h('div', { class: 'empty', style: 'padding-top:110px' }, I('file', 34, 1.4), h('b', { text: 'Chưa mở được' }), msg, h('div', { style: 'margin-top:16px' }, h('button', { class: 'btn', text: 'Thử lại', onclick: () => open(p, o) }))));
     let f; try { f = await api(`file?sid=${X.sid()}&p=${encodeURIComponent(p)}${o.run ? '&run=1' : ''}${o.src ? '&src=1' : ''}`); } catch (e) { if (V === v) { ttl.lastChild.textContent = ''; bad(e.message); } return; }
     if (V !== v) return; v.f = f; v.path = f.p; v.kind = f.k; v.reload = () => open(f.p, o);
@@ -85,10 +86,10 @@ window.CGViewer = (X) => {
     const fit = () => { el.classList.toggle('rot', land && innerHeight > innerWidth); el.classList.toggle('port', !land && innerHeight > innerWidth); size1(); };
     const B = (i, l, fn) => h('button', { class: 'ib', 'aria-label': l, title: l, onclick: fn }, I(i, 23)), dk = B('pc', 'Xem cỡ máy tính', () => { desk = !desk; dk.classList.toggle('on', desk); fit(); toast(desk ? 'Trang rộng như trên máy tính' : 'Vừa màn điện thoại'); });
     el.append(body, h('button', { class: 'peek', 'aria-label': 'Hiện thanh nút', onclick: () => { el.classList.remove('full'); fit(); } }, I('back', 18, 2.4)), h('div', { class: 'rail' },
-      h('div', {}, B('x', 'Đóng', close), B('turn', 'Xoay dọc / ngang', () => { land = !land; fit(); }), dk, B('rot', 'Tải lại', () => { fr.src = f.u; }), B('full', 'Ẩn thanh này', () => { el.classList.add('full'); fit(); })),
+      h('div', {}, B('x', 'Đóng', () => close()), B('turn', 'Xoay dọc / ngang', () => { land = !land; fit(); }), dk, B('rot', 'Tải lại', () => { fr.src = f.u; }), B('full', 'Ẩn thanh này', () => { el.classList.add('full'); fit(); })),
       h('div', {}, B('say', 'Góp ý', (e) => { e.currentTarget.disabled = true; comment(f); }), h('button', { class: 'ib on', 'aria-label': 'Duyệt', title: 'Duyệt', onclick: () => approve(f) }, I('check', 23, 2.4)))));
-    if (f.stat) body.append(h('div', { class: 'stat' }, h('span', { text: 'Trang này ở ngoài thư mục đã tin nên đang tắt script.' }), h('button', { class: 'btn p', text: 'Cho chạy', onclick: () => open(f.p, { run: 1 }) })));
-    const rs = () => { if (V === n) fit(); }, n = { el, f, path: f.p, kind: 'html', frame: fr, reload: v.reload, off: () => removeEventListener('resize', rs) };
+    if (f.stat) body.append(h('div', { class: 'stat' }, h('span', { text: 'Trang này ở ngoài thư mục đã tin nên đang tắt script.' }), h('button', { class: 'btn p', text: 'Cho chạy', onclick: () => open(f.p, { run: 1, from: v.from }) })));
+    const rs = () => { if (V === n) fit(); }, n = { el, f, path: f.p, kind: 'html', frame: fr, from: v.from, reload: v.reload, off: () => removeEventListener('resize', rs) };
     addEventListener('resize', rs); mount(n); fit(); requestAnimationFrame(fit);
   }
 
@@ -114,7 +115,7 @@ window.CGViewer = (X) => {
   }
 
   return {
-    open, close, card, row, on: () => !!V, path: () => (V && V.path) || '',
+    open, close: () => close(true), esc: () => close(), card, row, on: () => !!V, path: () => (V && V.path) || '',
     // Claude vừa sửa đúng tệp đang mở: tài liệu thì tải lại luôn, demo thì chờ người dùng bấm (kẻo mất chỗ đang thử)
     changed(p) { if (!V || !V.path || String(p).toLowerCase() !== V.path.toLowerCase()) return; if (V.kind === 'html') toast('Claude vừa sửa trang này, bấm Tải lại để xem bản mới'); else if (V.reload && V.kind !== 'pdf') V.reload(); },
   };

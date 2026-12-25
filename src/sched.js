@@ -846,6 +846,12 @@
   // Có gì mới + hướng dẫn (8 bước, robot dẫn đường)
   // =====================================================================
   const NEWS = {
+    '2.3.0': [
+      ['phone', 'Mở demo, PDF, tài liệu trên điện thoại', 'Bấm tên tệp trong chat là xem được. Trang HTML tự nằm ngang, bấm Góp ý thì Claude nhận kèm ảnh đúng màn bạn đang xem, bấm Duyệt là làm tiếp.', true],
+      ['gauge', 'Đổi model, effort, quyền từ điện thoại', 'Bấm nhãn ngay trên ô nhập, áp dụng từ tin kế tiếp. Session mới cũng chọn được đủ, hoặc mở trống rồi nhắn sau.', true],
+      ['file', 'Gửi tệp từ điện thoại', 'Nút + kèm được PDF, Word, zip và chọn lệnh, skill.'],
+      ['search', 'Tìm trong nội dung chat', 'Ô tìm trên điện thoại giờ tìm cả chữ trong các cuộc trò chuyện cũ.'],
+    ],
     '2.2.0': [
       ['bot', 'Nền sống mới: Xưởng cơ giáp', 'Unicorn, Nu hoặc Bael đứng trong giàn, đầu nhìn theo chuột. Claude sửa code thì tay máy hàn giáp, chạy lệnh thì thử động cơ, xong việc thì phóng khỏi bệ. Chọn ở Kho theme › Nền sống.', true],
       ['palette', 'Nền sống mới: Hầm xe', 'Porsche hoặc Bugatti đậu trong hầm, sàn ướt phản chiếu. Claude sửa code thì kích xe tháo bánh, chạy lệnh thì nổ máy đốt lốp, chờ bạn thì bật đèn cảnh báo. Đổi được xe, màu sơn và đèn hầm.', true],
@@ -891,7 +897,7 @@
     const close = () => m && m.close();
     m = modal(null, body, [
       h('button', { class: 'btn', text: 'Để sau', onclick: () => { close(); renderNav(); } }),
-      v === '2.1.0' ? h('button', { class: 'btn primary', text: 'Kết nối điện thoại', onclick: () => { close(); CG.openSettings('phone'); } })
+      v === '2.1.0' || v === '2.3.0' ? h('button', { class: 'btn primary', text: v === '2.1.0' ? 'Kết nối điện thoại' : 'Mở trang Điện thoại', onclick: () => { close(); CG.openSettings('phone'); } })
         : h('button', { class: 'btn primary', text: 'Xem hướng dẫn Autopilot (1 phút)', onclick: () => { close(); openPage(); setTimeout(tour, 250); } }),
     ], { cls: 'wn-modal' });
     if (CG.mascot && CG.mascot.createBot) { const b = CG.mascot.createBot(bot, 96); b.state('love'); setTimeout(() => b.state('done'), 1500); }
