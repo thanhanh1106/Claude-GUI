@@ -12,7 +12,7 @@
     ['code', 'Claude Code', 'code'],
     ['permissions', 'Quyền', 'shield'],
     ['extensions', 'MCP & mở rộng', 'plug'],
-    ['mods', 'Ổ cắm mod', 'layers'],
+    ['mods', 'Plugin', 'layers'],
     ['lark', 'Lark (hỏi người thật)', 'message'],
     ['remote', 'Truy cập từ xa', 'globe'],
     ['lan', 'Máy thợ (LAN)', 'monitor'],

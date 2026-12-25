@@ -210,7 +210,7 @@
     if (!seen.includes(m.theme.plugin)) { await CG.saveSettings({ modThemeSeen: [...seen, m.theme.plugin].slice(-60) }); offerTheme(m.theme); }
   }
   async function useTheme(t) { const r = await api.mods('theme', t); if (!r.ok) return toast(r.error, true); S().settings = await api.getSettings(); CG.themes.addMod(r.v); CG.themes.pick('x:' + r.v.id); toast('Đã dùng theme của mod ' + t.plugin + '.'); }
-  function offerTheme(t) { const m = CG.modal('Mod vừa cắm có theme riêng', h('p', { class: 'modal-text', text: `Mod “${t.plugin}” đặt theme “${t.name}”${t.svg ? ' kèm cảnh nền' : ''}. Dùng theme này cho cả app? Lúc khác vẫn đổi được trong Kho theme, mục Từ mod.` }), [h('button', { class: 'btn', text: 'Để sau', onclick: () => m.close() }), h('button', { class: 'btn primary', text: 'Dùng theme này', onclick: () => { m.close(); useTheme(t); } })]); }
+  function offerTheme(t) { const m = CG.modal('Mod vừa cài có theme riêng', h('p', { class: 'modal-text', text: `Mod “${t.plugin}” đặt theme “${t.name}”${t.svg ? ' kèm cảnh nền' : ''}. Dùng theme này cho cả app? Lúc khác vẫn đổi được trong Kho theme, mục Từ mod.` }), [h('button', { class: 'btn', text: 'Để sau', onclick: () => m.close() }), h('button', { class: 'btn primary', text: 'Dùng theme này', onclick: () => { m.close(); useTheme(t); } })]); }
 
   // bật / tắt ổ cắm: phiên đang chạy gắn / tháo ngay
   async function setOn(v) { await CG.saveSettings({ modSocket: !!v }); for (const c of S().convs.values()) { if (!v) await detach(c); else if (await api.running(c.key)) attach(c); } draw(); }

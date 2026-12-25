@@ -205,7 +205,7 @@ contextBridge.exposeInMainWorld('api', {
   claudeSettings: inv('claude:settings'),
   writePermissions: inv('claude:writePermissions'),
   mcpList: inv('claude:mcp'),
-  mods: (name, ...a) => (/^(fetch|drop|inspect|install|list|toggle|remove|check|search|theme|pickDir)$/.test(name) ? ipcRenderer.invoke('mods:' + name, ...a) : Promise.resolve({ ok: false, error: 'Lệnh lạ' })),
+  mods: (name, ...a) => (/^(fetch|probe|drop|inspect|install|list|toggle|remove|check|search|theme|pickDir)$/.test(name) ? ipcRenderer.invoke('mods:' + name, ...a) : Promise.resolve({ ok: false, error: 'Lệnh lạ' })),
 
   notify: inv('notify'),
   setBusy: (keys) => ipcRenderer.send('busy', keys),
