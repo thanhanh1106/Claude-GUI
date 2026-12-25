@@ -1,6 +1,7 @@
 'use strict';
 // Tệp của session cho điện thoại: tìm tệp Claude nhắc tới, danh sách tệp đã sửa kèm thay đổi, đọc nội dung, chạy demo HTML.
-// CHỈ ĐỌC, chỉ trong: thư mục của session, thư mục có tệp session (và subagent) đã ghi / sửa, và đúng các tệp session đã đọc.
+// CHỈ ĐỌC, chỉ trong: thư mục của session, thư mục có tệp session (và subagent) đã ghi / sửa, đúng các tệp session đã đọc, và đúng các
+// ảnh / PDF / video / âm thanh mà Claude ghi đường dẫn đầy đủ trong câu trả lời (tệp do lệnh tạo ra, vd ảnh chụp màn hình).
 // Demo HTML là mã lạ đối với trang điện thoại: chạy ở gốc mờ (CSP sandbox), lấy tệp bằng mã ngẫu nhiên trong đường dẫn, không đụng được
 // cookie hay API ra lệnh cho Claude.
 const fs = require('fs');
@@ -18,6 +19,18 @@ const kindOf = (p) => { const e = path.extname(p).slice(1).toLowerCase(); return
 // demo chạy trên điện thoại chỉ lấy được loại tệp mà trang web cần, không lấy tệp ẩn hay tệp bí mật; người dùng tự bấm mở thì vẫn xem được
 const SECRET = /^(\..+|.*\.env|env\.(json|txt|ya?ml)|secrets?|credentials?|(.*[-_.])?(secrets?|credentials?|passwords?)([-_.].*)?\.(json|txt|csv|xml|ya?ml)|id_(rsa|dsa|ecdsa|ed25519).*|appsettings.*\.json|service[-_]?account.*\.json|google-services\.json|settings\.local\.json|web\.config|.*\.(pem|key|pfx|p12|keystore|jks|ppk|kdbx|ovpn))$/i;
 const secret = (rel) => rel.split(/[\\/]/).some((s) => SECRET.test(s));
+// đường dẫn đầy đủ tới ảnh, PDF, video, âm thanh trong câu trả lời: `C:\x\a.png`, [ảnh](C:/x/a.png), ![](/c/x/a.png). Không nhận đường dẫn mạng
+const SHOWN = /\.(png|jpe?g|gif|webp|bmp|avif|pdf|mp4|webm|mov|m4v|mp3|wav|ogg|m4a)$/i;
+function shownIn(text) {
+  const out = [];
+  for (const m of String(text || '').matchAll(/`([^`\n]{4,400})`|\]\(<?([^)>\n]{4,400})>?\)/g)) {
+    let p = (m[1] || m[2]).trim(); if (m[2]) { try { p = decodeURIComponent(p); } catch {} }
+    if (WIN) p = p.replace(/^\/(?:mnt\/)?([a-z])\//i, (_, d) => d.toUpperCase() + ':/');
+    if (!SHOWN.test(p) || /^[\\/]{2}/.test(p) || !(WIN ? /^[a-z]:[\\/]/i : /^\//).test(p) || p.slice(2).includes(':')) continue;
+    p = path.resolve(p); if (!secret(p)) out.push(p);
+  }
+  return out;
+}
 const cleanName = (n) => { n = path.basename(String(n || '').replace(/\\/g, '/')).replace(/[\u0000-\u001f<>:"/\\|?*]/g, '_').replace(/^\.+/, '').replace(/[. ]+$/, '').slice(-90) || 'tep'; return /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(n) ? '_' + n : n; };
 const SANDBOX = 'sandbox allow-scripts allow-modals allow-forms allow-pointer-lock';
 
@@ -89,8 +102,9 @@ module.exports = (D) => {
   // Tệp session đã đụng tới: đọc dần nhật ký, chỉ đọc phần mới thêm
   // =====================================================================
   const SC = new Map(); // sid -> { logs: Map(tệp -> { size, rem, pend }), files, dirs, edits, run }
-  const blank = () => ({ logs: new Map(), files: new Map(), dirs: new Set(), edits: new Map() });
+  const blank = () => ({ logs: new Map(), files: new Map(), shown: new Map(), dirs: new Set(), edits: new Map() });
   function oneLine(s, L, l) {
+    if (/"type":\s*"assistant"/.test(l) && /"type":\s*"text"/.test(l) && !/"isSidechain":\s*true/.test(l)) { let m; try { m = JSON.parse(l); } catch {} if (m && m.type === 'assistant') for (const b of (m.message && Array.isArray(m.message.content) ? m.message.content : [])) if (b && b.type === 'text') for (const p of shownIn(b.text)) s.shown.set(wkey(p), p); }
     if (l.includes('"tool_use"') && (l.includes('"file_path"') || l.includes('"notebook_path"'))) {
       let m; try { m = JSON.parse(l); } catch { return; }
       for (const b of m && m.message && Array.isArray(m.message.content) ? m.message.content : []) {
@@ -144,7 +158,7 @@ module.exports = (D) => {
   }
 
   // ---- phạm vi được xem ----
-  const inScope = (s, p) => { const k = wkey(path.resolve(p)); if (s.files.has(k)) return true; if (s.cwd && !broad(s.cwd) && underDir(k, wkey(s.cwd))) return true; for (const d of s.dirs) if (underDir(k, d)) return true; return false; };
+  const inScope = (s, p) => { const k = wkey(path.resolve(p)); if (s.files.has(k) || s.shown.has(k)) return true; if (s.cwd && !broad(s.cwd) && underDir(k, wkey(s.cwd))) return true; for (const d of s.dirs) if (underDir(k, d)) return true; return false; };
   // đường dẫn thật (theo junction / symlink, tên 8.3, dấu chấm cuối) cũng phải nằm trong phạm vi
   function real(s, p) {
     if (!inScope(s, p)) return null; let r; try { r = fs.realpathSync.native(p); } catch { return null; }
@@ -152,15 +166,16 @@ module.exports = (D) => {
     for (const d of [s.cwd && !broad(s.cwd) ? s.cwd : '', ...s.dirs]) if (d && underDir(wkey(path.resolve(p)), wkey(d))) { try { const rd = fs.realpathSync.native(d); if (!broad(rd) && underDir(wkey(r), wkey(rd))) return r; } catch {} } // chính thư mục dự án là junction
     return null;
   }
+  const OUT = 'Tệp này nằm ngoài thư mục của session. Ở ngoài đó, điện thoại chỉ mở được tệp Claude đã đọc hoặc sửa, và ảnh, PDF, video Claude ghi đường dẫn đầy đủ trong câu trả lời.';
   const odd = (p) => /[\0]/.test(p) || p.replace(/^[a-z]:/i, '').includes(':'); // luồng phụ NTFS (tệp::$DATA)
   async function find(s, raw) {
     const p = String(raw || '').slice(0, 2000).trim(); if (!p) throw err('Thiếu tên tệp');
     let dec = p; try { dec = decodeURIComponent(p); } catch {}
-    for (const x of [p, dec]) { const y = x.replace(/^["'`<([\s]+/, ''); if (/^file:/i.test(y) || (/^[\\/]{2}/.test(y) && !inScope(s, y))) throw err('Tệp nằm ngoài thư mục của session nên không mở được trên điện thoại.', 403); } // không để máy tính tự nối tới máy lạ
-    const r = await D.resolve(s.cwd, p, [...s.files.values()]);
+    for (const x of [p, dec]) { const y = x.replace(/^["'`<([\s]+/, ''); if (/^file:/i.test(y) || (/^[\\/]{2}/.test(y) && !inScope(s, y))) throw err(OUT, 403); } // không để máy tính tự nối tới máy lạ
+    const r = await D.resolve(s.cwd, p, [...s.shown.values(), ...s.files.values()]);
     if (!r || !r.ok) throw err('Không thấy tệp này trên máy tính.', 404);
     if (odd(r.path)) throw err('Đường dẫn không hợp lệ');
-    const f = real(s, r.path); if (!f) throw err('Tệp nằm ngoài thư mục của session nên không mở được trên điện thoại.', 403);
+    const f = real(s, r.path); if (!f) throw err(OUT, 403);
     if (r.isDir) throw err('Đây là thư mục, chưa mở được trên điện thoại.');
     return { p: f, line: r.line || 0 };
   }
@@ -288,4 +303,4 @@ module.exports = (D) => {
 
   return { info, many, list, diff, serve, raw, shot, upload, takeUp, tidy, drop: (dev) => { for (const r of LIVE.get(dev) || []) r.destroy(); LIVE.delete(dev); for (const [k, t] of TK) if (t.dev === dev) TK.delete(k); for (const [k, x] of UP) if (x.dev === dev) UP.delete(k); }, _scan: scan };
 };
-Object.assign(module.exports, { kindOf, countOf, inject, secret, cleanName, INJECT });
+Object.assign(module.exports, { shownIn, kindOf, countOf, inject, secret, cleanName, INJECT });

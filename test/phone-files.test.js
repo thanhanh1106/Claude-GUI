@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const make = require('../src/phone-main.js');
-const { countOf, inject, secret, cleanName, kindOf } = require('../src/phone-files.js');
+const { countOf, inject, secret, cleanName, kindOf, shownIn } = require('../src/phone-files.js');
 const SID = '00000000-0000-4000-8000-000000000001', SID2 = '00000000-0000-4000-8000-000000000002';
 const MIME = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', svg: 'image/svg+xml', pdf: 'application/pdf', md: 'text/plain', txt: 'text/plain', mp4: 'video/mp4' };
 
@@ -69,6 +69,20 @@ using('chỉ mở được tệp trong phạm vi của session', async (W) => {
   assert.strictEqual((await W.get(`/api/file?sid=${SID2}&p=${encodeURIComponent(W.P('du-an/demo.html'))}`)).st, 403, 'session khác');
   for (const p of ['file:////may-la/share/x.html', 'file%3A////may-la/share/x.html', 'FILE://may-la/x', '`file:////may-la/x`']) assert.strictEqual((await W.file(p)).st, 403, p);
   if (process.platform === 'win32') for (const p of ['\\\\may-la\\share\\x.html', '//may-la/share/x.html', '%5C%5Cmay-la%5Cshare%5Cx', '\\\\?\\C:\\Windows\\win.ini']) assert.strictEqual((await W.file(p)).st, 403, p);
+});
+using('ảnh, PDF Claude ghi đường dẫn đầy đủ trong câu trả lời thì mở được, dù do lệnh tạo ra', async (W) => {
+  const A = W.put('chup/a.png', Buffer.from('89504e470d0a1a0a', 'hex')), B = W.put('chup/b.png', 'x'), C = W.put('chup/c.txt', 'chu'), D = W.put('chup/d.pdf', '%PDF-1.4'), E = W.put('chup/.env/e.png', 'x'), F = W.put('chup/f.png', 'x');
+  const noi = (type, text, o = {}) => fs.appendFileSync(W.log, JSON.stringify({ type, ...o, message: { content: [{ type: 'text', text }] } }) + '\n');
+  assert.strictEqual((await W.file(A)).st, 403, 'chưa nhắc tới');
+  noi('user', 'xem `' + B + '`'); noi('assistant', 'xem `' + F + '`', { isSidechain: true }); noi('assistant', `Ảnh \`${A}\`, chữ \`${C}\`, [báo cáo](${D.replace(/\\/g, '/')}), \`${E}\``);
+  assert.strictEqual((await W.file(A)).j.k, 'img'); assert.strictEqual((await W.file('a.png')).j.k, 'img', 'lần sau chỉ ghi tên'); assert.strictEqual((await W.file(D)).j.k, 'pdf');
+  assert.strictEqual((await W.get(`/api/raw?sid=${SID}&p=${encodeURIComponent(A)}`)).st, 200);
+  for (const p of [B, C, E, F]) assert.strictEqual((await W.file(p)).st, 403, p);
+  if (process.platform === 'win32') { assert.deepStrictEqual(shownIn('`/c/x/a.png`'), ['C:\\x\\a.png']); assert.deepStrictEqual(shownIn('`\\\\may-la\\s\\a.png` `//may/s/a.png` `a.png` `C:\\x\\a.txt:b.png`'), []); }
+});
+using('ảnh nhắc tới là đường tắt sang tệp khác thì không theo', async (W) => {
+  fs.symlinkSync(W.P('ngoai'), W.P('tat2'), 'junction'); W.put('ngoai/rieng.png', 'x'); const p = path.join(W.P('tat2'), 'rieng.png');
+  fs.appendFileSync(W.log, JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: '`' + p + '`' }] } }) + '\n'); assert.strictEqual((await W.file(p)).st, 403);
 });
 using('đường tắt (junction) trỏ ra ngoài thì không theo', async (W) => {
   fs.symlinkSync(W.P('ngoai'), W.P('du-an/tat'), 'junction');

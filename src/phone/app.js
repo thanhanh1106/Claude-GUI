@@ -305,7 +305,10 @@
   }
   function links() {
     const X = C;
-    for (const c of X.ms.querySelectorAll('code[data-f]')) { const f = X.fi.get(c.dataset.f); if (f) c.replaceWith(h('button', { class: 'fl', text: c.textContent, onclick: () => VW.open(f.p + (f.line ? ':' + f.line : '')) })); }
+    for (const c of X.ms.querySelectorAll('code[data-f]')) { const f = X.fi.get(c.dataset.f); if (f) c.replaceWith(h('button', { class: 'fl', text: c.textContent, onclick: () => VW.open(f.p + (f.line ? ':' + f.line : '')) }));
+      // không mở được mà ghi đường dẫn đầy đủ, hoặc là ảnh / PDF / video: bấm vào thì nói lý do (nhật ký vừa ghi xong thì lần bấm này mở được luôn)
+      else if (f === null && !c.onclick && (/^(?:[a-z]:)?[\\/]/i.test(c.dataset.f) || /\.(png|jpe?g|gif|webp|bmp|avif|pdf|mp4|webm|mov|m4v|mp3|wav|ogg|m4a)$/i.test(c.dataset.f))) { const p = c.dataset.f; c.classList.add('no'); c.setAttribute('role', 'button'); c.tabIndex = 0; c.onclick = () => VW.open(p); }
+    }
     const rk = { html: 0, pdf: 1, md: 2, img: 3, vid: 4, aud: 5, code: 6 };
     for (const [slot, turn] of X.ends || []) {
       const by = new Map(); for (const [p, wr, d] of turn) { const f = X.fi.get(p); if (!f) continue; const k = f.p.toLowerCase(), o = by.get(k) || { f: { ...f, add: 0, del: 0 }, wr: 0 }; if (wr) { o.wr = 1; o.f.add += d[0]; o.f.del += d[1]; } by.set(k, o); }
