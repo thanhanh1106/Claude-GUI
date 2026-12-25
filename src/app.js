@@ -2890,16 +2890,20 @@
   async function renameSession(id, current) {
     const conv = [...S.convs.values()].find((c) => c.sid === id);
     const title = await promptDialog('Đổi tên session', current || (conv && conv.title) || '', 'Tên session');
-    if (!title) return;
+    if (title) await renameTo(id, title);
+  }
+  async function renameTo(id, title) {
+    const conv = [...S.convs.values()].find((c) => c.sid === id);
     if (!conv || conv.persisted) {
       const ok = await api.renameSession(id, title);
-      if (!ok && !conv) return toast('Không tìm thấy tệp session để đổi tên.', true);
+      if (!ok && !conv) { toast('Không tìm thấy tệp session để đổi tên.', true); return false; }
     }
     if (conv) conv.title = title;
     const d = S.all.find((x) => x.id === id);
     if (d) d.title = title;
     updateTitlebar();
     renderSidebar();
+    return true;
   }
   async function archiveSession(id, on) {
     const set = new Set(S.settings.archived || []);
@@ -3867,6 +3871,9 @@
       return [...S.convs.values()].find((x) => x.sid === sid) || null;
     },
     convs: () => [...S.convs.values()],
+    // đổi quyền cho đúng một phiên (từ điện thoại): không đổi mặc định của thư mục
+    setModeOf: (c, mode) => { c.mode = mode; api.running(c.key).then((r) => { if (r) c.control({ subtype: 'set_permission_mode', mode }); }); if (c === S.active) updateComposer(); },
+    modelLabel, modelInfo, defaultEffort, modeFor, allCommands, renameTo,
     rawConv: (o) => new Conv(o), applyPref, sessPrefOf: (sid) => sessPrefs()[sid] || null,
     reloadChild: (c) => reloadChild(c),
     archiveSession: (id, on) => archiveSession(id, on),

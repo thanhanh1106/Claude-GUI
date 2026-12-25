@@ -3983,6 +3983,25 @@ let MODS = null; // ổ cắm mod (src/mods-main.js)
 let PHTS = {}; // Tailscale của máy này (tên máy hợp lệ cho trang điện thoại)
 let FIND = null; // tìm trong nội dung chat (src/search-main.js)
 let PH = null; // Claude GUI trên điện thoại (src/phone-main.js)
+// Chụp lại màn demo mà điện thoại đang xem (để gửi kèm góp ý). Trang là bản tĩnh do điện thoại gửi: CSP chặn mọi script, cửa sổ ẩn dùng
+// phiên riêng không có cookie, chỉ lấy tệp qua đúng mã /v/ của trang đó và ảnh / font https.
+async function phShot(url, w, h) {
+  const root = url.slice(0, url.indexOf('/', url.indexOf('/v/') + 3) + 1);
+  const bw = new BrowserWindow({ show: false, frame: false, skipTaskbar: true, width: w, height: h, webPreferences: { offscreen: true, partition: 'ph-shot', sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, webgl: false } });
+  const wc = bw.webContents, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  try {
+    wc.setAudioMuted(true); wc.setWindowOpenHandler(() => ({ action: 'deny' })); wc.on('will-navigate', (e) => e.preventDefault());
+    wc.session.setPermissionRequestHandler((_w, _p, cb) => cb(false)); wc.session.setPermissionCheckHandler(() => false);
+    wc.session.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !(/^(data|blob|https):/.test(d.url) || d.url.startsWith(root)) }));
+    const d = wc.debugger; await wc.loadURL('about:blank').catch(() => {}); d.attach('1.3');
+    await d.sendCommand('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: Math.min(2, 1600 / Math.max(w, h)), mobile: false }); await d.sendCommand('Emulation.setScrollbarsHidden', { hidden: true });
+    await Promise.race([wc.loadURL(url), wait(9000)]);
+    await wc.executeJavaScriptInIsolatedWorld(997, [{ code: "document.querySelectorAll('[data-cgs]').forEach((e) => { const [x, y] = e.dataset.cgs.split(',').map(Number); if (e === document.documentElement) scrollTo(x, y); else { e.scrollLeft = x; e.scrollTop = y; } }); 1" }]);
+    await wait(180); wc.invalidate();
+    const r = await Promise.race([d.sendCommand('Page.captureScreenshot', { format: 'jpeg', quality: 80 }), wait(9000).then(() => { throw new Error('Không chụp được màn này'); })]);
+    return r.data;
+  } finally { if (!bw.isDestroyed()) bw.destroy(); }
+}
 let PV = null; // Claude tự thao tác trang web đang làm (src/pv-main.js)
 function registerIpc() {
   MODS = require('./src/mods-main.js')({ ipcMain, app, net, dialog, getWin: () => win, run, runCli, getSettings: () => settings, patchSettings: (p) => { settings = { ...settings, ...p }; saveSettings(); } });
@@ -4129,7 +4148,9 @@ function registerIpc() {
     tail: (sid) => { rsFileOf(sid); return loadSessionTail(sid, null); }, chunk: (sid, off, end) => { rsFileOf(sid); return historyChunk(sid, null, off, end); },
     subs: (sid, sub, on) => { if (on) { if (!rsSubs.has(sid)) rsSubs.set(sid, new Set()); rsSubs.get(sid).add(sub); } else if (rsSubs.has(sid)) rsSubs.get(sid).delete(sub); rsLive(); },
     names: () => [os.hostname(), PHTS.dns, String(PHTS.dns || '').split('.')[0]], tsIp: () => lanAddrs().find((a) => /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a)) || '', version: app.getVersion(), dev: isDev,
-    dir: path.join(__dirname, 'src', 'phone'), nm: path.join(__dirname, 'node_modules'), assets: path.join(__dirname, 'assets') });
+    dir: path.join(__dirname, 'src', 'phone'), nm: path.join(__dirname, 'node_modules'), assets: path.join(__dirname, 'assets'), find: (q) => FIND.search(q, 20, 1),
+    files: { sess: (sid) => { const file = rsFileOf(sid); if (!file) return null; let cwd = ''; try { cwd = (sessionMeta(file, fs.statSync(file)) || {}).cwd || ''; } catch {} return { file, cwd }; }, resolve: resolveFile, mime: MIME, staticCsp: STATIC_CSP, mayRun: (f, cwd) => PV.mayRun(f, cwd), home: os.homedir(),
+      thumb: (p, w) => { try { const im = nativeImage.createFromPath(p), s = im.getSize(); return s.width > w ? im.resize({ width: w, quality: 'good' }).toJPEG(78) : null; } catch { return null; } }, shot: phShot, upDir: path.join(app.getPath('userData'), 'phone-files') } });
   const phInfo = async () => { const t = await rsTailscale(); PHTS = t; return { ...PH.info(), host: os.hostname(), tailscale: t, lans: lanAddrs().filter((a) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a)), guide: await previewUrl(path.join(__dirname, 'assets', 'huong-dan', 'index.html')).catch(() => '') }; }; // mở được cả khi tính năng đang tắt
   ipcMain.handle('ph:info', phInfo);
   ipcMain.handle('ph:apply', () => { PH.apply(); return true; });

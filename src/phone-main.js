@@ -8,9 +8,11 @@ const os = require('os');
 const http = require('http');
 const zlib = require('zlib');
 const crypto = require('crypto');
+const { countOf } = require('./phone-files.js');
 
 const PORT = 8768;
 const PLAN_OK = new Set(['approve', 'apply', 'applyRun', 'arbApply']); // duyệt Plan = cho nhiều task tự chạy → theo chung công tắc duyệt quyền
+const MODE_OK = new Set(['default', 'plan']); // tắt duyệt từ điện thoại thì cũng không được nới quyền của session từ điện thoại
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // bỏ I, L, O, 0, 1 cho dễ gõ
 const sha = (t) => crypto.createHash('sha256').update(String(t || '')).digest('hex');
 const cutS = (s, n) => { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) + '…' : s; };
@@ -42,9 +44,10 @@ function userText(t) {
 }
 // vài trường đủ để ghi "đang làm gì", không gửi cả tệp qua mạng
 const KEYS = ['description', 'command', 'file_path', 'notebook_path', 'path', 'pattern', 'query', 'url', 'prompt', 'skill', 'subject', 'title'];
-function toolInput(inp) {
+function toolInput(inp, name) {
   const o = {};
-  for (const k of KEYS) if (inp && typeof inp[k] === 'string') o[k] = cutS(inp[k], k === 'command' || k === 'prompt' ? 1500 : 300);
+  for (const k of KEYS) if (inp && typeof inp[k] === 'string') o[k] = cutS(inp[k], k === 'command' || k === 'prompt' ? 1500 : /_path$/.test(k) ? 1000 : 300);
+  if (inp && /^(Write|Edit|MultiEdit|NotebookEdit)$/.test(name || '')) o.d = countOf(name, inp); // số dòng thêm, bớt
   if (inp && typeof inp.old_string === 'string') { o.old = cutS(inp.old_string, 1500); o.neu = cutS(inp.new_string, 1500); }
   if (inp && typeof inp.content === 'string') o.content = cutS(inp.content, 1500);
   if (inp && Array.isArray(inp.todos)) o.todos = inp.todos.slice(0, 40).map((t) => ({ s: t.status, t: cutS(t.content, 200) }));
@@ -60,7 +63,7 @@ function itemsOf(m) {
   if (m.type === 'assistant') {
     (Array.isArray(c) ? c : [{ type: 'text', text: String(c || '') }]).forEach((b, i) => {
       if (b.type === 'text' && b.text && b.text.trim() && b.text.trim() !== '(no content)') out.push({ k: 'a', id: id + ':' + i, t, x: b.text });
-      else if (b.type === 'tool_use' || b.type === 'server_tool_use') out.push({ k: 't', id: b.id, n: b.name, i: toolInput(b.input) });
+      else if (b.type === 'tool_use' || b.type === 'server_tool_use') out.push({ k: 't', id: b.id, n: b.name, i: toolInput(b.input, b.name) });
     });
   } else if (m.type === 'user') {
     if (typeof c === 'string') { const x = userText(c); if (x) out.push({ k: 'u', id, t, x }); return out; }
@@ -92,8 +95,9 @@ function liveOf(m) {
 }
 
 module.exports = (D) => {
-  // D: { settings(), save(patch), ask(op, data, ms), notify(kind, data), tail, chunk, subs, live, names(), tsIp(), version, dir, nm, assets }
+  // D: { settings(), save(patch), ask(op, data, ms), notify(kind, data), tail, chunk, subs, live, names(), tsIp(), version, dir, nm, assets, find(q), files: xem phone-files.js }
   let srvs = [], err = '', timer = null, code = null;
+  const FX = D.files ? require('./phone-files.js')(D.files) : null; // tệp của session
   const S = () => D.settings();
   const port = () => +S().phPort || PORT;
   const devs = () => S().phDevs || {};
@@ -130,24 +134,26 @@ module.exports = (D) => {
     for (const [id, d] of Object.entries(devs())) if (d.hash === hs) return { id, ...d };
     return null;
   }
-  function drop(id) { for (const c of [...conns]) if (c.id === id) { sendTo(c, { k: 'bye' }); try { c.out.end(); } catch {} } } // out: luồng nén phải đẩy hết rồi mới đóng
+  function drop(id) { if (FX) FX.drop(id); for (const c of [...conns]) if (c.id === id) { sendTo(c, { k: 'bye' }); try { c.out.end(); } catch {} } } // out: luồng nén phải đẩy hết rồi mới đóng
   function remove(id) { const a = { ...devs() }; delete a[id]; D.save({ phDevs: a }); drop(id); }
 
   // ---- tệp tĩnh ----
-  const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png', json: 'application/manifest+json; charset=utf-8', jpg: 'image/jpeg' };
-  const FILES = { '/': ['dir', 'index.html'], '/app.js': ['dir', 'app.js'], '/app.css': ['dir', 'app.css'], '/manifest.json': ['dir', 'manifest.json'], '/icon.png': ['assets', 'icon-256.png'],
+  const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png', json: 'application/manifest+json; charset=utf-8', jpg: 'image/jpeg', mjs: 'text/javascript; charset=utf-8' };
+  const FILES = { '/': ['dir', 'index.html'], '/app.js': ['dir', 'app.js'], '/viewer.js': ['dir', 'viewer.js'], '/app.css': ['dir', 'app.css'], '/manifest.json': ['dir', 'manifest.json'], '/icon.png': ['assets', 'icon-256.png'],
     '/marked.js': ['nm', 'marked/lib/marked.umd.js'], '/purify.js': ['nm', 'dompurify/dist/purify.min.js'], '/huong-dan/': ['assets', 'huong-dan/index.html'] };
-  const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+  const CSP = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; font-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
   const cache = new Map();
   function file(p) {
     const guide = /^\/huong-dan\/([\w-]+\.(?:jpg|png))$/.exec(p);
-    const f = guide ? ['assets', 'huong-dan/' + guide[1]] : FILES[p];
+    const pj = /^\/pdfjs\/((?:cmaps|fonts|wasm)\/)?([\w.-]+\.(?:mjs|js|bcmap|pfb|ttf))$/.exec(p); // trình đọc PDF
+    const f = guide ? ['assets', 'huong-dan/' + guide[1]] : pj && !pj[2].startsWith('.') ? ['dir', 'pdfjs/' + (pj[1] || '') + pj[2]] : FILES[p];
     if (!f) return null;
     if (cache.has(p) && !D.dev) return cache.get(p);
-    try { const buf = fs.readFileSync(path.join(D[f[0]], f[1])); const r = { buf, gz: /\.(png|jpg)$/.test(f[1]) ? null : zlib.gzipSync(buf, { level: 7 }), type: TYPES[f[1].split('.').pop()], tag: '"' + sha(buf).slice(0, 20) + '"' }; cache.set(p, r); return r; } catch { return null; }
+    try { const buf = fs.readFileSync(path.join(D[f[0]], f[1])); const r = { buf, gz: /\.(png|jpg)$/.test(f[1]) ? null : zlib.gzipSync(buf, { level: 7 }), type: TYPES[f[1].split('.').pop()] || 'application/octet-stream', tag: '"' + sha(buf).slice(0, 20) + '"' }; cache.set(p, r); return r; } catch { return null; }
   }
   const body = (req, max) => new Promise((ok, no) => { let n = 0; const a = []; req.on('data', (c) => { n += c.length; if (n > max) { no(Object.assign(new Error('Ảnh hoặc tin quá lớn'), { code: 413 })); req.destroy(); } else a.push(c); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(a).toString('utf8') || '{}')); } catch { no(Object.assign(new Error('Dữ liệu gửi lên bị hỏng'), { code: 400 })); } }); req.on('error', no); });
   const SID = /^[0-9a-f-]{36}$/i;
+  const sameOrigin = (req) => { const o = req.headers.origin; if (!o) return true; try { return new URL(o).host === req.headers.host; } catch { return false; } };
   const sendTo = (c, o) => { try { c.out.write('data: ' + JSON.stringify(o) + '\n\n'); } catch {} };
 
   async function handle(req, res) {
@@ -159,6 +165,7 @@ module.exports = (D) => {
       if (!ipOk(ip, S().phLan)) { res.writeHead(403, base); return res.end(); }
       if (!hostOk(req.headers.host, D.names())) return json(421, { error: 'Địa chỉ không đúng' });
       const u = new URL(req.url, 'http://x'), p = u.pathname;
+      if (p.startsWith('/v/') && FX) return await FX.serve(req, res, u, (id) => !!devs()[id]); // demo và tệp đang mở: vào bằng mã trong đường dẫn, không dùng cookie
       if ((req.method === 'GET' || req.method === 'HEAD') && !p.startsWith('/api/')) {
         if (p === '/huong-dan') { res.writeHead(302, { ...base, Location: '/huong-dan/' }); return res.end(); } // ảnh trong trang dùng đường dẫn tương đối
         const f = file(p); if (!f) { res.writeHead(404, base); return res.end(); }
@@ -168,9 +175,9 @@ module.exports = (D) => {
         res.writeHead(200, h); return res.end(req.method === 'HEAD' ? undefined : b);
       }
       if (req.method === 'POST') { // trang khác không gửi được thẻ x-cg nếu không qua kiểm tra nguồn; kiểm thêm Origin cho chắc
-        const o = req.headers.origin; let same = !o; try { same = same || new URL(o).host === req.headers.host; } catch {}
-        if (req.headers['x-cg'] !== '1' || !same) return json(403, { error: 'Yêu cầu không hợp lệ' });
+        if (req.headers['x-cg'] !== '1' || !sameOrigin(req)) return json(403, { error: 'Yêu cầu không hợp lệ' });
       } else if (req.method !== 'GET') return json(405, { error: 'Không hỗ trợ' });
+      else if (!sameOrigin(req) || /^(cross-site|same-site)$/.test(String(req.headers['sec-fetch-site'] || ''))) return json(403, { error: 'Yêu cầu không hợp lệ' }); // demo chạy trong khung (gốc mờ) không đọc được API
       if (p === '/api/pair' && req.method === 'POST') {
         const r = pair(await body(req, 4000), ip);
         return r.key ? json(200, { ok: true, name: r.name, host: os.hostname() }, { 'Set-Cookie': `cgph=${r.key}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${180 * 86400}` }) : json(r.code, { error: r.error });
@@ -206,16 +213,28 @@ module.exports = (D) => {
           const r = await D.chunk(q('sid'), +q('offset') || 0, q('end') ? +q('end') : Infinity);
           return json(200, { items: (r.entries || []).flatMap(itemsOf), end: r.start || 0 });
         }
+        if (p === '/api/cmds') { const v = await D.ask('cmds', { sid: SID.test(q('sid')) ? q('sid') : '' }, 10000); return json(v.ok ? 200 : 400, v); }
+        if (p === '/api/find') { const v = D.find ? await D.find(q('q').slice(0, 200)) : { groups: [] }; const r = await D.ask('find', { q: q('q').slice(0, 200), hits: (v.groups || []).map((g) => ({ sid: g.sid, n: g.n, hit: (g.hits || [])[0] || null })) }, 10000); return json(r.ok ? 200 : 400, { ...r, off: !!v.off }); }
+        if (/^\/api\/(file|files|diff|raw)$/.test(p) && FX) {
+          if (!SID.test(q('sid'))) return json(400, { error: 'Thiếu session' });
+          if (p === '/api/raw') return await FX.raw(req, res, q('sid'), q('p'), +q('w') || 0);
+          return json(200, p === '/api/file' ? await FX.info(dev.id, q('sid'), q('p'), { run: q('run') === '1', src: q('src') === '1' }) : p === '/api/files' ? await FX.list(q('sid')) : await FX.diff(q('sid'), q('p')));
+        }
         return json(404, { error: 'Không có' });
       }
-      const OPS = { '/api/send': 'send', '/api/new': 'new', '/api/perm': 'perm', '/api/stop': 'stop', '/api/plan': 'plan', '/api/seen': 'seen' };
+      const OPS = { '/api/send': 'send', '/api/new': 'new', '/api/perm': 'perm', '/api/stop': 'stop', '/api/plan': 'plan', '/api/seen': 'seen', '/api/pref': 'pref', '/api/rename': 'rename' };
       if (p === '/api/leave') { remove(dev.id); D.notify('left', { name: dev.name }); return json(200, { ok: true }, { 'Set-Cookie': 'cgph=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0' }); }
+      if (FX && p === '/api/up') return json(200, await FX.upload(dev.id, q('n'), req));
+      if (FX && p === '/api/shot') return json(200, await FX.shot(dev.id, req.socket.localPort, await body(req, 24e6)));
+      if (FX && p === '/api/files') { const b = await body(req, 200e3); return SID.test(b.sid) ? json(200, await FX.many(b.sid, b.ps)) : json(400, { error: 'Thiếu session' }); }
       if (!OPS[p]) return json(404, { error: 'Không có' });
       const b = await body(req, 9e6);
       if (p === '/api/perm' && S().phPerm === false) return json(403, { error: 'Máy tính đang đặt: chỉ duyệt quyền tại máy tính.' });
       if (p === '/api/plan' && S().phPerm === false && PLAN_OK.has(String(b.act))) return json(403, { error: 'Máy tính đang đặt: chỉ duyệt Plan tại máy tính.' });
+      if ((p === '/api/pref' || p === '/api/new') && b.mode != null && S().phPerm === false && !MODE_OK.has(String(b.mode))) return json(403, { error: 'Máy tính đang đặt: chỉ nới quyền tại máy tính.' });
       if (b.sid != null && !SID.test(b.sid)) return json(400, { error: 'Session không đúng' });
-      const v = await D.ask(OPS[p], { ...b, from: dev.name, dev: dev.id }, 45000);
+      const files = FX && b.files ? FX.takeUp(dev.id, b.files) : [];
+      const v = await D.ask(OPS[p], { ...b, files, from: dev.name, dev: dev.id }, 45000);
       return json(v.ok ? 200 : 400, v.ok ? v : { error: v.error || 'Không làm được' });
     } catch (e) { try { if (!res.headersSent) json(e.code >= 400 && e.code < 600 ? e.code : 500, { error: e.message }); else res.end(); } catch {} }
   }
@@ -227,6 +246,7 @@ module.exports = (D) => {
   function stop() { for (const s of srvs) { try { s.srv.close(); } catch {} } srvs = []; for (const c of [...conns]) { try { c.res.destroy(); } catch {} } conns.clear(); }
   function apply() {
     clearInterval(timer);
+    if (FX && S().phOn) FX.tidy();
     if (!S().phOn) { if (srvs.length) { stop(); count(); } err = ''; home = null; return; }
     const W = want(), pt = port();
     for (const s of [...srvs]) if (!W.includes(s.addr) || s.port !== pt) { try { s.srv.close(); s.srv.closeAllConnections(); } catch {} srvs.splice(srvs.indexOf(s), 1); }
@@ -247,7 +267,7 @@ module.exports = (D) => {
     info: () => ({ on: srvs.some((s) => s.srv.listening), want: !!S().phOn, lan: !!S().phLan, perm: S().phPerm !== false, port: port(), error: err, at: srvs.filter((s) => s.srv.listening).map((s) => s.addr), code: codeInfo(),
       devs: Object.entries(devs()).map(([id, d]) => ({ id, name: d.name, t: d.t, last: seen.get(id) || d.last || 0, live: [...conns].some((c) => c.id === id) })) }),
     flushSeen() { const a = { ...devs() }; let ch = false; for (const [id, t] of seen) if (a[id] && t - (a[id].last || 0) > 60e3) { a[id] = { ...a[id], last: t }; ch = true; } if (ch) D.save({ phDevs: a }); },
-    _pair: pair, _handle: handle,
+    _pair: pair, _handle: handle, _fx: FX,
   };
 };
 Object.assign(module.exports, { itemsOf, liveOf, userText, ipOk, hostOk, PORT });

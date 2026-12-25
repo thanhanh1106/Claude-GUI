@@ -4,7 +4,7 @@
 (() => {
   const api = window.api;
   const CG = window.CG;
-  const { h, svg, icon, toast, basename, permTitle, suggestionLabel, confirmDialog } = CG;
+  const { h, svg, icon, toast, basename, permTitle, suggestionLabel, confirmDialog, MODES, EFFORTS } = CG;
   const S = () => CG.S;
   const A = () => CG.app;
   const cut = (s, n) => { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) + '…' : s; };
@@ -29,13 +29,26 @@
     if (sg.length) o.always = suggestionLabel(sg);
     return o;
   }
+  // ---- model, effort, quyền ----
+  const modesOk = () => { const st = S().settings || {}; return MODES.filter((m) => !m.danger || st.allowBypass); };
+  const eff = (m, e) => e || A().defaultEffort(m);
+  // danh sách cho điện thoại chọn
+  function options() {
+    const st = S().settings || {}, md = A().models().slice(0, 24).map((m) => ({ v: m.value, n: m.value === 'default' ? 'Mặc định' : cut(m.displayName || m.value, 40), d: cut(m.value === 'default' ? `Theo cài đặt trên máy tính: ${A().modelLabel('default')}` : String(m.description || '').replace(/^.*?·\s*/, ''), 110), e: (A().modelInfo(m.value) || {}).supportedEffortLevels || null, old: /^claude-/.test(m.value) ? 1 : 0 }));
+    return { models: md, modes: modesOk().map((m) => ({ v: m.v, n: m.label, d: m.desc, x: m.danger ? 1 : 0 })), efforts: EFFORTS.map((e) => e.v), m: st.model || 'default', e: eff(st.model || 'default', st.effort) };
+  }
+  const prefOf = (it, c) => { const st = S().settings || {}, pf = c || A().sessPrefOf(it.id) || {}, m = pf.model || st.model || 'default', x = c ? A().ctxPct(c) : 0; return { m, mn: cut(A().modelLabel(m), 40), e: eff(m, pf.effort || (c ? '' : st.effort)), q: modeNow(c, it.cwd), ...(x ? { cx: Math.round(x * 100) } : {}) }; };
+  const modeNow = (c, dir) => { const m = c ? c.mode : A().modeFor(dir); return m === 'bypassPermissions' && !(S().settings || {}).allowBypass ? 'default' : m; };
+  const fresh = new Set(); // session trống mở từ điện thoại, chưa có tin nào
   const waitAsk = (hd) => hd && !['planning', 'check'].includes(hd.kind);
   function home() {
     const st = S().settings || {}, sched = CG.sched && CG.sched.sidMap ? CG.sched.sidMap() : {};
     const its = A().sessionItems(true), top = its.slice(0, 60), ids = new Set(top.map((x) => x.id));
     for (const it of its.slice(60)) if (it.conv && (it.conv.working || it.conv.perms.size) && !ids.has(it.id)) top.push(it);
+    for (const c of A().convs()) if (fresh.has(c.sid)) { if (c.count) fresh.delete(c.sid); else if (!ids.has(c.sid)) top.unshift({ id: c.sid, title: c.title || 'Session mới', cwd: c.cwd, mtime: c.lastActive, conv: c, blank: 1 }); }
     const sess = top.map((it) => {
-      const c = it.conv, m = sched[it.id], o = { id: it.id, ti: cut((m && m.label) || it.title || 'Session mới', 140), dir: it.cwd || '', mt: it.mtime || 0 };
+      const c = it.conv, m = sched[it.id], o = { id: it.id, ti: cut((m && m.label) || it.title || 'Session mới', 140), dir: it.cwd || '', mt: it.mtime || 0, ...prefOf(it, c) };
+      if (it.blank) o.nw = 1;
       if (m) { o.plan = m.plan; o.pid = m.pid; }
       if (c) {
         if (c.busy) { o.st = c.perms.size ? 'wait' : 'run'; o.since = c.turnStart || 0; o.act = cut(c.activity || 'Đang suy nghĩ', 120); } else if (c.working) { o.st = 'bg'; o.act = 'Việc nền đang chạy'; }
@@ -51,7 +64,7 @@
     } catch {}
     const dirs = [], sd = new Set();
     for (const d of [st.lastDir, ...its.map((x) => x.cwd)]) { const k = String(d || '').toLowerCase().replace(/[\\/]+$/, ''); if (!k || sd.has(k) || /[\\/]\.claude-gui[\\/]|[\\/]worktrees?[\\/]/i.test(d)) continue; sd.add(k); dirs.push({ p: d, n: basename(d) }); if (dirs.length >= 14) break; }
-    return { ok: true, host: st.lanName || String((INFO.tailscale && INFO.tailscale.dns) || '').split('.')[0] || INFO.host || '', perm: st.phPerm !== false, sess, plans, dirs, dir: st.lastDir || (dirs[0] && dirs[0].p) || '',
+    return { ok: true, host: st.lanName || String((INFO.tailscale && INFO.tailscale.dns) || '').split('.')[0] || INFO.host || '', perm: st.phPerm !== false, opt: options(), sess, plans, dirs, dir: st.lastDir || (dirs[0] && dirs[0].p) || '',
       lim: ((A().planLimits && A().planLimits()) || []).map((l) => ({ g: l.group, l: l.label, p: Math.round(l.pct), r: l.reset ? new Date(l.reset).getTime() : 0 })) };
   }
 
@@ -62,7 +75,10 @@
   const known = (sid) => A().sessionItems(true).some((x) => x.id === sid);
   function payload(d) {
     const imgs = (Array.isArray(d.imgs) ? d.imgs : []).slice(0, 4).filter((x) => x && /^image\/(jpeg|png|webp|gif)$/.test(x.t) && /^[A-Za-z0-9+/=]+$/.test(x.d || ''));
-    return { text: String(d.text || '').slice(0, 100000).trim(), imgs, blocks: imgs.map((x) => ({ type: 'image', source: { type: 'base64', media_type: x.t, data: x.d } })), urls: imgs.map((x) => `data:${x.t};base64,${x.d}`) };
+    let text = String(d.text || '').slice(0, 100000).trim();
+    // tệp gửi từ điện thoại đã nằm trên máy này (đường dẫn do máy chủ điền, điện thoại không tự ghi được)
+    const files = (Array.isArray(d.files) ? d.files : []).filter((x) => typeof x === 'string').slice(0, 10); if (files.length) text = (text ? text + '\n\n' : '') + 'Tệp đính kèm:\n' + files.map((f) => '- ' + f).join('\n');
+    return { text, imgs, blocks: imgs.map((x) => ({ type: 'image', source: { type: 'base64', media_type: x.t, data: x.d } })), urls: imgs.map((x) => `data:${x.t};base64,${x.d}`) };
   }
   async function sendTo(c, d) {
     const p = payload(d);
@@ -74,21 +90,47 @@
     try { await c.send(p.blocks.length ? [...p.blocks, ...(txt ? [{ type: 'text', text: txt }] : [])] : txt, show, p.urls); } finally { c._rsTag = ''; c._rsVia = ''; }
     return { ok: true, sid: c.sid };
   }
+  // lựa chọn từ điện thoại: chỉ nhận giá trị có trong danh sách của máy này
+  function pref(d, c) {
+    const o = {};
+    if (d.model != null) { const m = A().models().find((x) => x.value === d.model); if (!m) return { error: 'Máy tính không có model này' }; o.model = m.value; }
+    if (d.effort != null) { const sp = (A().modelInfo(o.model || (c && c.model) || 'default') || {}).supportedEffortLevels; if (!EFFORTS.some((e) => e.v === d.effort)) return { error: 'Không rõ mức Effort' }; if (!sp || sp.includes(d.effort)) o.effort = d.effort; }
+    if (d.mode != null) { if (!modesOk().some((m) => m.v === d.mode)) return { error: 'Quyền này chưa được bật trên máy tính' }; if ((S().settings || {}).phPerm === false && !['default', 'plan'].includes(d.mode)) return { error: 'Máy tính đang đặt: chỉ nới quyền tại máy tính.' }; o.mode = d.mode; }
+    return o;
+  }
   const PLAN_ACT = new Set(['toggle', 'run', 'stop', 'missedRun', 'missedSkip', 'approve', 'apply', 'applyRun', 'dropPending', 'resume', 'taskRetry', 'taskSkip', 'taskDone', 'taskCont', 'askPlanner', 'skipCheck', 'recheck', 'designAccept', 'designAnalyze', 'arbApply', 'arbDrop', 'arbCall']);
   async function onReq(d) {
     const op = d.op;
+    if (op === 'cmds') return { ok: true, cmds: A().allCommands().filter((c) => !c.local || c.name === 'autopilot').slice(0, 400).map((c) => ({ n: c.name, d: cut(c.description || '', 140), a: cut(c.argumentHint || '', 60) })) };
     if (op === 'home') { if (!A() || !CG.sched) return { ok: false, error: 'Claude GUI đang mở, chờ vài giây' }; return home(); }
     if (op === 'chat') {
       const it = A().sessionItems(true).find((x) => x.id === d.sid), c = convNow(d.sid);
       if (!it && !c) return { ok: false, error: 'Không còn session này trên máy tính' };
-      return { ok: true, sid: d.sid, title: (c && c.title) || (it && it.title) || '', dir: (c && c.cwd) || (it && it.cwd) || '', busy: !!(c && c.busy), model: c ? c.modelName || '' : '' };
+      return { ok: true, sid: d.sid, title: (c && c.title) || (it && it.title) || '', dir: (c && c.cwd) || (it && it.cwd) || '', busy: !!(c && c.busy), ...prefOf(it || { id: d.sid, cwd: c.cwd }, c) };
+    }
+    // tìm: tên việc (mọi session) rồi tới nội dung chat; chỉ trả session đang có trong danh sách của máy này
+    if (op === 'find') {
+      const all = A().sessionItems(true), by = new Map(all.map((x) => [x.id, x])), q = String(d.q || '').toLowerCase().trim(), row = (it) => ({ id: it.id, ti: cut(it.title || 'Session', 140), dir: it.cwd || '', mt: it.mtime || 0 });
+      const a = q ? all.filter((x) => (x.title || '').toLowerCase().includes(q) || basename(x.cwd || '').toLowerCase().includes(q)).slice(0, 40).map(row) : [], got = new Set(a.map((x) => x.id));
+      return { ok: true, a, b: (d.hits || []).filter((g) => by.has(g.sid) && !got.has(g.sid)).map((g) => ({ ...row(by.get(g.sid)), hit: g.hit, n: g.n })) };
     }
     if (op === 'new') {
       const okDir = home().dirs.find((x) => x.p === d.dir);
       if (!okDir) return { ok: false, error: 'Thư mục này không có trong danh sách của máy tính' };
-      const c = await A().createConv({ cwd: okDir.p }), r = await sendTo(c, d);
+      const pf = pref(d); if (pf.error) return { ok: false, error: pf.error };
+      const p = payload(d), empty = !p.text && !p.imgs.length;
+      // để trống: mở sẵn session, nhắn sau. Đã có session trống ở thư mục đó thì dùng lại, không tạo thêm.
+      const c = (empty && A().convs().find((x) => fresh.has(x.sid) && !x.count && x.cwd === okDir.p)) || (await A().createConv({ cwd: okDir.p }));
+      A().applyPref(c, pf); if (pf.mode) A().setModeOf(c, pf.mode);
+      if (empty) { fresh.add(c.sid); c.lastActive = Date.now(); return { ok: true, sid: c.sid }; }
+      const r = await sendTo(c, d);
       if (r.ok) A().renderSidebar();
       return r;
+    }
+    if (op === 'rename') {
+      const t = String(d.title || '').replace(/\s+/g, ' ').trim().slice(0, 120); if (!t) return { ok: false, error: 'Chưa có tên' };
+      if (!convNow(d.sid) && !known(d.sid)) return { ok: false, error: 'Không còn session này trên máy tính' };
+      return (await A().renameTo(d.sid, t)) ? { ok: true } : { ok: false, error: 'Không đổi tên được session này' };
     }
     if (op === 'plan') {
       if (!PLAN_ACT.has(d.act)) return { ok: false, error: 'Không rõ thao tác' };
@@ -97,10 +139,11 @@
       return v;
     }
     let c = convNow(d.sid);
-    if (op === 'send') {
+    if (op === 'send' || op === 'pref') {
       if (!c) { if (!known(d.sid)) return { ok: false, error: 'Không còn session này trên máy tính' }; c = await A().convFor(d.sid); }
       if (!c) return { ok: false, error: 'Không mở được session này' };
       if (c.child) return { ok: false, error: 'Đây là session con, chỉ xem được' };
+      if (op === 'pref') { const pf = pref(d, c); if (pf.error) return { ok: false, error: pf.error }; A().applyPref(c, pf); if (pf.mode && pf.mode !== c.mode) { A().setModeOf(c, pf.mode); if (c.count) c.addNote(`Quyền đổi sang ${MODES.find((m) => m.v === pf.mode).label} từ ${d.from}.`); } return { ok: true, m: c.model, mn: A().modelLabel(c.model), e: eff(c.model, c.effort), q: c.mode }; }
       return sendTo(c, d);
     }
     if (!c) return { ok: false, error: 'Session đang không chạy' };
@@ -186,7 +229,7 @@
               : h('p', {}, ts.installed ? 'Tailscale trên máy này đang tắt. Bật lên để dùng được khi ra ngoài.' : 'Máy này chưa có Tailscale (miễn phí, giúp điện thoại nối về máy từ bất cứ đâu, đường truyền được mã hoá). ', h('a', { href: '#', class: 'link-btn', text: 'Cách cài', onclick: (e) => { e.preventDefault(); CG.openSettings('remote'); } })),
             h('label', { class: 'ph-lan' }, (() => { const x = h('input', { type: 'checkbox', checked: I.lan }); x.onchange = async () => { if (x.checked && !(await confirmDialog('Cho dùng qua Wi-Fi nội bộ?', 'Điện thoại cùng Wi-Fi vào được mà không cần Tailscale. Đường truyền này không mã hoá: chỉ bật ở mạng nhà hoặc văn phòng bạn tin, đừng bật khi dùng Wi-Fi công cộng.', 'Bật'))) { x.checked = false; return; } await set({ phLan: x.checked }); await api.phApply(); setTimeout(draw, 400); }; return x; })(), h('span', { text: 'Không dùng Tailscale, chỉ nối qua Wi-Fi nội bộ' }))),
           step(2, I.devs.length > 0, 'Quét mã để kết nối', qrBox),
-          step(3, false, 'Đưa ra màn hình chính cho tiện', h('p', { text: 'iPhone: mở bằng Safari, bấm nút Chia sẻ rồi chọn "Thêm vào MH chính". Android: bấm ⋮ trong Chrome rồi chọn "Thêm vào màn hình chính". Nếu biểu tượng mới hỏi mã, quay lại bước 2 lấy mã khác rồi nhập.' })))));
+          step(3, false, 'Đưa ra màn hình chính cho tiện', h('p', { text: 'iPhone: trong Safari hoặc Chrome, bấm nút Chia sẻ rồi chọn "Thêm vào MH chính" (Chrome cần iOS 16.4 trở lên). Android: bấm ⋮ trong Chrome rồi chọn "Thêm vào màn hình chính". Nếu biểu tượng mới hỏi mã, quay lại bước 2 lấy mã khác rồi nhập.' })))));
         paint(I.code);
         box.append(group('Điện thoại đã kết nối', I.devs.length ? null : 'Chưa có điện thoại nào.',
           ...I.devs.sort((a, b) => b.last - a.last).map((d) => row(d.name, `${d.live ? 'Đang mở' : 'Mở lần cuối ' + ago(d.last)} · kết nối ngày ${new Date(d.t).toLocaleDateString('vi-VN')}`, h('button', { class: 'btn sm danger-text', text: 'Gỡ', onclick: async () => { if (!(await confirmDialog(`Gỡ ${d.name}?`, 'Điện thoại này mất quyền vào ngay lập tức. Muốn dùng lại thì quét mã mới.', 'Gỡ'))) return; await api.phRemove(d.id); draw(); } })))));

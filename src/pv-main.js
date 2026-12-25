@@ -432,6 +432,7 @@ module.exports = ({ BrowserWindow, app, send, settings, previewUrl, dirsOf, ownP
   const idle = setInterval(() => { for (const P of [...PS.values()]) if (!P.busy && Date.now() - P.used > 15 * 60e3) close(P); }, 60e3);
   if (idle.unref) idle.unref();
   return {
+    mayRun, // cài đặt "Tải nội dung web" có cho tệp này chạy script không
     // mỗi session làm tuần tự: hai lời gọi cùng lúc không giẫm nhau
     call(key, name, a) {
       const prev = QS.get(key) || Promise.resolve();
