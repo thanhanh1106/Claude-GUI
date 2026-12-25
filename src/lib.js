@@ -320,6 +320,7 @@
     Task: ['bot', 'Subagent'], Agent: ['bot', 'Subagent'], TodoWrite: ['todo', 'Danh sách việc'],
     Skill: ['sparkles', 'Kỹ năng'], AskUserQuestion: ['help', 'Câu hỏi'], ExitPlanMode: ['map', 'Plan'], EnterPlanMode: ['map', 'Plan mode'],
     ToolSearch: ['search', 'Nạp công cụ'], Monitor: ['eye', 'Theo dõi'],
+    'mcp__claude-gui__preview_open': ['eye', 'Mở trang'], 'mcp__claude-gui__preview_read': ['eye', 'Đọc trang'], 'mcp__claude-gui__preview_act': ['hand', 'Thao tác trang'], 'mcp__claude-gui__preview_screenshot': ['image', 'Chụp trang'], 'mcp__claude-gui__search_sessions': ['search', 'Tìm trong các session'],
   };
   function toolMeta(name) {
     if (TOOLS[name]) return { icon: TOOLS[name][0], label: TOOLS[name][1] };
@@ -330,6 +331,10 @@
   function toolSummary(name, inp, cwd) {
     inp = inp || {};
     switch (name) {
+      case 'mcp__claude-gui__preview_open': return inp.url || shortPath(inp.path, cwd) || '';
+      case 'mcp__claude-gui__preview_read': return { console: 'console', network: 'yêu cầu mạng' + (inp.match ? ' · ' + inp.match : '') }[inp.what] || inp.selector || '';
+      case 'mcp__claude-gui__preview_screenshot': return inp.selector || (inp.full_page ? 'cả trang' : '');
+      case 'mcp__claude-gui__preview_act': return (Array.isArray(inp.actions) ? inp.actions : []).map((a) => ({ click: 'bấm', double_click: 'bấm đúp', right_click: 'chuột phải', hover: 'rê chuột', type: 'gõ', press: 'phím', select: 'chọn', scroll: 'cuộn', drag: 'kéo', wait: 'chờ', back: 'quay lại', forward: 'tới', reload: 'tải lại', resize: 'đổi khung', eval: 'chạy JS' }[a && a.do] || '?') + (a && (a.key || a.value || (a.do !== 'wait' && a.text)) ? ` “${String(a.key || a.value || a.text).slice(0, 24)}”` : '')).join(' · ');
       case 'Bash': case 'PowerShell': return inp.description || firstLine(inp.command);
       case 'Read': {
         const r = inp.offset ? ` (dòng ${inp.offset}${inp.limit ? '–' + (inp.offset + inp.limit) : ''})` : '';
