@@ -1,0 +1,20 @@
+/* 2.1.0 — quay lại tin cũ · tìm trong nội dung · học từ Plan cũ · Claude thao tác Preview · điện thoại */
+.rw-modal { width: min(560px, 92vw); }
+.rw { display: flex; flex-direction: column; gap: 12px; }
+.rw-msg { padding: 10px 12px; border-radius: 10px; background: var(--user-bg); color: var(--text-2); font-size: 13px; line-height: 1.5; }
+.rw-load { color: var(--muted); font-size: 13px; }
+.rw-opts { display: flex; flex-direction: column; gap: 6px; }
+.rw-opt { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); cursor: pointer; }
+.rw-opt span { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.rw-opt:hover:not(:disabled) { border-color: var(--border-strong); }
+.rw-opt.on { border-color: var(--accent); background: var(--accent-soft); }
+.rw-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rw-opt:disabled { opacity: .45; cursor: default; }
+.rw-files { font-size: 13px; transition: opacity .15s; }
+.rw-files.dim { opacity: .4; }
+.rw-h { font-weight: 600; margin-bottom: 4px; }
+.rw-h .add { color: var(--add-fg); } .rw-h .del { color: var(--del-fg); }
+.rw-f { color: var(--text-2); font-family: var(--mono); font-size: 12px; line-height: 1.7; }
+.rw-files .note { margin-top: 6px; }
+.rw-done { display: flex; align-items: center; gap: 8px; margin: 10px 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); font-size: 13px; color: var(--text-2); }
+.rw-done span { flex: 1; min-width: 0; }

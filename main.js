@@ -883,7 +883,11 @@ function startSession(key, o) {
   ];
   const sessionId = o.sessionId || key;
   // hỏi bên lề (/btw): rẽ nhánh từ phiên chính — đọc được toàn bộ hội thoại, ghi ra phiên mới (id CLI tự cấp)
-  if (o.forkFrom && UUID_RE.test(o.forkFrom)) args.push('--resume', o.forkFrom, '--fork-session');
+  if (o.forkFrom && UUID_RE.test(o.forkFrom)) {
+    args.push('--resume', o.forkFrom, '--fork-session');
+    // quay lại tin cũ: rẽ từ đúng tin đó, mã phiên mới do GUI đặt trước
+    if (o.forkAt && UUID_RE.test(o.forkAt)) args.push('--session-id', sessionId, '--resume-session-at', o.forkAt);
+  }
   else if (o.resume) args.push('--resume', sessionId);
   else {
     args.push('--session-id', sessionId);
@@ -923,11 +927,12 @@ function startSession(key, o) {
     if (sp) args.push('--append-system-prompt', sp);
   }
   // Gợi ý câu nhắn tiếp theo sau mỗi lượt (giống bản desktop): CLI phát message prompt_suggestion
-  let extraEnv;
+  // điểm lưu tệp trước mỗi tin (để quay lại tin cũ khôi phục được tệp)
+  let extraEnv = o.lean ? undefined : { CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING: '1' };
   const suggest = !o.lean && settings.promptSuggestions !== false && cliHas('--prompt-suggestions');
   if (suggest) {
     args.push('--prompt-suggestions');
-    extraEnv = { CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION: '1' };
+    extraEnv = { ...extraEnv, CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION: '1' };
   }
   args.push(...splitArgs(settings.extraArgs));
 
@@ -1169,7 +1174,7 @@ function sessionReaderWorker() {
     if (o.isSidechain && !keepSide) return null;
     if ((o.type === 'user' || o.type === 'assistant') && o.message) {
       const m = o.message;
-      return { type: o.type, message: { role: m.role, model: m.model, usage: m.usage, content: content(m.content) }, isMeta: !!o.isMeta, isCompactSummary: !!o.isCompactSummary, toolUseResult: o.type === 'user' ? tur(o.toolUseResult) : undefined, cwd: o.cwd };
+      return { type: o.type, uuid: o.uuid, message: { role: m.role, model: m.model, usage: m.usage, content: content(m.content) }, isMeta: !!o.isMeta, isCompactSummary: !!o.isCompactSummary, toolUseResult: o.type === 'user' ? tur(o.toolUseResult) : undefined, cwd: o.cwd };
     }
     if (o.type === 'system' && o.subtype === 'compact_boundary') return { type: 'system', subtype: 'compact_boundary' };
     // tin gửi giữa lượt mà CLI đã nhập vào lượt đang chạy: không thành tin user riêng, chỉ là attachment
@@ -1184,7 +1189,7 @@ function sessionReaderWorker() {
   if (mode === 'tail') {
     const fd = fs.openSync(file, 'r');
     try {
-      const size = fs.fstatSync(fd).size;
+      const size = Math.min(fs.fstatSync(fd).size, workerData.endAt || Infinity); // endAt: chỉ xem phần trước một tin (quay lại tin cũ)
       const want = workerData.want || 300;
       let win = 2 << 20;
       for (;;) {
@@ -1244,10 +1249,10 @@ async function loadSession(id, cwd) {
   const r = await runSessionReader({ file, mode: 'range' });
   return Array.isArray(r) ? r : [];
 }
-async function loadSessionTail(id, cwd) {
+async function loadSessionTail(id, cwd, endAt) {
   const file = findSessionFile(id, cwd);
   if (!file) return { entries: [], offset: 0 };
-  const r = await runSessionReader({ file, mode: 'tail', want: 300 });
+  const r = await runSessionReader({ file, mode: 'tail', want: 300, endAt: +endAt || 0 });
   return r && Array.isArray(r.entries) ? r : { entries: [], offset: 0 };
 }
 // Phần cũ (đầu tệp) giữ trong tiến trình chính, giao diện xin từng đoạn khi cuộn lên
@@ -4052,6 +4057,12 @@ function registerIpc() {
   ipcMain.handle('sessions:all', () => listAllSessions());
   ipcMain.handle('sessions:load', (_e, id, cwd) => loadSession(id, cwd));
   ipcMain.handle('sessions:tail', (_e, id, cwd) => loadSessionTail(id, cwd));
+  // quay lại tin nhắn cũ
+  const RW = require('./src/rewind-main.js'), rwDir = path.join(app.getPath('userData'), 'rewind');
+  ipcMain.handle('rw:point', (_e, id, cwd, uuid) => { const f = findSessionFile(id, cwd); return f ? RW.locate(f, uuid) : null; });
+  ipcMain.handle('rw:tail', (_e, id, cwd, end) => (end > 0 ? loadSessionTail(id, cwd, end) : { entries: [], offset: 0 }));
+  ipcMain.handle('rw:backup', (_e, files) => RW.backup(rwDir, (files || []).slice(0, 2000)));
+  ipcMain.handle('rw:undo', (_e, id) => RW.undo(rwDir, id));
   ipcMain.handle('sessions:file', (_e, id, cwd) => findSessionFile(id, cwd));
   ipcMain.handle('sessions:older', (_e, id, cwd, end) => loadSessionOlder(id, cwd, end));
   ipcMain.handle('sessions:chunk', (_e, id, cwd, offset, end) => historyChunk(id, cwd, offset, end));

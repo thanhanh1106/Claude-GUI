@@ -293,7 +293,8 @@
       else if (opts.mid) el.append(h('div', { class: 'queued-tag', text: '↳ gửi giữa turn' }));
       const rsTag = !opts.history && (this._rsTag || (this._rsFrom ? '🏠 gửi từ ' + this._rsFrom : ''));
       if (rsTag) el.append(h('div', { class: 'queued-tag rs-from', text: rsTag }));
-      if (text) el.append(h('div', { class: 'msg-actions' }, copyBtn(() => text)));
+      if (opts.uuid) el.dataset.uuid = opts.uuid;
+      if (text || (images && images.length)) el.append(h('div', { class: 'msg-actions' }, text ? copyBtn(() => text) : null, opts.uuid && !opts.queued && !opts.mid && !opts.cmd && CG.rewind ? CG.rewind.button(this, el, text, images) : null));
       this.append(el);
       if (!opts.history) S.stick = true;
       return el;
@@ -329,12 +330,13 @@
         return;
       }
       const first = this.count === 0;
-      const uel = this.renderUser(displayText, images);
+      const uuid = crypto.randomUUID(); // CLI ghi đúng mã này vào tệp phiên → quay lại tin này được
+      const uel = this.renderUser(displayText, images, { uuid });
       if (this === S.active && CG.motion) CG.motion.fly(uel);
       if (first) { onConvStarted(this); }
-      this.dispatch(content, displayText);
+      this.dispatch(content, displayText, uuid);
     }
-    async dispatch(content, displayText) {
+    async dispatch(content, displayText, uuid) {
       if (!this.title) { this.title = (displayText || 'Hình ảnh').replace(/\s+/g, ' ').slice(0, 80); updateTitlebar(); }
       const idle = !this.busy;
       this.setBusy(true);
@@ -343,7 +345,8 @@
       try { await this.ensureProc(idle); } catch (e) { this.addError(e.message); this.setBusy(false); return; }
       if (CG.lark) content = CG.lark.hint(content, displayText, this);
       if (CG.pack && CG.pack.moveNote) content = CG.pack.moveNote(this, content);
-      const ok = await api.write(this.key, { type: 'user', message: { role: 'user', content }, parent_tool_use_id: null, session_id: this.sid });
+      if (this.noteNext) { const n = { type: 'text', text: `<system-reminder>\n${this.noteNext}\n</system-reminder>` }; this.noteNext = ''; content = typeof content === 'string' ? n.text + '\n' + content : [n, ...content]; }
+      const ok = await api.write(this.key, { type: 'user', ...(uuid ? { uuid } : {}), message: { role: 'user', content }, parent_tool_use_id: null, session_id: this.sid });
       if (!ok) { this.addError('Không gửi được tin nhắn tới Claude CLI (tiến trình đã đóng).'); this.setBusy(false); }
       this.lastActive = Date.now();
       renderSidebar();
@@ -359,10 +362,19 @@
       this.muPrev = null;
       const r = await api.ensure(this.key, {
         cwd: this.cwd, sessionId: this.sid, resume: this.persisted, worktree: this.worktree,
-        model: this.model, effort: this.effort, permissionMode: this.mode, agent: this.agent || '', addDirs: this.addDirs || [], allowedTools: this.allowedTools || [], ...(this.spawnOpts || {}),
+        model: this.model, effort: this.effort, permissionMode: this.mode, agent: this.agent || '', addDirs: this.addDirs || [], allowedTools: this.allowedTools || [], ...(this.spawnOpts || {}), ...(!this.persisted && this.forkOnce ? this.forkOnce : {}),
       });
       if (!r.ok) throw new Error(r.error || 'Không khởi động được Claude CLI');
       if (r.pid) this.pid = r.pid;
+    }
+    // gửi control request và chờ CLI trả lời (vd rewind_files)
+    ask(request, ms = 30000) {
+      return new Promise((resolve, reject) => {
+        const id = 'ask-' + rid();
+        const t = setTimeout(() => { this.asks.delete(id); reject(new Error('Claude CLI không trả lời')); }, ms);
+        (this.asks = this.asks || new Map()).set(id, (r) => { clearTimeout(t); this.asks.delete(id); r.subtype === 'success' ? resolve(r.response) : reject(new Error(r.error || 'CLI báo lỗi')); });
+        api.write(this.key, { type: 'control_request', request_id: id, request });
+      });
     }
     control(request) { if (this.rs) return Promise.resolve(false); return api.write(this.key, { type: 'control_request', request_id: rid(), request }); }
     // Số liệu ngữ cảnh chính xác như lệnh /context của CLI: tổng token, ngưỡng tối đa (đã tính auto-compact
@@ -669,7 +681,7 @@
       if (hist && (texts.length || imgs.length)) {
         if (texts.length && !imgs.length) return this.historyUserText(texts.join('\n'), m);
         const t0 = texts.join('\n');
-        this.renderUser(apShow(t0) || midStrip(stripReminders(t0)), imgs, { history: true, mid: t0.startsWith(MID_TAG) || !!m.midTurn });
+        this.renderUser(apShow(t0) || midStrip(stripReminders(t0)), imgs, { history: true, uuid: m.uuid, mid: t0.startsWith(MID_TAG) || !!m.midTurn });
       }
     }
     editInfo(name, inp, tur) {
@@ -751,7 +763,7 @@
       if (t.startsWith(AP_TAG)) return this.renderUser(apShow(t), [], { cmd: true, history: true });
       const mid = t.startsWith(MID_TAG) || !!m.midTurn;
       const clean = midStrip(stripReminders(t));
-      if (clean) this.renderUser(clean, [], { history: true, mid });
+      if (clean) this.renderUser(clean, [], { history: true, mid, uuid: m.uuid });
     }
     cleanupLive() {
       for (const L of this.live) {
@@ -801,6 +813,7 @@
       const long = Date.now() - (this.turnStart || Date.now()) > 15000;
       if (CG.mascot && CG.mascot.onTurnEnd) CG.mascot.onTurnEnd(this, { failed, stopped, long, ms: Date.now() - (this.turnStart || Date.now()) });
       if (CG.git) CG.git.onTurnEnd(this);
+      if (this.forkOnce) { this.forkOnce = null; if (this.persisted && this.title) api.renameSession(this.sid, this.title).then(() => scheduleSessionsRefresh()).catch(() => {}); } // phiên tách: đặt tên để phân biệt với phiên gốc
       this.setBusy(false);
       if (CG.suggest) CG.suggest.onTurnEnd(this, m, failed);
       if (CG.autopilot && CG.autopilot.onTurnEnd) CG.autopilot.onTurnEnd(this);
@@ -932,6 +945,7 @@
     }
     onControlResponse(m) {
       const r = m.response || {};
+      if (this.asks && this.asks.has(r.request_id)) return this.asks.get(r.request_id)(r);
       if (CG.mods && CG.mods.onResponse(this, r)) return;
       if (String(r.request_id || '').startsWith('ctx-')) {
         if (r.request_id === this.ctxReq) { this.ctxReq = null; this.ctxAsked = 0; }
@@ -3885,5 +3899,6 @@
   }
 
   window.__gui = S; // tiện debug (F12)
-  init();
+  if (api.onUpdateRolled) api.onUpdateRolled((x) => { toast(`Bản ${x.bad} không mở được nên app đã tự quay lại bản ${x.back}. Báo người phát hành trước khi cập nhật lại.`, true); });
+  init().then(() => api.appReady && api.appReady());
 })();
