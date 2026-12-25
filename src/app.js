@@ -345,7 +345,8 @@
       try { await this.ensureProc(idle); } catch (e) { this.addError(e.message); this.setBusy(false); return; }
       if (CG.lark) content = CG.lark.hint(content, displayText, this);
       if (CG.pack && CG.pack.moveNote) content = CG.pack.moveNote(this, content);
-      if (this.noteNext) { const n = { type: 'text', text: `<system-reminder>\n${this.noteNext}\n</system-reminder>` }; this.noteNext = ''; content = typeof content === 'string' ? n.text + '\n' + content : [n, ...content]; }
+      const lead = typeof content === 'string' ? content : ((content.find((b) => b.type === 'text') || {}).text || '');
+      if (this.noteNext && !/^\s*\//.test(lead)) { const n = { type: 'text', text: `<system-reminder>\n${this.noteNext}\n</system-reminder>` }; this.noteNext = ''; content = typeof content === 'string' ? n.text + '\n' + content : [n, ...content]; }
       const ok = await api.write(this.key, { type: 'user', ...(uuid ? { uuid } : {}), message: { role: 'user', content }, parent_tool_use_id: null, session_id: this.sid });
       if (!ok) { this.addError('Không gửi được tin nhắn tới Claude CLI (tiến trình đã đóng).'); this.setBusy(false); }
       this.lastActive = Date.now();
