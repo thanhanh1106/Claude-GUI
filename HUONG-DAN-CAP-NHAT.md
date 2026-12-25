@@ -6,10 +6,10 @@
 |---|---|
 | Mã nguồn | `C:\WSP\ClaudeGUI` |
 | Thư mục phát hành (trên máy này) | `C:\ClaudeGUI-Release` |
-| **Nguồn cập nhật (HTTP, không cần tài khoản)** | `http://192.168.1.35:8765` — có sẵn trong app từ 1.5.1 |
-| **Trang tải (mở bằng trình duyệt)** | `http://192.168.1.35:8765` — hoặc tải thẳng bản mới nhất: `http://192.168.1.35:8765/download` |
-| Thư mục chia sẻ (máy khác bị hỏi tài khoản — không dùng nữa) | `\\192.168.1.35\ClaudeGUI` |
-| Máy phát hành | `ADMIN` — IP `192.168.1.35` |
+| **Nguồn cập nhật (HTTP, không cần tài khoản)** | `http://192.168.1.230:8765` — có sẵn trong app từ 1.5.1 |
+| **Trang tải (mở bằng trình duyệt)** | `http://192.168.1.230:8765` — hoặc tải thẳng bản mới nhất: `http://192.168.1.230:8765/download` |
+| Thư mục chia sẻ (máy khác bị hỏi tài khoản — không dùng nữa) | `\\192.168.1.230\ClaudeGUI` |
+| Máy phát hành | `ADMIN` — IP hiện tại `192.168.1.230` (DHCP cấp, có thể đổi; `http://ADMIN:8765` thì không đổi) |
 | **Khoá ký bản cập nhật** | `C:\Users\Admin\.claude-gui-release\update-key.pem` — phải sao lưu, xem mục 1b |
 | Phiên bản hiện tại | 2.1.0 |
 
@@ -57,10 +57,10 @@
    irm https://claude.ai/install.ps1 | iex
    ```
 2. Đăng nhập: chạy `claude` và làm theo hướng dẫn.
-3. Mở trình duyệt vào `http://192.168.1.35:8765` → bấm nút **Tải** (hoặc mở thẳng `http://192.168.1.35:8765/download`) → chạy exe vừa tải.
+3. Mở trình duyệt vào `http://192.168.1.230:8765` → bấm nút **Tải** (hoặc mở thẳng `http://192.168.1.230:8765/download`) → chạy exe vừa tải.
    - Windows cảnh báo "Windows protected your PC" → **More info → Run anyway**.
-4. Không cần cấu hình: từ bản 1.5.1 app tự lấy cập nhật từ `http://192.168.1.35:8765`.
-   Bản cũ hơn 1.5.1: **Cài đặt → Cập nhật → Nguồn cập nhật**, dán `http://192.168.1.35:8765` (một lần).
+4. Không cần cấu hình: từ bản 1.5.1 app tự lấy cập nhật từ `http://192.168.1.230:8765`.
+   Bản cũ hơn 1.5.1: **Cài đặt → Cập nhật → Nguồn cập nhật**, dán `http://192.168.1.230:8765` (một lần).
 5. (Nên có) Cài Git — để dùng tab Git, nhánh, Worktree.
 6. Theo dõi sử dụng của công ty: xin bộ `sync_agent` **riêng cho máy đó** từ người quản lý hub,
    chạy `install_sync_agent.bat`. **Không chép `C:\WSP\anhnvt` sang máy khác** (danh tính máy gắn sẵn trong exe).
@@ -73,7 +73,7 @@
 - Có bản mới → **Cài đặt → Cập nhật → "Cập nhật lên x.y.z & khởi động lại"**: tự tải, thay exe, mở lại.
 - Kiểm tra ngay: bấm avatar góc dưới trái → **Kiểm tra cập nhật…**
 - Bản mới không mở lên được trong 3 phút: app tự quay về bản trước và báo lại (từ 2.1.0). Muốn tự quay lại: **Cài đặt → Cập nhật → Bản trước**.
-- Nếu tự cập nhật lỗi: đóng GUI, tải exe mới ở `http://192.168.1.35:8765/download` đè lên file cũ.
+- Nếu tự cập nhật lỗi: đóng GUI, tải exe mới ở `http://192.168.1.230:8765/download` đè lên file cũ.
 - Icon thanh tác vụ vẫn trắng sau khi cập nhật: bỏ ghim app cũ khỏi thanh tác vụ, mở app rồi ghim lại.
 - Bản giải nén từ zip (cả thư mục, không phải 1 file exe portable): bấm cập nhật sẽ tải exe portable mới đặt cạnh app rồi mở nó — từ đó dùng exe đó.
 
@@ -87,9 +87,9 @@
 
 - Máy chủ cập nhật: `scripts\update-server.js` (chỉ phục vụ `latest.json` và các `.exe` trong `C:\ClaudeGUI-Release`, chỉ đọc).
   Tự chạy ẩn khi đăng nhập Windows nhờ `ClaudeGUI-UpdateServer.vbs` trong thư mục Startup (`shell:startup`).
-  Chạy tay nếu cần: nhấp đúp `C:\WSP\ClaudeGUI\scripts\update-server.vbs`. Kiểm tra: mở `http://192.168.1.35:8765/latest.json`.
+  Chạy tay nếu cần: nhấp đúp `C:\WSP\ClaudeGUI\scripts\update-server.vbs`. Kiểm tra: mở `http://192.168.1.230:8765/latest.json`.
 - Tường lửa: rule "Claude GUI Update Server (8765)" (chỉ mạng LAN). Xoá (admin): `Remove-NetFirewallRule -DisplayName 'Claude GUI Update Server (8765)'`
-- Máy `192.168.1.35` phải **đang bật và đã đăng nhập Windows** thì máy khác mới thấy bản mới (tắt máy chỉ làm máy khác không cập nhật được, GUI vẫn dùng bình thường).
+- Máy `192.168.1.230` phải **đang bật và đã đăng nhập Windows** thì máy khác mới thấy bản mới (tắt máy chỉ làm máy khác không cập nhật được, GUI vẫn dùng bình thường).
 - Từ bản 1.16.0, máy khách tự thử lần lượt: nguồn tự đặt trong Cài đặt → `http://ADMIN:8765` (tên máy chủ, không đổi khi đổi mạng) → `http://192.168.1.66:8765` → `http://192.168.1.35:8765` (danh sách `defaultUpdateSources` trong `package.json`). Đổi IP thì thường không phải làm gì; nếu đổi cả tên máy → thêm nguồn mới vào danh sách đó và phát hành bản mới.
 - Máy đang chạy bản cũ hơn 1.16.0 chỉ biết `192.168.1.35` → vào Cài đặt › Cập nhật, dán `http://ADMIN:8765` (hoặc IP mới) vào ô Nguồn cập nhật một lần.
 - Bản cài đặt (`npm run dist:setup`) phải cài lại thủ công.
