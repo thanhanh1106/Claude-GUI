@@ -7,13 +7,13 @@ const make = require('../src/phone-main.js');
 const { itemsOf, liveOf, userText, ipOk, hostOk } = make;
 
 test('chỉ nhận máy trong Tailscale, chính máy này; Wi-Fi nội bộ khi bật', () => {
-  for (const ip of ['127.0.0.1', '::1', '100.95.112.107', '100.64.0.1', 'fd7a:115c:a1e0::1']) assert.ok(ipOk(ip, false), ip);
+  for (const ip of ['127.0.0.1', '::1', '100.100.20.30', '100.64.0.1', 'fd7a:115c:a1e0::1']) assert.ok(ipOk(ip, false), ip);
   for (const ip of ['192.168.1.5', '10.0.0.2', '172.16.0.1']) { assert.ok(!ipOk(ip, false), ip); assert.ok(ipOk(ip, true), ip); }
   for (const ip of ['8.8.8.8', '100.63.0.1', '100.128.0.1', '172.32.0.1', '192.169.0.1', '']) assert.ok(!ipOk(ip, true), ip);
 });
 test('Host lạ (tên miền trỏ về máy này) bị từ chối', () => {
-  for (const x of ['100.95.112.107:8768', 'localhost:8768', '192.168.1.9:8768', '[::1]:8768', 'may-cong-ty:8768', 'may-cong-ty.tail1.ts.net']) assert.ok(hostOk(x, ['may-cong-ty', 'may-cong-ty.tail1.ts.net']), x);
-  for (const x of ['evil.com', 'evil.com:8768', '100.95.112.107.evil.com', '8.8.8.8', '', undefined]) assert.ok(!hostOk(x, ['may-cong-ty', '']), String(x));
+  for (const x of ['100.100.20.30:8768', 'localhost:8768', '192.168.1.9:8768', '[::1]:8768', 'may-cong-ty:8768', 'may-cong-ty.tail1.ts.net']) assert.ok(hostOk(x, ['may-cong-ty', 'may-cong-ty.tail1.ts.net']), x);
+  for (const x of ['evil.com', 'evil.com:8768', '100.100.20.30.evil.com', '8.8.8.8', '', undefined]) assert.ok(!hostOk(x, ['may-cong-ty', '']), String(x));
 });
 test('tin người dùng: bỏ phần ẩn, giữ lệnh', () => {
   assert.strictEqual(userText('<system-reminder>x</system-reminder>\nchào'), 'chào');
