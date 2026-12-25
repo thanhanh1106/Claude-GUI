@@ -70,6 +70,8 @@ contextBridge.exposeInMainWorld('api', {
   onStarted: on('cli:started'),
 
   listFiles: inv('files:list'),
+  cityScan: inv('files:city'),
+  onWinVis: on('win:vis'),
   resolveFile: inv('file:resolve'),
   readFile: inv('file:read'),
   previewUrl: inv('file:previewUrl'),
@@ -203,6 +205,7 @@ contextBridge.exposeInMainWorld('api', {
   claudeSettings: inv('claude:settings'),
   writePermissions: inv('claude:writePermissions'),
   mcpList: inv('claude:mcp'),
+  mods: (name, ...a) => (/^(fetch|drop|inspect|install|list|toggle|remove|check|search|theme|pickDir)$/.test(name) ? ipcRenderer.invoke('mods:' + name, ...a) : Promise.resolve({ ok: false, error: 'Lệnh lạ' })),
 
   notify: inv('notify'),
   setBusy: (keys) => ipcRenderer.send('busy', keys),

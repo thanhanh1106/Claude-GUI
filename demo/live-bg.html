@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Demo: nền tương tác sống theo Claude</title>
+<link rel="stylesheet" href="../src/styles.css">
+<link rel="stylesheet" href="../src/themes.css">
+<link rel="stylesheet" href="../src/decor.css">
+<style>
+  /* ===== Phần sẽ thêm vào app ===== */
+  #bg-media { opacity: 1; }
+  #bg-media .lay { position: absolute; inset: 0; opacity: 0; transition: opacity .7s ease; }
+  #bg-media .lay.in { opacity: 1; }
+  #bg-media .lay > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #bg-media .lay.wall { left: var(--sbw, 0px); }
+  /* cảnh động: khung kính theo độ mờ / độ đục mà tác giả theme đặt */
+  body.has-scene #sidebar { background: color-mix(in srgb, var(--sidebar) var(--gl, 62%), transparent); }
+  body.has-scene.bg-glass #sidebar, body.has-scene.bg-glass #composer, body.has-scene.bg-glass #titlebar { backdrop-filter: blur(var(--gb, 14px)) saturate(1.15); }
+  body.has-scene #titlebar { background: color-mix(in srgb, var(--bg) 45%, transparent); }
+  body.has-scene.bg-calm #chat-col {
+    --ramp: clamp(18px, calc((100% - 830px) / 2), 90px); /* khung hẹp: mép mềm ngắn lại để chữ sát lề vẫn có nền */
+    background: linear-gradient(to right, transparent 0, color-mix(in srgb, var(--bg) var(--calm, 72%), transparent) var(--ramp), color-mix(in srgb, var(--bg) var(--calm, 72%), transparent) calc(100% - var(--ramp)), transparent 100%) center / min(100%, 1000px) 100% no-repeat;
+  }
+  /* màu cú pháp lấy từ chính theme (hiện app chỉ có 2 bộ: github / github-dark) */
+  .hljs-keyword { color: var(--pro, #c678dd); } .hljs-string { color: var(--ok); } .hljs-number { color: var(--warn); }
+  .hljs-title { color: var(--blue); } .hljs-type { color: var(--cyan, var(--blue)); } .hljs-comment { color: var(--muted); font-style: italic; }
+
+  /* ===== Kho theme (ngăn bên phải) ===== */
+  #kho { width: 392px; flex: none; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--border); background: var(--bg); z-index: 5; position: relative; }
+  body.has-bg #kho { background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(18px); }
+  #kho.hide { display: none; }
+  .k-head { display: flex; align-items: center; gap: 8px; padding: 11px 12px 8px 16px; }
+  .k-head b { font-size: 15px; } .k-head .spacer { flex: 1; }
+  .k-tabs { padding: 0 14px 10px; } .k-tabs .seg { display: flex; } .k-tabs .seg button { flex: 1; white-space: nowrap; padding: 5px 6px; }
+  .k-tools { display: flex; gap: 8px; padding: 0 14px 10px; flex-wrap: wrap; }
+  .k-tools input[type=search], .k-tools select { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 5px 10px; font-size: 13px; color: var(--text); outline: none; min-width: 0; }
+  .k-tools select option { background: var(--surface); color: var(--text); }
+  .k-tools input[type=search] { flex: 1 1 130px; } .k-tools select { flex: 0 1 150px; }
+  .k-tools input:focus, .k-tools select:focus { border-color: var(--accent); }
+  .k-list { flex: 1; overflow-y: auto; padding: 2px 14px 14px; min-height: 0; }
+  .k-list .theme-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .k-list .theme-card { min-width: 0; color: var(--text); position: relative; }
+  .k-list .tc-name { min-width: 0; } .k-list .tc-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .k-sub { font-size: 11.5px; color: var(--muted); padding: 0 3px 3px; margin-top: -6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sc-img { height: 92px; border-radius: 8px; overflow: hidden; background: var(--surface-2); position: relative; }
+  .sc-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .k-none { color: var(--muted); padding: 24px 4px; text-align: center; font-size: 13px; }
+  .k-foot { border-top: 1px solid var(--border); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+  .k-foot .ln { display: flex; align-items: center; gap: 9px; } .k-foot .ln .spacer { flex: 1; }
+  .k-foot .st0 { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+  .k-foot .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; } .k-foot .dot.off { background: var(--warn); }
+  .k-foot input[type=range] { accent-color: var(--accent); width: 130px; }
+  .k-btn { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 4px 11px; font-size: 12.5px; color: var(--text); }
+  .k-btn:hover { border-color: var(--border-strong); }
+  .k-btn:focus-visible, .theme-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .sw { width: 34px; height: 20px; border-radius: 20px; border: none; background: var(--border-strong); position: relative; flex: none; transition: background .15s; }
+  .sw::after { content: ''; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .sw.on { background: var(--accent); } .sw.on::after { transform: translateX(14px); }
+
+  /* ổ cắm mod */
+  .m-card { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); padding: 11px 13px; margin-bottom: 10px; }
+  .m-card .ln { display: flex; align-items: center; gap: 9px; } .m-card .ln .spacer { flex: 1; }
+  .m-card p { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+  .m-tag { font-size: 11px; border: 1px solid var(--border); border-radius: 20px; padding: 0 8px; color: var(--muted); white-space: nowrap; }
+  .m-note { font-size: 12.5px; line-height: 1.5; color: var(--text-2); margin: 0 2px 12px; }
+  .m-note b { color: var(--text); }
+  #mod-status { max-width: 820px; margin: 7px auto 0; display: flex; gap: 14px; font-size: 12.5px; color: var(--muted); padding: 0 6px; min-height: 0; }
+  #mod-status:empty { display: none; }
+  #mod-band { max-width: 820px; margin: 0 auto 8px; display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--muted); padding: 5px 8px 5px 14px; border: 1px solid var(--border); border-radius: 11px; background: color-mix(in srgb, var(--surface) 88%, transparent); }
+  #mod-band.hidden { display: none; }
+
+  .workspace { min-width: 0; }
+  #open-kho.hidden { display: none; }
+  @media (max-width: 1180px) { #sidebar { width: 216px; } .hide-m { display: none !important; } }
+  @media (max-width: 900px) { #sidebar { display: none; } #kho { width: 330px; } #scroller { padding-left: 16px; padding-right: 16px; } #composer-wrap { padding: 0 14px 12px; } }
+  @media (max-width: 640px) { #app { flex-direction: column; } #kho { width: auto; height: 52vh; border-left: 0; border-top: 1px solid var(--border); } }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .32s; }
+
+  .o-row { display: flex; align-items: center; gap: 8px; margin: 9px 0; font-size: 13px; flex-wrap: wrap; } .o-row > span:first-child { width: 84px; color: var(--muted); flex: none; }
+  .o-row select { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 5px 10px; font-size: 13px; color: var(--text); flex: 1; min-width: 0; } .o-row select option { background: var(--surface); color: var(--text); }
+  .o-row input[type=range] { flex: 1; accent-color: var(--accent); min-width: 0; }
+  .dotc { width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; padding: 0; } .dotc.on { border-color: var(--text); }
+  .pickc { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; } .pickc button { height: 74px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 600; } .pickc button.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .pickc button { position: relative; overflow: hidden; height: 84px; padding: 0; background: var(--surface-2) center/cover; } .pickc button span { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 9px 6px; font-size: 12.5px; text-align: left; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.72)); } .pickc button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .o-row input[type=text] { flex: 1; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 5px 10px; font-size: 13px; color: var(--text); outline: none; } .o-row input[type=text]:focus { border-color: var(--accent); }
+  .hint { font-size: 12.5px; line-height: 1.5; color: var(--text-2); margin: 4px 0 10px; }
+  #kho { width: 340px; } body.has-scene #kho { background: color-mix(in srgb, var(--bg) 72%, transparent); }
+  #welcome { display: none; }
+  /* ngăn tuỳ chọn đang mở: dồn chữ sang trái để cảnh có chỗ */
+  body.tight #conversations, body.tight .indicator, body.tight #composer-wrap > * { max-width: 600px !important; margin-left: 24px !important; margin-right: auto !important; } body.tight.has-scene.bg-calm #chat-col { background: linear-gradient(to right, color-mix(in srgb, var(--bg) var(--calm, 68%), transparent) 600px, transparent 730px); }
+  .ed-foot .btn { justify-content: center; text-align: center; }
+  .o-sec { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 12px; } .o-sec > b { font-size: 13.5px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; } .chips button { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 4px 11px; font-size: 12.5px; color: var(--text-2); } .chips button.on { border-color: var(--accent); color: var(--text); background: var(--accent-soft); } .chips button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .o-row .k-btn { padding: 5px 11px; } .k-btn.main { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
+  .indicator.off { visibility: hidden; } .indicator.bad .ind-text { color: var(--err); } .indicator.ask .ind-text { color: var(--warn); }
+  /* bộ chỉnh mô hình */
+  .ed-bg { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); }
+  .modal.ed { width: min(1040px, 95vw); max-width: none; height: min(660px, 92vh); max-height: none; padding: 0; display: flex; overflow: hidden; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 16px; }
+  .ed-view { position: relative; flex: 1; min-width: 0; overflow: hidden; background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--accent) 9%, var(--bg)), var(--bg) 70%); cursor: grab; touch-action: none; user-select: none; } .ed-view:active { cursor: grabbing; }
+  .ed-view canvas, .ed-view svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } .ed-view line { stroke: var(--text); stroke-width: 1.3; }
+  .ed-hint { position: absolute; left: 14px; right: 14px; bottom: 12px; text-align: center; font-size: 12.5px; color: var(--text-2); pointer-events: none; text-shadow: 0 0 6px var(--bg), 0 0 2px var(--bg); }
+  .ed-h { position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; border: 3px solid #fff; padding: 0; cursor: move; box-shadow: 0 1px 6px rgba(0,0,0,.6); touch-action: none; } .ed-h.ax0 { background: #ff5d5d; } .ed-h.ax1 { background: #38c172; } .ed-h.ax2 { background: #4b8dff; } .ed-h:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ed-side { width: 292px; flex: none; padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; border-left: 1px solid var(--border); } .ed-side h2 { margin: 0; font-size: 16px; } .ed-name { font-size: 12.5px; color: var(--muted); margin-top: -8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ed-side .seg { display: flex; } .ed-side .seg button { flex: 1; } .ed-sec { display: flex; flex-direction: column; gap: 7px; } .ed-side > div > .ed-sec + .ed-sec { margin-top: 13px; } .ed-t { font-size: 12.5px; color: var(--muted); } .ed-ln { display: flex; gap: 7px; align-items: center; } .ed-ln .k-btn { flex: 1; white-space: nowrap; padding: 6px 8px; } .ed-ln input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); }
+  .ed-chk { display: flex; gap: 8px; align-items: center; font-size: 13.5px; } .ed-chk input { accent-color: var(--accent); width: 16px; height: 16px; } .ed-sub, .ed-info { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); } .ed-info { color: var(--text-2); }
+  .ed-foot { display: flex; gap: 8px; margin-top: auto; } .ed-foot .btn { flex: 1; } .ed-foot .btn.primary { flex: 2; }
+  @media (max-width: 760px) { .modal.ed { flex-direction: column; height: 94vh; } .ed-side { width: auto; border-left: 0; border-top: 1px solid var(--border); max-height: 52%; } }
+</style>
+</head>
+<body class="has-bg has-scene bg-glass bg-calm">
+<div id="bg-layer" aria-hidden="true"><div id="bg-media"></div><div id="bg-veil"></div></div>
+<div id="app">
+  <aside id="sidebar">
+    <div class="sb-head"><div class="brand"><span class="logo" data-logo="20"></span><span>Claude Code</span></div><button class="icon-btn" data-i="sidebar" aria-label="Thanh bên"></button></div>
+    <button class="new-session"><span data-icon data-i="plus" data-s="14"></span><span>Phiên mới</span><kbd class="hide-m">Ctrl N</kbd></button>
+    <div id="session-list" style="flex:1;overflow:hidden">
+      <div class="grp-head"><span class="g-chev" data-i="chevronDown" data-s="13"></span><span class="g-star" style="color:var(--warn)">★</span><span class="g-name">Đã ghim</span><span class="g-count">1</span></div>
+      <div class="sess active"><span class="st"></span><span class="s-title ellipsis">Đổi giao diện theo theme mới</span><span class="s-time">vừa xong</span></div>
+      <div class="grp-head"><span class="g-chev" data-i="chevronDown" data-s="13"></span><span class="g-icon" data-i="folder" data-s="14"></span><span class="g-name ellipsis">du-an-mau</span><span class="g-count">4</span></div>
+      <div class="sess"><span class="st"></span><span class="s-title ellipsis">Sửa lỗi đăng nhập hai lần</span><span class="s-time">12 phút</span></div>
+      <div class="sess"><span class="st"></span><span class="s-title ellipsis">Viết test cho giỏ hàng</span><span class="s-time">1 giờ</span></div>
+      <div class="sess"><span class="st"></span><span class="s-title ellipsis">Gom log về một chỗ</span><span class="s-time">hôm qua</span></div>
+      <div class="sess"><span class="st"></span><span class="s-title ellipsis">Tài liệu API thanh toán</span><span class="s-time">2 ngày</span></div>
+    </div>
+    <div class="sb-foot"><button class="account-btn"><span class="avatar">C</span><span class="acc-text"><span class="ellipsis">Tài khoản</span></span></button><button class="icon-btn" data-i="settings" aria-label="Cài đặt"></button></div>
+  </aside>
+
+  <main id="main">
+    <header id="titlebar">
+      <div class="title-wrap"><button class="title-btn ellipsis" id="now">Ma trận 3D</button></div>
+      <div class="spacer"></div>
+      <button class="tb-chip hide-m"><span data-i="folder" data-s="14"></span><span>du-an-mau</span><span class="tb-branch"><span data-i="branch" data-s="13"></span><span>main</span></span></button>
+      <button class="k-btn" id="hero" title="Xem lúc mở phiên mới: không có chữ che cảnh">Xem màn hình trống</button>
+      <button class="k-btn hidden" id="open-kho">Tuỳ chọn</button>
+    </header>
+    <div class="workspace">
+      <section id="chat-col">
+        <div id="scroller"><div id="welcome"><h1 id="welcome-title">Hôm nay mình làm gì?</h1></div><div id="conversations"><div class="conv">
+          <div class="msg-user"><div class="bubble">Hàm tính tổng giỏ hàng đang cộng sai khi có mã giảm giá, sửa giúp mình.</div></div>
+          <div class="turn">
+            <div class="md"><p>Mình đọc <code>cart.ts</code> trước để xem giảm giá được trừ ở bước nào.</p></div>
+            <div class="tool"><div class="tool-head"><span class="t-icon" data-i="file" data-s="15"></span><span class="t-name">Đọc</span><span class="t-sum ellipsis">src/cart.ts</span><span class="t-stat">84 dòng</span></div></div>
+            <div class="tool open"><div class="tool-head"><span class="t-icon" data-i="edit" data-s="15"></span><span class="t-name">Sửa</span><span class="t-sum ellipsis">src/cart.ts</span><span class="t-stat"><span class="cnt add">+2</span><span class="cnt del">−1</span></span></div>
+              <div class="tool-body"><div class="diff">
+                <div class="dl ctx"><span class="ln">41</span><span class="sign"> </span><span class="txt">const tong = mon.reduce((s, m) =&gt; s + m.gia * m.soLuong, 0);</span></div>
+                <div class="dl del"><span class="ln">42</span><span class="sign">−</span><span class="txt">return tong - ma.giam * mon.length;</span></div>
+                <div class="dl add"><span class="ln">42</span><span class="sign">+</span><span class="txt">const giam = Math.min(ma.giam, tong);</span></div>
+                <div class="dl add"><span class="ln">43</span><span class="sign">+</span><span class="txt">return tong - giam;</span></div>
+              </div></div></div>
+            <div class="md">
+              <h3>Đã sửa</h3>
+              <p>Mã giảm giá bị trừ <strong>một lần cho mỗi món</strong>, nên giỏ càng nhiều món thì sai càng lớn. Giờ chỉ trừ một lần và không bao giờ âm. Xem thêm ở <a href="#">tài liệu mã giảm giá</a>.</p>
+              <div class="codeblock"><div class="code-bar"><span>ts</span></div><pre><code class="hljs"><span class="hljs-comment">// giảm tối đa bằng tổng tiền</span>
+<span class="hljs-keyword">export function</span> <span class="hljs-title">tinhTong</span>(mon: <span class="hljs-type">Mon</span>[], ma: <span class="hljs-type">MaGiam</span>) {
+  <span class="hljs-keyword">const</span> tong = mon.<span class="hljs-title">reduce</span>((s, m) =&gt; s + m.gia * m.soLuong, <span class="hljs-number">0</span>);
+  <span class="hljs-keyword">if</span> (ma.loai === <span class="hljs-string">'phan-tram'</span>) <span class="hljs-keyword">return</span> tong * (<span class="hljs-number">1</span> - ma.giam / <span class="hljs-number">100</span>);
+  <span class="hljs-keyword">return</span> tong - Math.<span class="hljs-title">min</span>(ma.giam, tong);
+}</code></pre></div>
+              <table><thead><tr><th>Giỏ hàng</th><th>Trước</th><th>Sau</th></tr></thead><tbody><tr><td>1 món, giảm 20k</td><td>80k</td><td>80k</td></tr><tr><td>3 món, giảm 20k</td><td>240k</td><td>280k</td></tr></tbody></table>
+            </div>
+          </div>
+        </div></div>
+        <div class="indicator"><span class="logo spin" data-logo="18"></span><span class="ind-text">Đang chạy test…</span><span class="ind-meta">12 giây</span><span class="ind-hint">Esc để dừng</span></div>
+        </div>
+        <div id="composer-wrap">
+          <div id="mod-band" class="hidden"></div>
+          <div id="composer"><textarea id="input" rows="1" spellcheck="false" placeholder="Giao việc cho Claude…" aria-label="Ô nhập"></textarea>
+            <div class="composer-bar" style="display:flex;align-items:center;gap:4px"><button class="icon-btn" data-i="plus" aria-label="Thêm"></button><button class="ctl"><span>Hỏi trước</span></button><div class="spacer"></div><button class="ctl hide-m"><span>Model</span></button><button class="send" data-i="arrowUp" aria-label="Gửi"></button></div></div>
+          <div id="mod-status"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <aside id="kho" aria-label="Tuỳ chọn nền">
+    <div class="k-head"><b>Nền tương tác</b><span class="spacer"></span><button class="icon-btn sm" id="close-kho" data-i="x" data-s="15" title="Đóng để xem toàn cảnh"></button></div>
+    <div class="k-list">
+      <div class="pickc" id="kind"></div>
+      <div id="opts"></div>
+      <div id="mood"></div>
+      <div class="o-row"><span>Độ rõ cảnh</span><input type="range" id="str" min="30" max="100" value="94" aria-label="Độ rõ cảnh"></div>
+      <div class="o-row"><span>Chuyển động</span><button class="sw on" id="mov" role="switch" aria-label="Chuyển động" aria-checked="true"></button><span class="muted" id="fps" style="margin-left:auto"></span></div>
+      <input type="file" id="file" accept=".obj,.stl,.ply,.glb,.xyz,.pts" hidden>
+    </div>
+  </aside>
+</div>
+<div id="toasts"></div>
+<script src="../src/live/scenes.js"></script>
+<script src="../src/live/editor.js"></script>
+<script src="../src/live/ink.js"></script>
+<script src="../src/live/water.js"></script>
+<script src="../src/live/city-sample.js"></script>
+<script src="../src/live/city.js"></script>
+<script src="../src/live/firefly.js"></script>
+<script src="../src/live/terrain.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s), root = document.documentElement, body = document.body, L = window.CGLive;
+const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+
+const I = {
+  plus: '<path d="M12 5v14M5 12h14"/>', folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>', chevronDown: '<path d="m6 9 6 6 6-6"/>',
+  sidebar: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>', arrowUp: '<path d="M12 19V5M5 12l7-7 7 7"/>', x: '<path d="M18 6 6 18M6 6l12 12"/>', check: '<path d="M20 6 9 17l-5-5"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>', edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  branch: '<path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/>',
+};
+const svg = (n, s = 17) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
+document.querySelectorAll('[data-i]').forEach((e) => { e.classList.add('ic'); e.innerHTML = svg(e.dataset.i, +e.dataset.s || 17); });
+document.querySelectorAll('[data-logo]').forEach((e) => { const n = e.dataset.logo; let r = ''; for (let i = 0; i < 12; i++) r += `<path d="M50 50 L50 ${i % 2 ? 8 : 3}" transform="rotate(${i * 30} 50 50)"/>`; e.innerHTML = `<svg width="${n}" height="${n}" viewBox="0 0 100 100" stroke="currentColor" stroke-width="9" stroke-linecap="round">${r}</svg>`; });
+
+
+const MAP = { '--bg': 'bg', '--sidebar': 'side', '--surface': 'surf', '--surface-2': 'surf2', '--text': 'text', '--text-2': 'text2', '--muted': 'muted', '--faint': 'faint', '--border': 'border', '--border-strong': 'border2', '--accent': 'acc', '--on-accent': 'on', '--user-bg': 'user', '--code-bg': 'code', '--ok': 'ok', '--err': 'err', '--warn': 'warn', '--blue': 'blue', '--add-fg': 'ok', '--del-fg': 'err', '--logo': 'acc', '--term-bg': 'code', '--pro': 'pro', '--cyan': 'cyan' };
+const st = { kind: 'matrix', matrix: { model: 'head', style: 'grid', color: 'green', rain: 1, speed: 1, cell: 9, act: 'look', react: true }, cosmos: { sky: 'violet', lens: 1, lines: true, galaxy: true, speed: 1, react: true }, alive: true, move: true, place: 'auto' };
+for (const [k, d] of Object.entries(L.SCENES)) st[k] = { ...d.def, speed: 1, react: true };
+const NAMES = { matrix: 'Ma trận 3D', cosmos: 'Vũ trụ', ...Object.fromEntries(Object.entries(L.SCENES).map(([k, d]) => [k, d.name])) };
+for (const [k, n] of Object.entries(NAMES)) { const b = h('button'); b.dataset.k = k; b.style.backgroundImage = `url(../assets/live/${k}.jpg)`; b.append(h('span', '', n)); $('#kind').append(b); }
+let live = null, mine = null;
+function paint() {
+  const p = L.palette(st.kind, st[st.kind]), s = root.style, a = (c, v) => `color-mix(in srgb, ${c} ${v}%, transparent)`; s.colorScheme = p.light ? 'light' : 'dark'; body.classList.toggle('lightbg', !!p.light);
+  for (const [k, n] of Object.entries(MAP)) s.setProperty(k, p[n]);
+  s.setProperty('--hover', a(p.text, 7)); s.setProperty('--active', a(p.text, 12)); s.setProperty('--accent-hover', `color-mix(in srgb, ${p.acc} 84%, ${p.light ? '#000' : '#fff'})`); s.setProperty('--accent-soft', a(p.acc, 15)); s.setProperty('--add-bg', a(p.ok, 15)); s.setProperty('--del-bg', a(p.err, 15));
+  s.setProperty('--shadow', p.light ? '0 1px 2px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.07)' : '0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25)'); s.setProperty('--shadow-lg', p.light ? '0 10px 36px rgba(20,25,40,.16)' : '0 10px 40px rgba(0,0,0,.55)'); s.setProperty('--gl', '58%'); s.setProperty('--gb', '10px'); s.setProperty('--bg-veil', String(1 - $('#str').value / 100)); s.setProperty('--calm', st.kind === 'matrix' ? '68%' : ((L.SCENES[st.kind] || {}).calm || 60) + '%');
+}
+// Tự đặt cảnh vào chỗ trống: giữa màn hình khi phiên chưa có chữ, sang lề phải khi đang trò chuyện
+const isWide = (m) => { if (!m) return false; let x = 0, y = 0; for (let i = 0; i < m.pos.length; i += 3) { x = Math.max(x, Math.abs(m.pos[i])); y = Math.max(y, Math.abs(m.pos[i + 1])); } return x > y * 1.35; };
+function place() {
+  if (!live) return; const W = innerWidth, H = innerHeight, m = $('#chat-col').getBoundingClientRect(), hero = body.classList.contains('hero0'), tight = !hero && (m.width - 820) / 2 < 190 && m.width > 860, txt = Math.min(820, m.width - 56), right = tight ? m.width - 640 : (m.width - txt) / 2; body.classList.toggle('tight', tight);
+  if (st.kind === 'cosmos') { live.anchor(hero ? { x: (m.left + m.width * .5) / W, y: .4, s: .74 } : right > 150 ? { x: (m.right - right * .42) / W, y: .3, s: .5 } : { x: (m.left + m.width * .74) / W, y: .3, s: .46 }); return; }
+  if (L.SCENES[st.kind]) { root.style.setProperty('--calm', hero ? '0%' : (L.SCENES[st.kind].calm || 60) + '%'); const b = hero ? { x: (m.left + m.width / 2) / W, y: .44, s: Math.min(.8, (m.width / H) * .6), hero: 1 } : right > 150 ? { x: (m.right - right / 2) / W, y: .46, s: Math.min(.78, (right * 1.25) / H) } : { x: (m.left + m.width * .74) / W, y: .4, s: .5 }; live.anchor({ ...b, l: m.left / W, r: m.right / W, fl: (hero ? m.left : m.right - Math.max(right, m.width * .3)) / W }); return; }
+  const wide = st.matrix.model === 'mine' ? isWide(mine) : st.matrix.model === 'dragon' || st.matrix.model === 'koi'; root.style.setProperty('--calm', hero ? '18%' : right < 190 || st.place === 'center' ? '50%' : '68%');
+  if (hero && wide) live.anchor({ x: (m.left + m.width / 2) / W, y: .22, s: Math.min(.78, (m.width / H) * .46) });
+  else if (hero && right > 200) live.anchor({ x: (m.right - right * .62) / W, y: .5, s: Math.min(.7, right * 2.3 / H) });
+  else if (hero || st.place === 'center' || (st.place === 'auto' && right < 190)) live.anchor({ x: (m.left + m.width / 2) / W, y: .46, s: Math.min(.8, (m.width / H) * (wide ? .42 : .6)) });
+  else live.anchor({ x: (m.right - right / 2 - 6) / W, y: .47, s: Math.min(.74, (right * 1.05) / H * (wide ? 1.02 : 1.3)) });
+}
+function start() {
+  const old = live; const box = h('div', 'lay'); $('#bg-media').append(box);
+  try { live = L.create(st.kind, box, { ...st[st.kind], move: st.move, model: mine && st.matrix.model === 'mine' ? mine : st.matrix.model }); } catch (e) { toast(e.message); box.remove(); return; }
+  live.box = box; window.live = live; if (st.alive && window.moodNow) live.mood(window.moodNow); requestAnimationFrame(() => box.classList.add('in')); if (old) { old.box.classList.remove('in'); setTimeout(() => { old.destroy(); old.box.remove(); }, 750); }
+  $('#now').textContent = NAMES[st.kind]; paint(); opts(); place();
+}
+let toastT; function toast(m) { const b = $('#toasts'); b.innerHTML = ''; b.append(h('div', 'toast', m)); clearTimeout(toastT); toastT = setTimeout(() => { b.innerHTML = ''; }, 3200); }
+const set = (k, v, repaint) => { st[st.kind][k] = v; live.set({ [k]: k === 'model' && v === 'mine' ? mine : v }); if (repaint) paint(); place(); };
+function opts() {
+  document.querySelectorAll('#kind button').forEach((b) => b.classList.toggle('on', b.dataset.k === st.kind)); const O = $('#opts'), o = st[st.kind]; O.innerHTML = '';
+  const row = (l, ...e) => { const r = h('div', 'o-row'); r.append(h('span', '', l), ...e); O.append(r); }, sel = (list, v, f) => { const s = h('select'); for (const [a, b] of list) { const x = h('option', '', b); x.value = a; s.append(x); } s.value = v; s.onchange = () => f(s.value); return s; };
+  const seg = (list, v, f) => { const s = h('div', 'seg sm'); for (const [a, b] of list) { const x = h('button', a === v ? 'on' : '', b); x.onclick = () => { s.querySelectorAll('button').forEach((y) => y.classList.toggle('on', y === x)); f(a); }; s.append(x); } return s; };
+  const rng = (lo, hi, stp, v, f) => { const r = h('input'); r.type = 'range'; Object.assign(r, { min: lo, max: hi, step: stp }); r.value = v; r.oninput = () => f(+r.value); return r; }, sw = (v, f) => { const b = h('button', 'sw' + (v ? ' on' : '')); b.setAttribute('role', 'switch'); b.onclick = () => { v = !v; b.classList.toggle('on', v); f(v); }; return b; };
+  const dots = (M, v, f, i) => { const w = h('div'); w.style.cssText = 'display:flex;gap:7px'; for (const [k, c] of Object.entries(M)) { const b = h('button', 'dotc' + (k === v ? ' on' : '')); b.title = c[0]; b.setAttribute('aria-label', c[0]); b.style.background = i ? `linear-gradient(135deg, ${c[1]}, ${c[2]})` : c[1]; b.onclick = () => { w.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); f(k); }; w.append(b); } return w; };
+  if (st.kind === 'matrix') {
+    O.append(h('p', 'hint', 'Mô hình 3D thật, vẽ lại bằng ký tự và mưa mã chảy trên bề mặt. Rê chuột để nghiêng mô hình, bấm vào chỗ trống để tạo sóng.'));
+    row('Mô hình', sel([...Object.entries(L.MODELS).map(([k, m]) => [k, m.name]), ...(mine ? [['mine', mine.label]] : [])], o.model, (v) => set('model', v)));
+    const up = h('button', 'k-btn', 'Nạp mô hình / bản quét…'); up.onclick = () => $('#file').click(); const ex = h('button', 'k-btn', 'Thử bản quét mẫu'), ed = h('button', 'k-btn main', 'Xoay / phóng / cắt…'); ex.title = 'Đầu người nằm ngửa, dính ghế, sàn và mảnh vụn: để thử bộ chỉnh'; ex.onclick = sample; ed.onclick = () => edit();
+    if (o.model === 'mine' && mine) { row('', ed); row('', up); } else { row('', up); row('', ex); } O.append(h('p', 'hint', 'Nhận OBJ, STL, PLY, GLB, XYZ, đọc ngay trên máy. Bản quét chỉ có đám mây điểm cũng được.'));
+    row('Cử động', seg([['look', 'Nhìn theo chuột'], ['spin', 'Quay tròn'], ['sway', 'Lắc nhẹ']], o.act, (v) => set('act', v)));
+    row('Kiểu', seg([['grid', 'Lưới ký tự'], ['points', 'Điểm quét']], o.style, (v) => set('style', v))); row('Màu', dots(L.COLORS, o.color, (v) => set('color', v, true)));
+    row('Mưa mã', rng(0, 1.6, .1, o.rain, (v) => set('rain', v))); row('Cỡ ký tự', rng(7, 16, 1, o.cell, (v) => set('cell', v))); row('Tốc độ', rng(.3, 2, .1, o.speed, (v) => set('speed', v)));
+    row('Vị trí', seg([['auto', 'Tự động'], ['center', 'Luôn ở giữa']], st.place, (v) => { st.place = v; place(); }));
+  } else if (L.SCENES[st.kind]) {
+    const d = L.SCENES[st.kind]; O.append(h('p', 'hint', d.note)); const refresh = () => opts();
+    for (const u of typeof d.ui === 'function' ? d.ui({ o, live, toast, refresh }) : d.ui) { const f = (v) => { set(u.k, v, u.repaint); if (u.f) u.f(v); }, l = u.l || '';
+      if (u.t === 'dots') { const w = dots(u.m, o[u.k], f); [...w.children].forEach((b, i) => { b.style.background = d.swatch(Object.values(u.m)[i]); }); row(l, w); } else if (u.t === 'range') row(l, rng(u.lo, u.hi, u.st, o[u.k], f)); else if (u.t === 'switch') row(l, sw(o[u.k], f)); else if (u.t === 'seg') row(l, seg(u.list, o[u.k], f)); else if (u.t === 'hint') O.append(h('p', 'hint', u.l));
+      else if (u.t === 'text') { const i = h('input'); i.type = 'text'; i.maxLength = u.max || 14; i.placeholder = u.ph || ''; i.value = o[u.k] || ''; i.setAttribute('aria-label', l); i.oninput = () => f(i.value); row(l, i); } else if (u.t === 'buttons') row(l, ...u.list.map(([t, g, main]) => { const b = h('button', 'k-btn' + (main ? ' main' : ''), t); b.onclick = g; return b; })); }
+    row('Tốc độ', rng(.3, 2, .1, o.speed, (v) => set('speed', v)));
+  } else {
+    O.append(h('p', 'hint', 'Con trỏ là một khối lượng: ánh sáng quanh nó bị bẻ cong, sao gần đó nối thành chòm. Nhấn giữ ở chỗ trống để hút sao thành lỗ đen, thả ra để nổ.'));
+    row('Bầu trời', dots(L.SKIES, o.sky, (v) => set('sky', v, true), 1)); row('Lực hút', rng(0, 2, .1, o.lens, (v) => set('lens', v))); row('Nối chòm sao', sw(o.lines, (v) => set('lines', v))); row('Thiên hà', sw(o.galaxy, (v) => set('galaxy', v))); row('Tốc độ', rng(.2, 2.5, .1, o.speed, (v) => set('speed', v)));
+  }
+}
+$('#kind').onclick = (e) => { const b = e.target.closest('button'); if (b && b.dataset.k !== st.kind) { st.kind = b.dataset.k; start(); } };
+// Cách chỉnh nhớ theo tên + cỡ tệp (chỉ lưu góc xoay và khung cắt, không lưu mô hình)
+const EK = 'cg-live-edit', recall = (k) => { try { return (JSON.parse(localStorage.getItem(EK)) || {})[k] || null; } catch { return null; } }, remember = (k, v) => { try { const m = JSON.parse(localStorage.getItem(EK)) || {}; delete m[k]; m[k] = v; localStorage.setItem(EK, JSON.stringify(Object.fromEntries(Object.entries(m).slice(-30)))); } catch {} };
+function wear(raw, name, key, ed) { const m = L.bake(raw, ed); Object.assign(m, { raw, label: name, key, ed }); mine = m; st.matrix.model = 'mine'; if (st.kind !== 'matrix') { st.kind = 'matrix'; start(); } else { live.set({ model: mine }); opts(); place(); } }
+function edit() { if (!mine || !mine.raw) return; const m = mine; window.editor = CGEdit.open({ raw: m.raw, name: m.label, ed: m.ed, color: L.COLORS[st.matrix.color][1], onDone: (ed) => { wear(m.raw, m.label, m.key, ed); remember(m.key, ed); toast('Đã dùng mô hình vừa chỉnh.'); } }); }
+function sample() { st.matrix.style = 'points'; live.set({ style: 'points' }); wear(L.sampleScan(), 'Bản quét mẫu', 'mau', null); edit(); }
+window.edit = edit; window.sample = sample;
+async function useFile(f) { try { const m = await L.parseModel(f.name, await f.arrayBuffer()), key = f.name + '|' + f.size, old = recall(key); st.matrix.style = 'points'; if (live && st.kind === 'matrix') live.set({ style: 'points' }); if (old) { wear(m.raw, f.name, key, old); toast('Đã nạp ' + f.name + ' và chỉnh lại như lần trước.'); return mine.pos.length / 3; } m.label = f.name; m.key = key; mine = m; st.matrix.model = 'mine'; if (st.kind !== 'matrix') { st.kind = 'matrix'; start(); } else { live.set({ model: mine }); opts(); place(); } toast('Đã nạp ' + f.name + '. Bị nằm ngang hay dính phần thừa thì bấm “Xoay / phóng / cắt…”.'); return m.pos.length / 3; } catch (e) { toast(e.message || 'Không đọc được tệp này.'); return e.message; } }
+window.useFile = useFile;
+$('#file').onchange = (e) => { if (e.target.files[0]) useFile(e.target.files[0]); e.target.value = ''; };
+addEventListener('dragover', (e) => e.preventDefault()); addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files[0]) useFile(e.dataTransfer.files[0]); });
+$('#str').oninput = paint; $('#mov').onclick = () => { st.move = !st.move; $('#mov').classList.toggle('on', st.move); $('#mov').setAttribute('aria-checked', st.move); live.set({ move: st.move }); };
+const khoShow = (v) => { $('#kho').classList.toggle('hide', !v); $('#open-kho').classList.toggle('hidden', v); place(); }; $('#close-kho').onclick = () => khoShow(false); $('#open-kho').onclick = () => khoShow(true);
+$('#hero').onclick = () => { const v = body.classList.toggle('hero0'); $('#main').classList.toggle('hero', v); $('#hero').textContent = v ? 'Xem lúc trò chuyện' : 'Xem màn hình trống'; place(); };
+addEventListener('resize', place); let lf = 0; setInterval(() => { if (live) { $('#fps').textContent = (live.frames - lf) / 2 + ' hình/giây'; lf = live.frames; } }, 2000);
+// ---------- Nền sống theo Claude: lượt mẫu chạy đúng thứ tự sự kiện một phiên thật ----------
+const MOODS = [['idle', 'Nghỉ'], ['think', 'Suy nghĩ'], ['write', 'Trả lời'], ['edit', 'Sửa code'], ['run', 'Chạy lệnh'], ['wait', 'Chờ bạn'], ['error', 'Lỗi'], ['done', 'Xong']];
+const IND = { think: 'Đang suy nghĩ…', write: 'Đang trả lời…', edit: 'Đang sửa src/cart.ts…', run: 'Đang chạy test…', wait: 'Chờ bạn cho phép chạy lệnh', error: 'Test lỗi, 1 trên 12', done: 'Xong, 12 test đều qua' };
+let turnT = [], t0 = 0, folded = false;
+function mood(k, sent) { if (st.alive) { if (sent) { const q = $('#composer').getBoundingClientRect(); live.send({ x: (q.left + q.width / 2) / innerWidth, y: q.top / innerHeight }); } else live.mood(k); } document.querySelectorAll('#mood .chips button').forEach((b) => b.classList.toggle('on', b.dataset.m === k)); const i = $('.indicator'); i.className = 'indicator' + (k === 'idle' ? ' off' : k === 'error' ? ' bad' : k === 'wait' ? ' ask' : ''); if (IND[k]) $('.ind-text').textContent = IND[k]; window.moodNow = k; }
+function stopTurn() { turnT.forEach(clearTimeout); turnT = []; if (folded) { folded = false; khoShow(true); } const b = $('#play'); if (b) b.textContent = 'Chạy thử một lượt'; }
+function turn(text) {
+  stopTurn(); if (!body.classList.contains('hero0') && !body.classList.contains('tight') && $('#chat-col').clientWidth < 1200 && !$('#kho').classList.contains('hide')) { folded = true; khoShow(false); } const c = $('.conv'), sc = $('#scroller'), at = (s, f) => turnT.push(setTimeout(f, s * 1000)), say = (t, w) => { const p = h('p', '', t); w.append(p); sc.scrollTop = 1e9; };
+  const u = h('div', 'msg-user'); u.append(h('div', 'bubble', text)); const a = h('div', 'turn'), md = h('div', 'md'); a.append(md); c.append(u, a); sc.scrollTop = 1e9; $('#play').textContent = 'Dừng lượt này'; t0 = performance.now(); live.look(null); mood('think', true);
+  at(4, () => { mood('write'); say('Mình thêm trường hợp giảm giá bằng 0 rồi chạy lại test.', md); }); at(6.6, () => mood('edit')); at(10.6, () => mood('run')); at(12.6, () => { mood('error'); say('Một test lỗi: số âm khi giỏ trống. Mình sửa tiếp.', md); }); at(15.4, () => mood('edit')); at(18, () => mood('wait')); at(21, () => mood('run')); at(22.6, () => { mood('done'); say('Xong. Cả 12 test đều qua.', md); }); at(26.8, () => { mood('idle'); stopTurn(); });
+}
+function moodPanel() {
+  const M = $('#mood'); M.innerHTML = ''; M.className = 'o-sec'; const sw = (v, f) => { const b = h('button', 'sw' + (v ? ' on' : '')); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', v); b.onclick = () => { v = !v; b.classList.toggle('on', v); b.setAttribute('aria-checked', v); f(v); }; return b; }, row = (l, e) => { const r = h('div', 'o-row'), s = h('span', '', l); s.style.cssText = 'width:auto;flex:1;color:var(--text)'; r.append(s, e); return r; };
+  const ch = h('div', 'chips'); for (const [k, l] of MOODS) { const b = h('button', k === (window.moodNow || 'idle') ? 'on' : '', l); b.dataset.m = k; b.onclick = () => { stopTurn(); mood(k); }; ch.append(b); }
+  const p = h('button', 'k-btn main', turnT.length ? 'Dừng lượt này' : 'Chạy thử một lượt'); p.id = 'play'; p.onclick = () => { if (turnT.length) { stopTurn(); mood('idle'); } else turn('Thêm trường hợp không có mã giảm giá nhé.'); };
+  M.append(h('b', '', 'Nền sống theo Claude'), h('p', 'hint', 'Nền đổi theo việc Claude đang làm. Chạy một lượt mẫu, gõ rồi gửi ở ô nhập, hoặc bấm từng trạng thái.'), p, ch, row('Đổi theo Claude', sw(st.alive, (v) => { st.alive = v; live.mood(v ? window.moodNow || 'idle' : 'idle'); })), row('Hiệu ứng khi gửi tin', sw(st.matrix.react, (v) => { for (const k of Object.keys(NAMES)) st[k].react = v; live.set({ react: v }); })));
+}
+const inp = $('#input'), send = () => { const v = inp.value.trim(); if (!v) return; inp.value = ''; turn(v); }, face = () => { const q = inp.getBoundingClientRect(); live.look({ x: (q.left + Math.min(q.width - 20, 30 + inp.value.length * 8)) / innerWidth, y: (q.top + 14) / innerHeight }); };
+inp.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } }; $('.send').onclick = send; let lookT; inp.oninput = () => { face(); clearTimeout(lookT); lookT = setTimeout(() => live.look(null), 2200); }; inp.onblur = () => live.look(null);
+setInterval(() => { if (turnT.length) $('.ind-meta').textContent = Math.round((performance.now() - t0) / 1000) + ' giây'; }, 500);
+window.st = st; window.start = start; window.turn = turn; window.mood = mood; start(); $('.ind-meta').textContent = ''; moodPanel(); mood('idle');
+</script>
+</body>
+</html>

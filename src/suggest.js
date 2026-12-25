@@ -136,7 +136,7 @@
       g.append(h('h4', {}, icon('clock', 13), ' Lưu vào Lịch & hàng đợi để sửa sau'),
         h('label', { text: 'Khi nào chạy' }), w,
         h('label', { text: 'Nhánh git' }), repo ? h('div', { class: 'sg-r' }, bn, h('span', { text: 'tạo từ' }), base) : h('span', { class: 'muted', text: 'không phải repo git' }),
-        repo ? h('span', { class: 'sg-hint', text: 'Lúc chạy: tạo worktree riêng trên nhánh này, Claude chỉ sửa và commit ở đó.' }) : null,
+        repo ? h('span', { class: 'sg-hint', text: 'Lúc chạy: tạo worktree riêng trên nhánh này, Claude chỉ sửa và commit ở đó.' }) : '',
         h('label', { text: 'Xong thì' }), h('div', { class: 'sg-r' }, h('span', { text: '✓ commit' }), repo ? fin : null, repo ? h('span', { text: 'push & tạo Merge Request / PR' }) : null),
         h('label', { text: 'Model / quyền' }), h('div', { class: 'sg-r' }, m, md),
         h('div', { class: 'sg-acts' }, h('button', { class: 'btn sm', text: 'Huỷ', onclick: () => panel(c, it, box, kind) }), save));
@@ -211,7 +211,7 @@
       const p = CG.sched && CG.sched.plans.find((x) => x.id === s.plan);
       const ran = p && p.run && p.run.sids && p.run.sids[0];
       st.append(icon('clock', 13), h('span', { class: 'sg-st-t' }, p ? (p.run.state === 'done' ? 'Đã chạy xong từ hàng đợi' : p.run.state === 'running' ? 'Đang chạy từ hàng đợi' : 'Đã lưu vào Lịch & hàng đợi') : 'Đã lưu vào hàng đợi (kế hoạch đã bị xoá)', s.branch ? h('code', { text: s.branch }) : null),
-        ran ? link('Mở phiên ›', () => openKid(ran)) : p ? link('Mở lịch ›', () => CG.sched.open(p.id)) : null);
+        ran ? link('Mở phiên ›', () => openKid(ran)) : p ? link('Mở lịch ›', () => CG.sched.open(p.id)) : '');
     } else if (s.st === 'withdrawn') st.append(h('span', { text: '⊘ Claude đã rút lại gợi ý này' + (s.reason ? ': ' + s.reason : '') }));
     else st.append(h('span', { class: 'muted', text: 'Đã bỏ gợi ý này' }));
   }

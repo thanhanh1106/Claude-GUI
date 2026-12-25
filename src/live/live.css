@@ -1,0 +1,23 @@
+/* Nền sống: bảng tuỳ chọn trong kho theme + bộ chỉnh mô hình 3D */
+.ts-list.live .theme-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .ts-list.live .theme-card { padding: 5px; } .ts-list.live .theme-grid .sc-img { height: 60px; } .ts-list.live .ts-by { display: none; }
+.ts-list.live .tc-name { font-size: 12px; } .ts-list.live .tc-name > .ellipsis { white-space: normal; line-height: 1.25; text-align: left; }
+.lv-panel { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px; font-size: 13px; }
+.lv-row { display: flex; align-items: center; gap: 8px; margin: 9px 0; flex-wrap: wrap; }
+.lv-row > span:first-child { width: 88px; color: var(--muted); flex: none; line-height: 1.35; } .lv-row > span:first-child:empty { width: 0; margin-right: -8px; }
+.lv-row .plain-range, .lv-row .st-select, .lv-row .text-input { flex: 1; min-width: 0; width: auto; } .lv-row .seg button { padding: 4px 9px; white-space: nowrap; }
+.lv-hint { margin: 4px 0 10px; font-size: 12.5px; line-height: 1.5; color: var(--text-2); }
+.lv-sec { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 12px; font-size: 13.5px; }
+.lv-dots { display: flex; gap: 7px; } .lv-dot { width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; padding: 0; background-clip: padding-box; box-shadow: 0 0 0 1px var(--border-strong); } .lv-dot.on { box-shadow: 0 0 0 2px var(--accent); } .lv-dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.ed-bg { position: fixed; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .55); }
+.modal.ed { width: min(1040px, 95vw); max-width: none; height: min(660px, 92vh); max-height: none; padding: 0; display: flex; overflow: hidden; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 16px; }
+.ed .k-btn { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 4px 11px; font-size: 12.5px; color: var(--text); } .ed .k-btn:hover { border-color: var(--border-strong); } .ed .k-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ed-view { position: relative; flex: 1; min-width: 0; overflow: hidden; background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--accent) 9%, var(--bg)), var(--bg) 70%); cursor: grab; touch-action: none; user-select: none; } .ed-view:active { cursor: grabbing; }
+.ed-view canvas, .ed-view svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } .ed-view line { stroke: var(--text); stroke-width: 1.3; }
+.ed-hint { position: absolute; left: 14px; right: 14px; bottom: 12px; text-align: center; font-size: 12.5px; color: var(--text-2); pointer-events: none; text-shadow: 0 0 6px var(--bg), 0 0 2px var(--bg); }
+.ed-h { position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; border: 3px solid #fff; padding: 0; cursor: move; box-shadow: 0 1px 6px rgba(0, 0, 0, .6); touch-action: none; } .ed-h.ax0 { background: #ff5d5d; } .ed-h.ax1 { background: #38c172; } .ed-h.ax2 { background: #4b8dff; } .ed-h:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ed-side { width: 292px; flex: none; padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; border-left: 1px solid var(--border); } .ed-side h2 { margin: 0; font-size: 16px; } .ed-name { font-size: 12.5px; color: var(--muted); margin-top: -8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-side .seg { display: flex; } .ed-side .seg button { flex: 1; } .ed-sec { display: flex; flex-direction: column; gap: 7px; } .ed-side > div > .ed-sec + .ed-sec { margin-top: 13px; } .ed-t { font-size: 12.5px; color: var(--muted); } .ed-ln { display: flex; gap: 7px; align-items: center; } .ed-ln .k-btn { flex: 1; white-space: nowrap; padding: 6px 8px; } .ed-ln input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); }
+.ed-chk { display: flex; gap: 8px; align-items: center; font-size: 13.5px; } .ed-chk input { accent-color: var(--accent); width: 16px; height: 16px; } .ed-sub, .ed-info { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); } .ed-info { color: var(--text-2); }
+.ed-foot { display: flex; gap: 8px; margin-top: auto; } .ed-foot .btn { flex: 1; justify-content: center; text-align: center; } .ed-foot .btn.primary { flex: 2; }
+@media (max-width: 760px) { .modal.ed { flex-direction: column; height: 94vh; } .ed-side { width: auto; border-left: 0; border-top: 1px solid var(--border); max-height: 52%; } }

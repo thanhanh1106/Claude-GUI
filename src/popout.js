@@ -5,7 +5,10 @@
   const q = new URLSearchParams(location.search);
   const p = q.get('path') || '';
   const theme = q.get('theme') || '';
-  if (theme) document.documentElement.dataset.theme = theme;
+  if (window.CGTheme && theme.startsWith('x:mod-')) { try { Object.values((await api.getSettings()).modThemes || {}).forEach(CGTheme.addMod); } catch {} }
+  if (window.CGTheme && theme.startsWith('x:live-')) { try { CGTheme.tuneFrom(await api.getSettings()); } catch {} }
+  if (window.CGTheme && CGTheme.get(theme)) CGTheme.use(theme);
+  else if (theme && !theme.startsWith('x:')) document.documentElement.dataset.theme = theme;
   try { const st = await api.getSettings(); if (st && st.mdHl && st.mdHl !== 'default') document.documentElement.dataset.mdhl = st.mdHl; } catch {}
   const ext = (p.split('.').pop() || '').toLowerCase();
   document.getElementById('po-name').textContent = p.split(/[\\/]/).pop();

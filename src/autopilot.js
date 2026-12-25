@@ -1076,7 +1076,7 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
     if (P.pending) {
       const d = diffTasks(P.tasks, P.pending.tasks);
       box.classList.add('pending');
-      box.append(h('h3', {}, '🗓 Bản sửa lịch từ phiên điều phối'), P.pending.change ? h('blockquote', { text: P.pending.change }) : null,
+      box.append(h('h3', {}, '🗓 Bản sửa lịch từ phiên điều phối'), P.pending.change ? h('blockquote', { text: P.pending.change }) : '',
         h('div', { class: 'ap-df' },
           ...d.add.map((x) => h('div', { class: 'p', text: `+ ${x.title} — ${MN[x.model]} · ${CG.effortLabel(x.effort).toLowerCase()}` })),
           ...d.chg.map(({ t: x, keys }) => h('div', { class: 'c', text: `~ #${taskNo(P, x.id)} ${x.title} — sửa ${keys.map((k) => ({ title: 'tên', prompt: 'prompt', model: 'model', effort: 'effort', acc: 'tiêu chí', deps: 'phụ thuộc', cp: 'điểm dừng', touches: 'vùng sửa', par: 'song song' }[k])).join(', ')}` })),

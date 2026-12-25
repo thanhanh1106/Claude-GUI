@@ -1,0 +1,41 @@
+/* Kho theme: lớp cảnh động + ngăn chọn theme bên phải */
+#bg-scene { position: absolute; inset: 0; }
+#bg-scene .sc-lay { position: absolute; inset: 0; opacity: 0; transition: opacity .7s ease; }
+#bg-scene .sc-lay.in { opacity: 1; }
+#bg-scene .sc-lay > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* cảnh phủ cả cửa sổ: thanh bên và thanh tiêu đề trong hơn, độ mờ kính theo tác giả theme đặt */
+body.has-scene #sidebar { background: color-mix(in srgb, var(--sidebar) var(--gl, 62%), transparent); }
+body.has-scene.bg-glass #sidebar, body.has-scene.bg-glass #composer, body.has-scene.bg-glass #titlebar { backdrop-filter: blur(var(--gb, 14px)) saturate(1.15); }
+body.has-scene #titlebar { background: color-mix(in srgb, var(--bg) 45%, transparent); }
+body.has-scene.bg-calm #chat-col, body.has-scene.bg-calm #split-col {
+  --ramp: clamp(18px, calc((100% - 830px) / 2), 90px); /* khung hẹp: mép mềm ngắn lại để chữ sát lề vẫn có nền */
+  background: linear-gradient(to right, transparent 0, color-mix(in srgb, var(--bg) var(--calm, 72%), transparent) var(--ramp), color-mix(in srgb, var(--bg) var(--calm, 72%), transparent) calc(100% - var(--ramp)), transparent 100%) center / min(100%, 1000px) 100% no-repeat;
+}
+body.has-scene.bg-calm #main.hero #chat-col { background: none; }
+
+#theme-dock { width: 384px; flex: none; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--border); background: var(--bg); position: relative; z-index: 6; }
+body.has-bg #theme-dock { background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(18px); }
+#theme-dock .spacer { flex: 1; }
+#theme-dock .muted { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.ts-head { display: flex; align-items: center; gap: 6px; padding: 10px 10px 8px 16px; } .ts-head b { font-size: 15px; margin-right: 4px; } .ts-head .icon-btn { font-size: 17px; }
+.ts-tabs { padding: 0 14px 10px; } .ts-tabs .seg { display: flex; } .ts-tabs .seg button { flex: 1; white-space: nowrap; padding: 5px 6px; }
+.ts-tools { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 10px; }
+.ts-tools input { flex: 1 1 130px; min-width: 0; width: auto; } .ts-tools select { flex: 0 1 158px; min-width: 0; }
+.ts-list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 14px 14px; }
+.ts-list .theme-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.ts-list .theme-card { min-width: 0; color: var(--text); }
+.ts-list .tc-name > .ellipsis { flex: 1; min-width: 0; }
+.ts-star { color: var(--muted); font-size: 15px; line-height: 1; padding: 0 2px; } .ts-star:hover, .ts-star.on { color: var(--warn); }
+.ts-by { font-size: 11.5px; color: var(--muted); padding: 0 3px 3px; margin-top: -6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-img { height: 88px; border-radius: 8px; overflow: hidden; background: var(--surface-2); position: relative; }
+.sc-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.theme-grid .sc-img { height: 76px; } .ts-list .theme-grid .sc-img { height: 88px; }
+.ts-none { color: var(--muted); padding: 24px 6px; text-align: center; font-size: 13px; line-height: 1.5; }
+.ts-foot { border-top: 1px solid var(--border); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.ts-foot .ln { display: flex; align-items: center; gap: 9px; min-width: 0; } .ts-foot .plain-range { width: 130px; }
+.st-store { display: flex; align-items: center; gap: 14px; padding: 2px 0 14px; } .st-store .btn { flex: none; } .st-store span { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+/* cửa sổ hẹp: ngăn đè lên thay vì ép cột chat */
+@media (max-width: 1120px) { #theme-dock { position: absolute; right: 0; top: 0; bottom: 0; box-shadow: var(--shadow-lg); } }
+/* màn hình phiên mới: chữ nằm thẳng trên cảnh → lót nền cho các nút gợi ý và danh sách gần đây */
+body.has-scene .suggestion { background: color-mix(in srgb, var(--surface) 84%, transparent); color: var(--text); }
+body.has-scene #hero-recent { background: color-mix(in srgb, var(--bg) 66%, transparent); border-radius: 12px; }

@@ -4,7 +4,7 @@ Giao diện desktop cho Claude Code, bố cục theo bản Claude Code desktop m
 
 ## Dùng
 
-- Chạy `dist\ClaudeGUI-1.24.7-portable.exe` (không cần cài). Máy chỉ cần có `claude` CLI đã đăng nhập.
+- Chạy `dist\ClaudeGUI-1.25.0-portable.exe` (không cần cài). Máy chỉ cần có `claude` CLI đã đăng nhập.
 - Nếu `claude` không nằm trong PATH: Cài đặt (`Ctrl ,`) → Claude Code → "Đường dẫn Claude CLI".
 
 ## Tính năng
@@ -153,6 +153,10 @@ Giao diện desktop cho Claude Code, bố cục theo bản Claude Code desktop m
   - **Cây git**: đồ thị nhánh 40 commit gần nhất (bấm commit để xem tệp, Checkout, Tạo nhánh, Sao chép mã), "Mở lớn" xem 400 commit.
 
 **Giao diện & trang trí** (Cài đặt → Giao diện & trang trí):
+- **Kho theme (1.25.0)** (nút "Mở kho theme…", hoặc menu tài khoản): mở thành ngăn bên phải để vừa xem vừa chọn, ☆ để lưu theme ưa thích.
+  - **7 nền sống** vẽ bằng card đồ hoạ, chơi được bằng chuột và **đổi theo việc Claude đang làm** (nghĩ, trả lời, sửa code, chạy lệnh, chờ bạn, lỗi, xong): **Ma trận 3D** (có thể nạp mô hình / bản quét OBJ, STL, PLY, GLB, XYZ của bạn, kèm bộ xoay – phóng – cắt), **Vũ trụ**, **Mực loang**, **Mặt nước**, **Thành phố dự án** (dựng từ tệp mã của phiên đang mở, tệp Claude đang đọc / sửa thì sáng lên), **Đom đóm** (xếp được chữ bạn gõ), **Địa hình theo nhạc** (nghe nhạc đang phát trên máy, tệp nhạc hoặc micro). Thu nhỏ cửa sổ thì ngừng vẽ; có công tắc "Tiết kiệm máy". Mô hình và âm thanh chỉ xử lý trên máy.
+  - **134 theme có cảnh động** và **908 bộ màu** từ các dự án mã nguồn mở (nguồn và giấy phép: `assets/themes/NOTICE.md`). Theme có cảnh riêng hoặc tương phản cao thì ảnh nền của bạn tạm tắt, về bộ màu thường là tự bật lại.
+- **Ổ cắm mod (1.25.0)** (mục "Ổ cắm mod" trong Cài đặt): cắm mod / plugin của Claude Code từ link GitHub, dạng `ten/kho`, câu lệnh `/plugin …`, thư mục trên máy, hoặc tìm thẳng trên buildwithclaude.com. App tải về chỗ tạm và cho xem trước mod chạy lệnh gì, gọi ra địa chỉ nào, có tệp chạy được không rồi mới hỏi cài; bản được cài đúng là bản đã xem. Bật / tắt / gỡ / báo có bản mới ngay trong app. Mod chạy bằng quyền của bạn trên máy, chỉ cài thứ bạn tin.
 - 26 chủ đề: Theo hệ thống, Claude sáng/tối, Tokyo Night, Catppuccin Mocha/Latte, Dracula, Nord, Rosé Pine, GitHub Dark/Light, Solarized Light, One Dark Pro, Gruvbox Dark/Light, Monokai Pro, Ayu Mirage/Light, Everforest, Kanagawa, Synthwave '84 (chữ neon), Cyberpunk, Material Ocean, Sakura, Matcha, Tương phản cao. Khối code và terminal đổi màu theo.
 - **Ảnh nền**: ảnh tĩnh, ảnh động (GIF/WebP/APNG) hoặc video (MP4/WebM). **Cắt ảnh**: khung cắt khóa theo tỉ lệ vùng chat (hoặc cả cửa sổ / tự do), kéo để di chuyển, kéo góc để đổi cỡ, lăn chuột để phóng to, có ô xem trước cửa sổ app; chọn ảnh xong tự mở khung cắt với vùng gợi ý theo chủ thể trong ảnh. Hoặc chọn "Toàn bộ ảnh" (không cắt, phần thừa lấp bằng bản nhoè). Chỉnh độ rõ, độ nhoè, kính mờ, làm dịu vùng chữ.
 - **Tự đổi ảnh nền theo giờ** (Cài đặt › Giao diện › Tự đổi ảnh nền theo giờ): gom nhiều ảnh / video vào **kho**, mỗi ảnh có **vùng cắt riêng** (bấm ✂ trên ảnh). Đổi **tuần tự** (◀ ▶ sắp thứ tự), **ngẫu nhiên** (tuỳ chọn xem hết kho mới lặp) mỗi 5 phút – 4 giờ hoặc mỗi lần mở app, hoặc **theo khung giờ trong ngày** (gán giờ bắt đầu cho từng ảnh, có thanh 24h xem trước). Chuyển ảnh mờ dần / mờ dần + phóng nhẹ; mặc định đợi lúc bạn không gõ và Claude không đang trả lời mới đổi. 👁 dùng ngay, **Đổi ngay ▶** sang ảnh kế.

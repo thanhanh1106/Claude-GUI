@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Demo — Kho theme & ổ cắm mod</title>
+<!-- CSS thật của app: demo trông đúng như khi áp vào -->
+<link rel="stylesheet" href="../src/styles.css">
+<link rel="stylesheet" href="../src/themes.css">
+<link rel="stylesheet" href="../src/decor.css">
+<style>
+  /* ===== Phần sẽ thêm vào app ===== */
+  #bg-media { opacity: 1; }
+  #bg-media .lay { position: absolute; inset: 0; opacity: 0; transition: opacity .7s ease; }
+  #bg-media .lay.in { opacity: 1; }
+  #bg-media .lay > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #bg-media .lay.wall { left: var(--sbw, 0px); }
+  /* cảnh động: khung kính theo độ mờ / độ đục mà tác giả theme đặt */
+  body.has-scene #sidebar { background: color-mix(in srgb, var(--sidebar) var(--gl, 62%), transparent); }
+  body.has-scene.bg-glass #sidebar, body.has-scene.bg-glass #composer, body.has-scene.bg-glass #titlebar { backdrop-filter: blur(var(--gb, 14px)) saturate(1.15); }
+  body.has-scene #titlebar { background: color-mix(in srgb, var(--bg) 45%, transparent); }
+  body.has-scene.bg-calm #chat-col {
+    --ramp: clamp(18px, calc((100% - 830px) / 2), 90px); /* khung hẹp: mép mềm ngắn lại để chữ sát lề vẫn có nền */
+    background: linear-gradient(to right, transparent 0, color-mix(in srgb, var(--bg) var(--calm, 72%), transparent) var(--ramp), color-mix(in srgb, var(--bg) var(--calm, 72%), transparent) calc(100% - var(--ramp)), transparent 100%) center / min(100%, 1000px) 100% no-repeat;
+  }
+  /* màu cú pháp lấy từ chính theme (hiện app chỉ có 2 bộ: github / github-dark) */
+  .hljs-keyword { color: var(--pro, #c678dd); } .hljs-string { color: var(--ok); } .hljs-number { color: var(--warn); }
+  .hljs-title { color: var(--blue); } .hljs-type { color: var(--cyan, var(--blue)); } .hljs-comment { color: var(--muted); font-style: italic; }
+
+  /* ===== Kho theme (ngăn bên phải) ===== */
+  #kho { width: 392px; flex: none; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--border); background: var(--bg); z-index: 5; position: relative; }
+  body.has-bg #kho { background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(18px); }
+  #kho.hide { display: none; }
+  .k-head { display: flex; align-items: center; gap: 8px; padding: 11px 12px 8px 16px; }
+  .k-head b { font-size: 15px; } .k-head .spacer { flex: 1; }
+  .k-tabs { padding: 0 14px 10px; } .k-tabs .seg { display: flex; } .k-tabs .seg button { flex: 1; white-space: nowrap; padding: 5px 6px; }
+  .k-tools { display: flex; gap: 8px; padding: 0 14px 10px; flex-wrap: wrap; }
+  .k-tools input[type=search], .k-tools select { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 5px 10px; font-size: 13px; color: var(--text); outline: none; min-width: 0; }
+  .k-tools select option { background: var(--surface); color: var(--text); }
+  .k-tools input[type=search] { flex: 1 1 130px; } .k-tools select { flex: 0 1 150px; }
+  .k-tools input:focus, .k-tools select:focus { border-color: var(--accent); }
+  .k-list { flex: 1; overflow-y: auto; padding: 2px 14px 14px; min-height: 0; }
+  .k-list .theme-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .k-list .theme-card { min-width: 0; color: var(--text); position: relative; }
+  .k-list .tc-name { min-width: 0; } .k-list .tc-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .k-sub { font-size: 11.5px; color: var(--muted); padding: 0 3px 3px; margin-top: -6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sc-img { height: 92px; border-radius: 8px; overflow: hidden; background: var(--surface-2); position: relative; }
+  .sc-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .k-none { color: var(--muted); padding: 24px 4px; text-align: center; font-size: 13px; }
+  .k-foot { border-top: 1px solid var(--border); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+  .k-foot .ln { display: flex; align-items: center; gap: 9px; } .k-foot .ln .spacer { flex: 1; }
+  .k-foot .st0 { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+  .k-foot .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; } .k-foot .dot.off { background: var(--warn); }
+  .k-foot input[type=range] { accent-color: var(--accent); width: 130px; }
+  .k-btn { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 4px 11px; font-size: 12.5px; color: var(--text); }
+  .k-btn:hover { border-color: var(--border-strong); }
+  .k-btn:focus-visible, .theme-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .sw { width: 34px; height: 20px; border-radius: 20px; border: none; background: var(--border-strong); position: relative; flex: none; transition: background .15s; }
+  .sw::after { content: ''; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .sw.on { background: var(--accent); } .sw.on::after { transform: translateX(14px); }
+
+  /* ổ cắm mod */
+  .m-card { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); padding: 11px 13px; margin-bottom: 10px; }
+  .m-card .ln { display: flex; align-items: center; gap: 9px; } .m-card .ln .spacer { flex: 1; }
+  .m-card p { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+  .m-tag { font-size: 11px; border: 1px solid var(--border); border-radius: 20px; padding: 0 8px; color: var(--muted); white-space: nowrap; }
+  .m-note { font-size: 12.5px; line-height: 1.5; color: var(--text-2); margin: 0 2px 12px; }
+  .m-note b { color: var(--text); }
+  #mod-status { max-width: 820px; margin: 7px auto 0; display: flex; gap: 14px; font-size: 12.5px; color: var(--muted); padding: 0 6px; min-height: 0; }
+  #mod-status:empty { display: none; }
+  #mod-band { max-width: 820px; margin: 0 auto 8px; display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--muted); padding: 5px 8px 5px 14px; border: 1px solid var(--border); border-radius: 11px; background: color-mix(in srgb, var(--surface) 88%, transparent); }
+  #mod-band.hidden { display: none; }
+
+  .workspace { min-width: 0; }
+  #open-kho.hidden { display: none; }
+  @media (max-width: 1180px) { #sidebar { width: 216px; } .hide-m { display: none !important; } }
+  @media (max-width: 900px) { #sidebar { display: none; } #kho { width: 330px; } #scroller { padding-left: 16px; padding-right: 16px; } #composer-wrap { padding: 0 14px 12px; } }
+  @media (max-width: 640px) { #app { flex-direction: column; } #kho { width: auto; height: 52vh; border-left: 0; border-top: 1px solid var(--border); } }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .32s; }
+</style>
+</head>
+<body class="has-bg bg-glass bg-calm">
+<div id="bg-layer" aria-hidden="true"><div id="bg-media"></div><div id="bg-veil"></div></div>
+
+<div id="app">
+  <aside id="sidebar">
+    <div class="sb-head"><div class="brand"><span class="logo" data-logo="20"></span><span>Claude Code</span></div><button class="icon-btn" data-i="sidebar" aria-label="Thanh bên"></button></div>
+    <button class="new-session"><span data-icon data-i="plus" data-s="14"></span><span>Phiên mới</span><kbd class="hide-m">Ctrl N</kbd></button>
+    <div id="session-list" style="flex:1;overflow:hidden">
+      <div class="grp-head"><span class="g-chev" data-i="chevronDown" data-s="13"></span><span class="g-star" style="color:var(--warn)">★</span><span class="g-name">Đã ghim</span><span class="g-count">1</span></div>
+      <div class="sess active"><span class="st"></span><span class="s-title ellipsis">Đổi giao diện theo theme mới</span><span class="s-time">vừa xong</span></div>
+      <div class="grp-head"><span class="g-chev" data-i="chevronDown" data-s="13"></span><span class="g-icon" data-i="folder" data-s="14"></span><span class="g-name ellipsis">du-an-mau</span><span class="g-count">4</span></div>
+      <div class="sess"><span class="st"></span><span class="s-title ellipsis">Sửa lỗi đăng nhập hai lần</span><span class="s-time">12 phút</span></div>
+      <div class="sess"><span class="st"></span><span class="s-title ellipsis">Viết test cho giỏ hàng</span><span class="s-time">1 giờ</span></div>
+      <div class="sess"><span class="st"></span><span class="s-title ellipsis">Gom log về một chỗ</span><span class="s-time">hôm qua</span></div>
+      <div class="sess"><span class="st"></span><span class="s-title ellipsis">Tài liệu API thanh toán</span><span class="s-time">2 ngày</span></div>
+    </div>
+    <div class="sb-foot"><button class="account-btn"><span class="avatar">C</span><span class="acc-text"><span class="ellipsis">Tài khoản</span></span></button><button class="icon-btn" data-i="settings" aria-label="Cài đặt"></button></div>
+  </aside>
+
+  <main id="main">
+    <header id="titlebar">
+      <div class="title-wrap"><button class="title-btn ellipsis" id="now">One Dark Pro</button></div>
+      <div class="spacer"></div>
+      <button class="tb-chip hide-m"><span data-i="folder" data-s="14"></span><span>du-an-mau</span><span class="tb-branch"><span data-i="branch" data-s="13"></span><span>main</span></span></button>
+      <button class="k-btn" id="prev" title="Theme trước (←)">←</button>
+      <button class="k-btn" id="next" title="Theme sau (→)">→</button>
+      <button class="k-btn" id="rand" title="Chọn ngẫu nhiên trong danh sách đang lọc">Ngẫu nhiên</button>
+      <button class="k-btn hidden" id="open-kho">Kho theme</button>
+    </header>
+    <div class="workspace">
+      <section id="chat-col">
+        <div id="scroller"><div id="conversations"><div class="conv">
+          <div class="msg-user"><div class="bubble">Hàm tính tổng giỏ hàng đang cộng sai khi có mã giảm giá, sửa giúp mình.</div></div>
+          <div class="turn">
+            <div class="md"><p>Mình đọc <code>cart.ts</code> trước để xem giảm giá được trừ ở bước nào.</p></div>
+            <div class="tool"><div class="tool-head"><span class="t-icon" data-i="file" data-s="15"></span><span class="t-name">Đọc</span><span class="t-sum ellipsis">src/cart.ts</span><span class="t-stat">84 dòng</span></div></div>
+            <div class="tool open"><div class="tool-head"><span class="t-icon" data-i="edit" data-s="15"></span><span class="t-name">Sửa</span><span class="t-sum ellipsis">src/cart.ts</span><span class="t-stat"><span class="cnt add">+2</span><span class="cnt del">−1</span></span></div>
+              <div class="tool-body"><div class="diff">
+                <div class="dl ctx"><span class="ln">41</span><span class="sign"> </span><span class="txt">const tong = mon.reduce((s, m) =&gt; s + m.gia * m.soLuong, 0);</span></div>
+                <div class="dl del"><span class="ln">42</span><span class="sign">−</span><span class="txt">return tong - ma.giam * mon.length;</span></div>
+                <div class="dl add"><span class="ln">42</span><span class="sign">+</span><span class="txt">const giam = Math.min(ma.giam, tong);</span></div>
+                <div class="dl add"><span class="ln">43</span><span class="sign">+</span><span class="txt">return tong - giam;</span></div>
+              </div></div></div>
+            <div class="md">
+              <h3>Đã sửa</h3>
+              <p>Mã giảm giá bị trừ <strong>một lần cho mỗi món</strong>, nên giỏ càng nhiều món thì sai càng lớn. Giờ chỉ trừ một lần và không bao giờ âm. Xem thêm ở <a href="#">tài liệu mã giảm giá</a>.</p>
+              <div class="codeblock"><div class="code-bar"><span>ts</span></div><pre><code class="hljs"><span class="hljs-comment">// giảm tối đa bằng tổng tiền</span>
+<span class="hljs-keyword">export function</span> <span class="hljs-title">tinhTong</span>(mon: <span class="hljs-type">Mon</span>[], ma: <span class="hljs-type">MaGiam</span>) {
+  <span class="hljs-keyword">const</span> tong = mon.<span class="hljs-title">reduce</span>((s, m) =&gt; s + m.gia * m.soLuong, <span class="hljs-number">0</span>);
+  <span class="hljs-keyword">if</span> (ma.loai === <span class="hljs-string">'phan-tram'</span>) <span class="hljs-keyword">return</span> tong * (<span class="hljs-number">1</span> - ma.giam / <span class="hljs-number">100</span>);
+  <span class="hljs-keyword">return</span> tong - Math.<span class="hljs-title">min</span>(ma.giam, tong);
+}</code></pre></div>
+              <table><thead><tr><th>Giỏ hàng</th><th>Trước</th><th>Sau</th></tr></thead><tbody><tr><td>1 món, giảm 20k</td><td>80k</td><td>80k</td></tr><tr><td>3 món, giảm 20k</td><td>240k</td><td>280k</td></tr></tbody></table>
+            </div>
+          </div>
+        </div></div>
+        <div class="indicator"><span class="logo spin" data-logo="18"></span><span class="ind-text">Đang chạy test…</span><span class="ind-meta">12 giây</span><span class="ind-hint">Esc để dừng</span></div>
+        </div>
+        <div id="composer-wrap">
+          <div id="mod-band" class="hidden"></div>
+          <div id="composer"><textarea id="input" rows="1" spellcheck="false" placeholder="Giao việc cho Claude…" aria-label="Ô nhập"></textarea>
+            <div class="composer-bar" style="display:flex;align-items:center;gap:4px"><button class="icon-btn" data-i="plus" aria-label="Thêm"></button><button class="ctl"><span>Hỏi trước</span></button><div class="spacer"></div><button class="ctl hide-m"><span>Model</span></button><button class="send" data-i="arrowUp" aria-label="Gửi"></button></div></div>
+          <div id="mod-status"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <aside id="kho" aria-label="Kho theme">
+    <div class="k-head"><b>Kho theme</b><span class="muted" id="cnt"></span><span class="spacer"></span><button class="icon-btn sm" id="close-kho" data-i="x" data-s="15" title="Đóng kho để xem toàn cảnh"></button></div>
+    <div class="k-tabs"><div class="seg" id="tabs"><button data-t="scene" class="on">Cảnh động</button><button data-t="color">Bộ màu</button><button data-t="mod">Ổ cắm mod</button></div></div>
+    <div class="k-tools" id="tools">
+      <input type="search" id="q" placeholder="Tìm theme…" aria-label="Tìm theme">
+      <select id="grp" aria-label="Nhóm"></select>
+      <div class="seg sm" id="mode"><button data-m="" class="on">Tất cả</button><button data-m="1">Tối</button><button data-m="0">Sáng</button></div>
+    </div>
+    <div class="k-list" id="list"></div>
+    <div class="k-foot" id="foot">
+      <div class="ln"><span class="dot" id="wdot"></span><b>Ảnh nền của bạn</b><span class="spacer"></span><button class="k-btn" id="pick">Chọn ảnh / video…</button><button class="sw on" id="wsw" role="switch" aria-label="Bật ảnh nền"></button></div>
+      <div class="st0" id="wtxt"></div>
+      <div class="ln" id="scn1"><span>Độ rõ cảnh</span><span class="spacer"></span><input type="range" id="str" min="30" max="100" value="88" aria-label="Độ rõ cảnh"><span class="muted" id="strv" style="width:36px;text-align:right">88%</span></div>
+      <div class="ln" id="scn2"><span>Cho cảnh chuyển động</span><span class="spacer"></span><button class="sw on" id="mov" role="switch" aria-label="Cho cảnh chuyển động"></button></div>
+      <input type="file" id="file" accept="image/*,video/*" hidden>
+    </div>
+  </aside>
+</div>
+<div id="toasts"></div>
+
+<script src="../src/themes-data.js"></script>
+<script>
+'use strict';
+const D = window.CGT, $ = (s) => document.querySelector(s), root = document.documentElement, body = document.body;
+const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+
+// ---------- icon (cùng nét với app) ----------
+const I = {
+  plus: '<path d="M12 5v14M5 12h14"/>', folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>', chevronDown: '<path d="m6 9 6 6 6-6"/>',
+  sidebar: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>', arrowUp: '<path d="M12 19V5M5 12l7-7 7 7"/>', x: '<path d="M18 6 6 18M6 6l12 12"/>', check: '<path d="M20 6 9 17l-5-5"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>', edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  branch: '<path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/>',
+};
+const svg = (n, s = 17) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
+document.querySelectorAll('[data-i]').forEach((e) => { e.classList.add('ic'); e.innerHTML = svg(e.dataset.i, +e.dataset.s || 17); });
+document.querySelectorAll('[data-logo]').forEach((e) => { const n = e.dataset.logo; let r = ''; for (let i = 0; i < 12; i++) r += `<path d="M50 50 L50 ${i % 2 ? 8 : 3}" transform="rotate(${i * 30} 50 50)"/>`; e.innerHTML = `<svg width="${n}" height="${n}" viewBox="0 0 100 100" stroke="currentColor" stroke-width="9" stroke-linecap="round">${r}</svg>`; });
+
+// ---------- dữ liệu ----------
+const pal = (s) => Object.fromEntries(D.K.map((k, i) => [k, '#' + s.substr(i * 6, 6)]));
+const CATS = [['', 'Mọi cảnh'], ['noel', 'Noel & mùa đông'], ['vutru', 'Vũ trụ'], ['thanhpho', 'Phố & phòng'], ['bien', 'Biển & hồ'], ['thiennhien', 'Thiên nhiên & khác'], ['code', 'Dân code'], ['kinhdi', 'Kinh dị']];
+const FIRST = ['pg-koi-pond', 'pg-sleigh-night', 'pg-black-hole', 'pg-neon-rain', 'pg-tree-hearth', 'an-night-reef', 'pg-village-night', 'pg-spiral-galaxy', 'pg-pixel-cafe', 'pg-ukiyo-e-wave', 'an-aurora', 'pg-code-rain', 'pg-lantern-festival', 'pg-forest-trail', 'an-deep-water', 'pg-christmas-market'];
+const rank = (id) => { const i = FIRST.indexOf(id); return i < 0 ? 99 : i; };
+const SC = D.scenes.map((s) => ({ ...s, kind: 'scene', by: s.src === 'an' ? 'Anthropic' : 'PerspicaciousGuy' })).sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name));
+const FF = ['tokyo-night', 'catppuccin', 'rose-pine', 'night-owl', 'dracula', 'synthwave-84', 'ayu', 'one-dark-pro', 'github', 'gruvbox', 'kanagawa', 'everforest', 'nord', 'noctis', 'perspicaciousguy'];
+const fr = (f) => { const i = FF.indexOf(f); return f === 'tinted' ? 300 : f === 'community' ? 200 : i < 0 ? 100 : i; };
+const CO = D.colors.map(([id, name, fam, dark, c, hc]) => ({ kind: 'color', id, name, fam, dark, c, hc, by: D.fam[fam] || fam })).sort((a, b) => fr(a.fam) - fr(b.fam) || a.by.localeCompare(b.by) || a.name.localeCompare(b.name));
+const ONEDARK = { kind: 'color', id: '@onedark', name: 'One Dark Pro', builtin: 'onedark', dark: 1 };
+
+// ---------- áp theme ----------
+const st = { cur: ONEDARK, wall: true, wallSrc: null, move: true, str: 88 };
+const MAP = { '--bg': 'bg', '--sidebar': 'side', '--surface': 'surf', '--surface-2': 'surf2', '--text': 'text', '--text-2': 'text2', '--muted': 'muted', '--faint': 'faint', '--border': 'border', '--border-strong': 'border2', '--accent': 'acc', '--on-accent': 'on', '--user-bg': 'user', '--code-bg': 'code', '--ok': 'ok', '--err': 'err', '--warn': 'warn', '--blue': 'blue', '--add-fg': 'ok', '--del-fg': 'err', '--logo': 'acc', '--term-bg': 'code', '--pro': 'pro', '--cyan': 'cyan' };
+function paint(t) {
+  const s = root.style;
+  for (const k of [...Object.keys(MAP), '--hover', '--active', '--accent-hover', '--accent-soft', '--add-bg', '--del-bg', '--term-sel', '--shadow', '--shadow-lg']) s.removeProperty(k);
+  s.colorScheme = t.dark ? 'dark' : 'light';
+  if (t.builtin) { root.dataset.theme = t.builtin; }
+  else {
+    delete root.dataset.theme;
+    const p = pal(t.c), a = (c, v) => `color-mix(in srgb, ${c} ${v}%, transparent)`;
+    for (const [k, n] of Object.entries(MAP)) s.setProperty(k, p[n]);
+    s.setProperty('--hover', a(p.text, 7)); s.setProperty('--active', a(p.text, 12));
+    s.setProperty('--accent-hover', `color-mix(in srgb, ${p.acc} 84%, ${t.dark ? '#fff' : '#000'})`); s.setProperty('--accent-soft', a(p.acc, 15));
+    s.setProperty('--add-bg', a(p.ok, 15)); s.setProperty('--del-bg', a(p.err, 15)); s.setProperty('--term-sel', a(p.acc, 28));
+  }
+  const k = t.dark ? [.3, .25, .55] : [.04, .06, .16];
+  s.setProperty('--shadow', `0 1px 2px rgba(0,0,0,${k[0]}), 0 4px 16px rgba(0,0,0,${k[1]})`); s.setProperty('--shadow-lg', `0 10px 40px rgba(0,0,0,${k[2]})`);
+}
+// ảnh nền mẫu (vẽ tại chỗ) — bấm "Chọn ảnh / video…" để thử bằng ảnh của bạn
+const SAMPLE = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#20305c"/><stop offset=".5" stop-color="#8a4f7d"/><stop offset=".78" stop-color="#f2925a"/><stop offset="1" stop-color="#ffd08a"/></linearGradient></defs><rect width="1600" height="900" fill="url(#s)"/><circle cx="1130" cy="560" r="92" fill="#ffe3b0"/><path d="M0 640 220 470 400 600 640 390 860 610 1080 500 1300 640 1600 480V900H0z" fill="#5a3a68"/><path d="M0 740 260 610 520 740 800 600 1080 760 1340 650 1600 740V900H0z" fill="#38284f"/><path d="M0 830 340 740 700 830 1040 750 1600 840V900H0z" fill="#1d1733"/></svg>');
+let layTok = 0;
+function backdrop(t) {
+  const media = $('#bg-media'), tok = ++layTok, scene = t.kind === 'scene';
+  const wall = !scene && !t.hc && st.wall; // cảnh riêng / tương phản cao → tắt ảnh nền
+  body.classList.toggle('has-bg', scene || wall); body.classList.toggle('has-scene', scene);
+  root.style.setProperty('--bg-veil', String(scene ? 1 - st.str / 100 : .18)); root.style.setProperty('--bg-blur', '0px');
+  if (scene) { root.style.setProperty('--gl', Math.round(Math.min(.92, t.op + .16) * 100) + '%'); root.style.setProperty('--gb', Math.max(6, t.blur) + 'px'); }
+  const old = [...media.children], drop = () => old.forEach((o) => { o.classList.remove('in'); setTimeout(() => o.remove(), 750); });
+  if (!scene && !wall) { drop(); return; }
+  const lay = h('div', 'lay' + (scene ? '' : ' wall'));
+  const show = () => { if (tok !== layTok) { lay.remove(); return; } requestAnimationFrame(() => lay.classList.add('in')); drop(); };
+  if (!scene && st.wallSrc && st.wallSrc.video) { const v = document.createElement('video'); v.muted = v.loop = v.autoplay = v.playsInline = true; v.onloadeddata = show; v.src = st.wallSrc.url; lay.append(v); }
+  else {
+    const im = new Image(); im.alt = ''; im.style.colorScheme = t.dark ? 'dark' : 'light';
+    im.onload = () => {
+      if (scene && !st.move) { const c = document.createElement('canvas'); c.width = 1920; c.height = 1080; c.getContext('2d').drawImage(im, 0, 0, 1920, 1080); im.replaceWith(c); }
+      show();
+    };
+    im.onerror = () => toast('Không mở được ảnh này.');
+    im.src = scene ? `../assets/themes/scenes/${t.id}.svg` : st.wallSrc ? st.wallSrc.url : SAMPLE; lay.append(im);
+  }
+  media.append(lay);
+}
+function apply(t, quiet) {
+  const was = st.cur; st.cur = t;
+  const run = () => { paint(t); foot(); $('#now').textContent = t.name; mark(); };
+  if (document.startViewTransition && !quiet && !document.hidden) { try { document.startViewTransition(run).finished.catch(() => {}); } catch { run(); } } else run();
+  backdrop(t);
+  if (!quiet && st.wall) {
+    const offNow = t.kind === 'scene' || t.hc, offBefore = was.kind === 'scene' || was.hc;
+    if (offNow && !offBefore) toast(t.hc ? 'Đã tạm tắt ảnh nền: theme tương phản cao cần nền trơn.' : 'Đã tạm tắt ảnh nền: theme này có cảnh riêng.');
+    if (!offNow && offBefore) toast('Ảnh nền của bạn đã bật lại.');
+  }
+}
+function foot() {
+  const t = st.cur, scene = t.kind === 'scene', off = scene || t.hc;
+  $('#wdot').className = 'dot' + (st.wall && !off ? '' : ' off'); $('#wsw').classList.toggle('on', st.wall); $('#wsw').setAttribute('aria-checked', st.wall);
+  $('#wtxt').textContent = !st.wall ? 'Đang tắt.' : scene ? 'Tạm tắt vì theme này có cảnh riêng. Chọn một bộ màu là ảnh nền tự bật lại.' : t.hc ? 'Tạm tắt vì theme tương phản cao cần nền trơn.' : 'Đang hiện. Bộ màu đi cùng ảnh nền được.';
+  $('#scn1').style.display = $('#scn2').style.display = scene ? '' : 'none';
+}
+let toastT;
+function toast(m) { const b = $('#toasts'); b.innerHTML = ''; b.append(h('div', 'toast', m)); clearTimeout(toastT); toastT = setTimeout(() => { b.innerHTML = ''; }, 2600); }
+
+// ---------- danh sách ----------
+const ui = { tab: 'scene', q: '', mode: '', grp: '' }; let view = [], shown = 0, grid, io;
+const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function options() {
+  const sel = $('#grp'); sel.innerHTML = ''; const add = (v, l) => { const o = h('option', '', l); o.value = v; sel.append(o); };
+  if (ui.tab === 'scene') CATS.forEach(([v, l]) => add(v, l));
+  else { add('', 'Mọi họ màu'); const n = new Map(); CO.forEach((c) => n.set(c.fam, (n.get(c.fam) || 0) + 1)); for (const [f, k] of n) add(f, `${D.fam[f] || f} (${k})`); }
+}
+function filter() {
+  const q = norm(ui.q.trim()), L = ui.tab === 'scene' ? SC : CO;
+  view = L.filter((t) => (!q || norm(t.name + ' ' + t.by).includes(q)) && (ui.mode === '' || String(t.dark) === ui.mode) && (!ui.grp || (t.cat ? t.cat.includes(ui.grp) : t.fam === ui.grp)));
+}
+function mini(c) { // thẻ xem trước giống trang Cài đặt hiện tại của app
+  const p = pal(c), b = (w) => { const e = h('b', w); e.style.background = p.text; return e; }, dot = () => { const e = h('i'); e.style.background = p.acc; return e; };
+  const tp = h('div', 'tp'); tp.style.background = p.bg; const s = h('div', 'tp-side'); s.style.background = p.side; s.append(dot(), b(), b());
+  const m = h('div', 'tp-main'), x = h('div', 'tp-box'); x.style.background = p.surf; x.append(dot());
+  const g = h('b', 'w50'); g.style.background = p.ok; g.style.opacity = '.85'; m.append(b('w70'), b('w90'), g, x); tp.append(s, m); return tp;
+}
+function card(t) {
+  const c = h('button', 'theme-card'); c.dataset.id = t.id; c.title = t.name + ' · ' + t.by;
+  if (t.kind === 'scene') {
+    const w = h('div', 'sc-img'), im = new Image(); im.alt = ''; im.loading = 'lazy'; const th = `../assets/themes/thumbs/${t.id}.webp`; im.src = th; w.append(im);
+    let tm; c.onmouseenter = () => { tm = setTimeout(() => { im.src = `../assets/themes/scenes/${t.id}.svg`; }, 220); }; c.onmouseleave = () => { clearTimeout(tm); im.src = th; }; // rê chuột: cảnh chạy thử
+    c.append(w);
+  } else c.append(mini(t.c));
+  const n = h('span', 'tc-name'); n.append(h('span', '', t.name)); c.append(n, h('div', 'k-sub', t.by));
+  c.onclick = () => apply(t); return c;
+}
+function mark() { document.querySelectorAll('.k-list .theme-card').forEach((c) => c.classList.toggle('on', c.dataset.id === st.cur.id)); }
+function more() { const f = document.createDocumentFragment(); for (const t of view.slice(shown, shown + 48)) f.append(card(t)); shown += 48; grid.append(f); mark(); }
+function render() {
+  const L = $('#list'); L.innerHTML = ''; L.scrollTop = 0; if (io) io.disconnect(); const mod = ui.tab === 'mod';
+  $('#tools').style.display = $('#foot').style.display = mod ? 'none' : ''; if (mod) { $('#cnt').textContent = ''; mods(L); return; }
+  filter(); $('#cnt').textContent = view.length + ' theme';
+  if (!view.length) { L.append(h('div', 'k-none', 'Không có theme nào khớp. Thử bỏ bớt bộ lọc.')); return; }
+  grid = h('div', 'theme-grid'); shown = 0; L.append(grid); const end = h('div'); end.style.height = '1px'; L.append(end); more();
+  io = new IntersectionObserver((e) => { if (e[0].isIntersecting && shown < view.length) { more(); io.unobserve(end); io.observe(end); } }, { root: L, rootMargin: '400px' }); io.observe(end);
+}
+function step(d) { if (ui.tab === 'mod') return; if (!view.length) return; const i = view.findIndex((t) => t.id === st.cur.id); go(view[i < 0 ? (d > 0 ? 0 : view.length - 1) : (i + d + view.length) % view.length]); }
+function go(t) { apply(t); while (shown < view.length && view.indexOf(t) >= shown) more(); const c = document.querySelector(`.theme-card[data-id="${CSS.escape(t.id)}"]`); if (c) c.scrollIntoView({ block: 'nearest' }); }
+
+// ---------- ổ cắm mod (mô phỏng phần hiển thị) ----------
+const MD = { xmas: false, kitty: false, band: false };
+function mods(L) {
+  const n = h('p', 'm-note'); n.innerHTML = '<b>Mô phỏng.</b> Dòng chữ và nút dưới đây dựng theo đúng dữ liệu CLI trả về khi thử gắn ba mod này. Bật thử để xem chúng nằm ở đâu trong app.'; L.append(n);
+  const add = (k, name, by, tag, desc) => { const c = h('div', 'm-card'), l = h('div', 'ln'), s = h('button', 'sw' + (MD[k] ? ' on' : '')); s.setAttribute('role', 'switch'); s.setAttribute('aria-label', name); s.setAttribute('aria-checked', MD[k]); s.onclick = () => { MD[k] = !MD[k]; s.classList.toggle('on', MD[k]); s.setAttribute('aria-checked', MD[k]); modDraw(); }; l.append(h('b', '', name), h('span', 'm-tag', tag), h('span', 'spacer'), s); c.append(l, h('p', '', desc + ' · ' + by)); L.append(c); };
+  add('xmas', 'Christmas Countdown', 'malenaaza', 'Dòng trạng thái', 'Đếm ngày tới Noel, hiện dưới ô nhập');
+  add('kitty', 'Kitty Status', 'malenaaza', 'Dòng trạng thái', 'Tâm trạng của mèo theo giờ trong ngày');
+  add('band', 'Turn Band', 'mẫu của Anthropic', 'Dải có nút bấm', 'Lượt vừa rồi mất bao lâu, dùng mấy công cụ');
+}
+function modDraw() {
+  const s = $('#mod-status'); s.innerHTML = ''; if (MD.xmas) s.append(h('span', '', '🎄 1 day to Christmas'));
+  const H = new Date().getHours(); if (MD.kitty) s.append(h('span', '', H < 6 ? '😴 kitty is asleep' : H < 10 ? '😺 kitty wants breakfast' : H < 17 ? '😸 kitty is purring' : H < 21 ? '🐱 kitty is playing' : '😽 kitty is sleepy'));
+  const b = $('#mod-band'); b.classList.toggle('hidden', !MD.band); b.innerHTML = ''; if (MD.band) { const x = h('button', 'k-btn', 'Hide'); x.onclick = () => { MD.band = false; modDraw(); if (ui.tab === 'mod') render(); }; b.append(h('span', '', 'Last turn: 42s, 7 tool calls'), h('span', 'spacer'), x); }
+}
+
+// ---------- sự kiện ----------
+const pickSeg = (box, b) => box.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+$('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; pickSeg($('#tabs'), b); ui.tab = b.dataset.t; ui.grp = ''; if (ui.tab !== 'mod') options(); render(); };
+$('#mode').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; pickSeg($('#mode'), b); ui.mode = b.dataset.m; render(); };
+$('#q').oninput = (e) => { ui.q = e.target.value; render(); }; $('#grp').onchange = (e) => { ui.grp = e.target.value; render(); };
+$('#prev').onclick = () => step(-1); $('#next').onclick = () => step(1);
+$('#rand').onclick = () => { if (ui.tab !== 'mod' && view.length) go(view[Math.floor(Math.random() * view.length)]); };
+const khoShow = (v) => { $('#kho').classList.toggle('hide', !v); $('#open-kho').classList.toggle('hidden', v); size(); };
+$('#close-kho').onclick = () => khoShow(false); $('#open-kho').onclick = () => khoShow(true);
+$('#wsw').onclick = () => { st.wall = !st.wall; foot(); if (st.cur.kind !== 'scene') backdrop(st.cur); };
+$('#pick').onclick = () => $('#file').click();
+$('#file').onchange = (e) => { const f = e.target.files[0]; if (!f) return; if (st.wallSrc) URL.revokeObjectURL(st.wallSrc.url); st.wallSrc = { url: URL.createObjectURL(f), video: f.type.startsWith('video') }; st.wall = true; foot(); if (st.cur.kind === 'scene' || st.cur.hc) toast('Đã nhận ảnh. Chọn một bộ màu để thấy ảnh nền.'); else backdrop(st.cur); };
+$('#str').oninput = (e) => { st.str = +e.target.value; $('#strv').textContent = st.str + '%'; if (st.cur.kind === 'scene') root.style.setProperty('--bg-veil', String(1 - st.str / 100)); };
+$('#mov').onclick = () => { st.move = !st.move; $('#mov').classList.toggle('on', st.move); $('#mov').setAttribute('aria-checked', st.move); if (st.cur.kind === 'scene') backdrop(st.cur); };
+addEventListener('keydown', (e) => { if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return; if (e.key === 'ArrowRight') { e.preventDefault(); step(1); } if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); } });
+const size = () => root.style.setProperty('--sbw', ($('#sidebar').offsetWidth || 0) + 'px'); addEventListener('resize', size); size();
+
+options(); render(); apply(ONEDARK, true);
+window.demo = { SC, CO, apply, st };
+</script>
+</body>
+</html>

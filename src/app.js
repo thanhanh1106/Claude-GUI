@@ -335,6 +335,7 @@
       const idle = !this.busy;
       this.setBusy(true);
       if (CG.decor) CG.decor.onSend();
+      if (CG.live && this === S.active) CG.live.send();
       try { await this.ensureProc(idle); } catch (e) { this.addError(e.message); this.setBusy(false); return; }
       if (CG.lark) content = CG.lark.hint(content, displayText, this);
       if (CG.pack && CG.pack.moveNote) content = CG.pack.moveNote(this, content);
@@ -446,6 +447,7 @@
       }
     }
     onSystem(m) {
+      if (CG.mods && CG.mods.onSystem(this, m)) return;
       if (m.subtype === 'init') {
         this.persisted = true;
         if (m.session_id) this.sid = m.session_id;
@@ -650,6 +652,7 @@
             if (!b.is_error && !hist && !this.replaying) this.autoPreview(card, b.content);
             if (!b.is_error) { const su = serverUrl(card, b.content); if (su) card.previewBtn(su); } // như nút Open của bản desktop
             if (!hist && !this.replaying && CG.mascot && CG.mascot.onToolResult) CG.mascot.onToolResult(this, card, b);
+            if (!hist && !this.replaying && CG.live) CG.live.toolResult(this, card, !!b.is_error);
             if (!hist && !this.replaying && !b.is_error && CG.autopilot) CG.autopilot.onToolResult(this, card);
             if (!hist && !this.replaying && this.nb && CG.nb) CG.nb.onToolResult(this, card, b);
           }
@@ -901,6 +904,7 @@
     onExit(info) {
       if (info && info.pid && this.pid && info.pid !== this.pid) return;
       this.pid = null;
+      if (CG.mods) CG.mods.onExit(this);
       for (const p of [...this.perms.values()]) p.cancel('CLI đã đóng');
       for (const t of this.runningTasks) this.onTask({ subtype: 'task_notification', task_id: t.id, status: 'stopped' });
       if (this.busy) {
@@ -920,6 +924,7 @@
     }
     onControlResponse(m) {
       const r = m.response || {};
+      if (CG.mods && CG.mods.onResponse(this, r)) return;
       if (String(r.request_id || '').startsWith('ctx-')) {
         if (r.request_id === this.ctxReq) { this.ctxReq = null; this.ctxAsked = 0; }
         const x = r.response;
@@ -936,6 +941,7 @@
         return;
       }
       if (r.subtype === 'error' && String(r.request_id || '').startsWith('gui-')) toast(r.error || 'CLI báo lỗi', true);
+      if (r.subtype === 'success' && String(r.request_id || '').startsWith('init-') && CG.mods) CG.mods.onInit(this); // cắm ổ mod
       if (r.subtype === 'success' && String(r.request_id || '').startsWith('init-') && r.response && r.response.commands) {
         S.info = { ...(S.info || {}), ...r.response };
         renderAccount();
@@ -3235,6 +3241,7 @@
     menu($('#btn-account'), [
       a ? { header: a.email } : null,
       { label: 'Cài đặt', icon: 'settings', kbd: 'Ctrl ,', onClick: () => CG.openSettings() },
+      CG.themes ? { label: 'Kho theme…', icon: 'palette', onClick: () => CG.themes.open() } : null,
       { label: up ? 'Có bản cập nhật — xem ngay' : 'Kiểm tra cập nhật…', icon: 'download', onClick: () => checkUpdates(true) },
       { label: 'Phím tắt', icon: 'keyboard', kbd: 'Ctrl /', onClick: showShortcuts },
       { label: 'Mở thư mục ~/.claude', icon: 'folderOpen', onClick: async () => api.openPath((await api.appInfo()).claudeDir) },
@@ -3300,7 +3307,7 @@
       background: bg, foreground: v('--text', '#eee'),
       cursor: v('--accent', '#d97757'), cursorAccent: bg,
       selectionBackground: v('--term-sel', 'rgba(128,128,128,.35)'),
-      ...(light ? LIGHT_ANSI : {}),
+      ...(CG.themes && CG.themes.cur ? CGTheme.ansi(CG.themes.cur) : light ? LIGHT_ANSI : {}),
     };
   }
   function termFor(c) {
@@ -3606,11 +3613,16 @@
   function applyTheme(theme) {
     // Tự đổi chủ đề theo giờ (Cài đặt › Giao diện) → chủ đề thực tế có thể khác chủ đề đã lưu
     if (CG.decor) theme = CG.decor.resolveTheme(theme || 'system');
-    api.setNativeTheme(theme || 'system');
-    if (CUSTOM_THEMES.includes(theme)) document.documentElement.dataset.theme = theme;
+    const x = CG.themes ? CG.themes.use(theme) : null; // theme của kho ("x:<id>"); null = chủ đề có sẵn
+    api.setNativeTheme(theme || 'system', x ? { dark: !!x.dark, bg: CGTheme.pal(x).bg } : null);
+    CG.themeNow = theme || 'system';
+    if (x) { /* themestore.js đã đặt data-theme="x" và bảng màu */ }
+    else if (CUSTOM_THEMES.includes(theme)) document.documentElement.dataset.theme = theme;
     else delete document.documentElement.dataset.theme;
     // đợi CSS (prefers-color-scheme đổi theo Windows/nativeTheme) rồi cập nhật màu terminal
     setTimeout(applyTermTheme, 60);
+    if (CG.decor && S.settings) CG.decor.applyBg(); // theme có cảnh riêng / tương phản cao → ảnh nền tạm tắt
+    if (CG.themes) CG.themes.foot();
   }
   CG.applyTheme = applyTheme;
   // kiểu làm nổi tiêu đề / chữ đậm / đầu mục trong markdown (mặc định: không thêm gì)

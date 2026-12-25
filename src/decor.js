@@ -20,6 +20,7 @@
     gradBubble: false,
     sound: { on: false, vol: 0.5, send: true, done: true, perm: true },
     autoTheme: { on: false, light: 'sakura', dark: 'onedark', from: '06:00', to: '18:00' },
+    themeFav: [], sceneStr: 88, sceneMove: true, // kho theme: theme yêu thích, độ rõ và chuyển động của cảnh
     mascot: 'robot', // off | robot (mascot.js) — 'cat' cũ coi như robot
     mascotPos: 'corner', mascotSize: 1, mascotMusic: true,
     reduceMotion: false,
@@ -57,8 +58,9 @@
   function ensureLayer() {
     if (BG.layer) return;
     BG.media = h('div', { id: 'bg-media' });
+    BG.scene = h('div', { id: 'bg-scene' }); // cảnh động của theme trong kho (themestore.js vẽ)
     BG.veil = h('div', { id: 'bg-veil' });
-    BG.layer = h('div', { id: 'bg-layer', 'aria-hidden': 'true' }, BG.media, BG.veil);
+    BG.layer = h('div', { id: 'bg-layer', 'aria-hidden': 'true' }, BG.media, BG.scene, BG.veil);
     document.body.prepend(BG.layer);
     BG.ro = new ResizeObserver(() => layoutBg());
     const col = $('#chat-col');
@@ -69,8 +71,10 @@
       if (v && BG.guard && BG.guard.v === v && document.hidden) BG.guard.snap();
       if (v) { if (document.hidden || reduced()) v.pause(); else v.play().then(() => BG.guard && BG.guard.unsnap()).catch(() => {}); }
       // Ảnh động không chạy khi khung bị ẩn → không tốn CPU
-      BG.media.style.visibility = document.hidden ? 'hidden' : '';
+      BG.media.style.visibility = BG.scene.style.visibility = document.hidden ? 'hidden' : '';
     });
+    // app tắt backgroundThrottling nên thu nhỏ cửa sổ không làm document.hidden đổi → main báo riêng
+    if (api.onWinVis) api.onWinVis((v) => { BG.scene.style.visibility = v ? '' : 'hidden'; });
     // Ảnh nền động hay bị đứng: Chromium tự dừng video (cửa sổ bị che hết, tiết kiệm pin, giải mã bị kẹt) hoặc play() bị từ chối
     // một lần là không ai gọi lại → mỗi 3 giây kiểm tra: đáng lẽ phải chạy mà đang dừng / khung hình không nhích thì cho chạy lại.
     const kick = () => {
@@ -89,9 +93,16 @@
   }
   function applyBg() {
     const c = cfg();
-    const b = c.bg && c.bg.path ? { ...BG_DEFAULT, ...c.bg } : null;
-    document.body.classList.toggle('has-bg', !!b);
-    if (!b) { if (BG.layer) { BG.media.innerHTML = ''; BG.src = ''; } return; }
+    const T = CG.themes, sc = T ? T.scene() : null;
+    const b = !(T && T.hidesWall()) && c.bg && c.bg.path ? { ...BG_DEFAULT, ...c.bg } : null;
+    document.body.classList.toggle('has-bg', !!(b || sc));
+    document.body.classList.toggle('has-scene', !!sc);
+    if (sc || BG.layer) { ensureLayer(); if (T) T.drawScene(BG.scene, sc, reduced() || c.sceneMove === false); }
+    if (sc) {
+      document.documentElement.style.setProperty('--bg-veil', String(1 - (c.sceneStr || 88) / 100));
+      document.body.classList.add('bg-glass', 'bg-calm');
+    }
+    if (!b) { if (BG.layer) { BG.media.innerHTML = ''; BG.src = ''; if (BG.old) { BG.old.remove(); BG.old = null; } BG.media.classList.remove('swap', 'zoom'); } return; }
     ensureLayer();
     const root = document.documentElement.style;
     root.setProperty('--bg-veil', String(1 - b.strength / 100));
@@ -547,7 +558,7 @@
   }
   async function rotShow(p) {
     if (!p) return;
-    const c = cfg(), r = rotCfg(), L = poolList();
+    const c = cfg(true), r = rotCfg(), L = poolList(); // raw: giữ độ rõ / kính mờ đã lưu kể cả lúc ảnh nền đang tạm tắt
     let seen = r.mode === 'rand' ? [...new Set([...(r.seen || []), p.id])] : [];
     if (seen.length >= L.length) seen = [p.id];
     await save({
@@ -561,7 +572,7 @@
   const rotBusy = () => { const a = S().active; return Date.now() - rotKey < 5000 || !!(a && a.busy && a.phase === 'talk'); };
   function rotTick(startup) {
     const r = rotCfg(), L = poolList(), c = cfg();
-    if (!r.on || !L.length || !S().settings) return;
+    if (!r.on || !L.length || !S().settings || lite() || (CG.themes && CG.themes.hidesWall())) return; // ảnh nền đang tạm tắt → không đổi
     const cur = L.find((p) => p.id === r.cur), showing = !!(cur && c.bg && c.bg.path === cur.path);
     if (r.mode === 'slot') {
       const p = slotPick(L, new Date().getHours());
@@ -715,13 +726,14 @@
   // Tự đổi chủ đề theo giờ
   // =====================================================================
   const toMin = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec(s || ''); return m ? +m[1] * 60 + +m[2] : 0; };
+  function autoDay() {
+    const at = cfg().autoTheme, now = new Date(), m = now.getHours() * 60 + now.getMinutes();
+    const a = toMin(at.from), b = toMin(at.to);
+    return a <= b ? m >= a && m < b : m >= a || m < b;
+  }
   function resolveTheme(base) {
     const at = cfg().autoTheme;
-    if (!at.on) return base;
-    const now = new Date(), m = now.getHours() * 60 + now.getMinutes();
-    const a = toMin(at.from), b = toMin(at.to);
-    const day = a <= b ? m >= a && m < b : m >= a || m < b;
-    return day ? at.light : at.dark;
+    return at.on ? (autoDay() ? at.light : at.dark) : base;
   }
   let lastAuto = null;
   setInterval(() => {
@@ -767,9 +779,12 @@
     else if (c.doneFx === 'bloom') bloom();
   }
 
-  CG.decor = { cfg, save, setLite, apply, sync, onSend, onDone, onPermission, resolveTheme, analyzeFocal, layoutBg, openCropper, suggestCrop, osReduced,
+  CG.decor = { cfg, save, setLite, apply, applyBg, autoDay, sync, onSend, onDone, onPermission, resolveTheme, analyzeFocal, layoutBg, openCropper, suggestCrop, osReduced,
     rot: { cfg: rotCfg, pick: rotPick, show: rotShow, tick: rotTick, slotPick, DEF: ROT_DEF }, preview: { confetti, bloom, tone: (k) => { const sd = cfg().sound; if (!sd.on) return; tone(SOUNDS[k]); } }, DEFAULTS, BG_DEFAULT };
   // Cài đặt đã có (init của app.js chạy bất đồng bộ) → áp dụng khi sẵn sàng
-  const boot = setInterval(() => { if (S() && S().settings) { clearInterval(boot); apply(); setTimeout(() => rotTick(true), 1500); } }, 50);
+  // app.js có thể đã áp chủ đề trước khi tệp này (và themestore.js) nạp xong → áp lại, nếu không theme của kho / tự đổi theo giờ phải đợi tới 1 phút
+  const start = () => { CG.applyTheme(S().settings.theme); apply(); setTimeout(() => rotTick(true), 1500); };
+  const ready = () => S() && S().settings && CG.applyTheme;
+  if (ready()) start(); else { const boot = setInterval(() => { if (ready()) { clearInterval(boot); start(); } }, 20); }
   setInterval(() => { if (!document.hidden) sync(); }, 500);
 })();

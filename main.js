@@ -1,7 +1,7 @@
 // Claude GUI — main process.
 // Mọi thao tác với Claude đều đi qua Claude Code CLI (claude.exe) bằng giao thức stream-json,
 // nên đăng nhập, chính sách của team, settings, hooks, MCP... đều do CLI xử lý như bình thường.
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, Notification, nativeTheme, net, Tray, nativeImage, screen, safeStorage, webContents } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, Notification, nativeTheme, net, Tray, nativeImage, screen, safeStorage, webContents, desktopCapturer } = require('electron');
 const { spawn, execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -70,7 +70,14 @@ const DARK_THEMES = new Set(['dark', 'tokyo', 'mocha', 'dracula', 'nord', 'rosep
 const THEME_BG = { tokyo: '#1a1b26', mocha: '#1e1e2e', dracula: '#282a36', nord: '#2e3440', rosepine: '#191724', ghdark: '#0d1117', solarized: '#fdf6e3', latte: '#eff1f5', ghlight: '#ffffff',
   onedark: '#282c34', gruvbox: '#282828', gruvlight: '#fbf1c7', monokai: '#2d2a2e', ayumirage: '#1f2430', ayulight: '#fcfcfc', everforest: '#2d353b',
   kanagawa: '#1f1f28', synthwave: '#262335', cyberpunk: '#0d0d12', material: '#0f111a', sakura: '#fff7f9', matcha: '#f6f8f1', hicontrast: '#000000' };
-function themeSourceOf(t) { return !t || t === 'system' ? 'system' : DARK_THEMES.has(t) ? 'dark' : 'light'; }
+// Theme của kho ("x:<id>"): main không giữ bảng màu, chỉ nhớ sáng/tối + màu nền của theme áp gần nhất (settings.themeLast) để mở cửa sổ đúng màu
+const themeMeta = (t) => (typeof t === 'string' && t.startsWith('x:') && settings.themeLast && settings.themeLast.id === t ? settings.themeLast : null);
+function themeSourceOf(t) { const m = themeMeta(t); return m ? (m.dark ? 'dark' : 'light') : !t || t === 'system' || t.startsWith('x:') ? 'system' : DARK_THEMES.has(t) ? 'dark' : 'light'; }
+function applyNativeTheme(t) {
+  nativeTheme.themeSource = themeSourceOf(t);
+  const m = themeMeta(t);
+  if (win && !win.isDestroyed()) win.setBackgroundColor((m && m.bg) || THEME_BG[t] || (nativeTheme.shouldUseDarkColors ? '#262624' : '#faf9f5'));
+}
 
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''));
@@ -887,7 +894,7 @@ function startSession(key, o) {
 
   const proc = spawnCli(args, o.cwd, extraEnv);
   // nhớ chỉ dẫn hệ thống lúc khởi động: đổi cài đặt (vd. bật Lark, thêm danh bạ) → lượt sau khởi động lại để Claude biết
-  const entry = { proc, cwd: o.cwd, sp: o.systemPrompt ? null : systemPromptExtra() };
+  const entry = { proc, cwd: o.cwd, sp: o.systemPrompt ? null : systemPromptExtra(), mods: MODS ? MODS.rev() : 0 };
   procs.set(key, entry);
 
   lineReader(proc.stdout, (line) => {
@@ -1574,6 +1581,19 @@ async function listFiles(cwd) {
   }
   fileCache.set(cwd, { t: Date.now(), files });
   return files;
+}
+
+// Nền sống "Thành phố dự án": tên tệp mã, số dòng, số ngày từ lần sửa cuối. Đếm dòng cho 420 tệp lớn nhất, không giữ lại nội dung
+const CITY_EXT = /\.(m?[jt]sx?|cjs|vue|svelte|css|s[ac]ss|less|html?|json|md|py|rb|php|java|kt|swift|go|rs|c|cc|cpp|h|hpp|cs|shader|hlsl|glsl|sql|sh|ps1|bat|ya?ml|toml|xml|lua|dart|proto|gradle)$/i;
+const CITY_SKIP = /(^|\/)(node_modules|dist|build|out|vendor|Library|Temp|obj|bin|coverage|third_party)\/|\.min\.(js|css)$|(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/i;
+async function cityScan(cwd) {
+  const name = path.basename(String(cwd || '')) || String(cwd || ''), none = { name, total: 0, files: [] };
+  if (!cwd || !fs.existsSync(cwd)) return none;
+  const list = (await listFiles(cwd)).filter((f) => CITY_EXT.test(f) && !CITY_SKIP.test(f)).slice(0, 12000), now = Date.now(), pool = async (arr, f) => { let i = 0; await Promise.all(Array.from({ length: 24 }, async () => { while (i < arr.length) { const k = i++; await f(arr[k], k); } })); };
+  const st = []; await pool(list, async (f) => { try { const s = await fs.promises.stat(path.join(cwd, f)); if (s.isFile() && s.size) st.push([f, s.size, Math.max(0, Math.round((now - s.mtimeMs) / 864e5))]); } catch {} });
+  const top = st.sort((a, b) => b[1] - a[1]).slice(0, 420);
+  await pool(top, async (x) => { try { if (x[1] > 1.5e6) throw 0; const b = await fs.promises.readFile(path.join(cwd, x[0])); let n = b[b.length - 1] === 10 ? 0 : 1; for (let i = b.indexOf(10); i >= 0; i = b.indexOf(10, i + 1)) n++; x[1] = n; } catch { x[1] = Math.max(1, Math.round(x[1] / 34)); } });
+  return { name, total: st.length, files: top.sort((a, b) => b[1] - a[1]) };
 }
 
 async function gitInfo(cwd) {
@@ -3774,15 +3794,15 @@ function relaunchApp() {
 
 // ---------- IPC ----------
 const busyKeys = new Set();
+let MODS = null; // ổ cắm mod (src/mods-main.js)
 function registerIpc() {
+  MODS = require('./src/mods-main.js')({ ipcMain, app, net, dialog, getWin: () => win, run, runCli, getSettings: () => settings, patchSettings: (p) => { settings = { ...settings, ...p }; saveSettings(); } });
   ipcMain.handle('settings:get', () => settings);
   ipcMain.handle('settings:set', (_e, patch) => {
     settings = { ...settings, ...patch };
     if (['cliPath', 'extraArgs', 'envVars', 'addDirs'].some((k) => patch[k] !== undefined)) infoCache.clear();
-    if (patch.theme) {
-      nativeTheme.themeSource = themeSourceOf(patch.theme);
-      if (win && !win.isDestroyed()) win.setBackgroundColor(THEME_BG[patch.theme] || (nativeTheme.shouldUseDarkColors ? '#262624' : '#faf9f5'));
-    }
+    // đang tự đổi theo giờ thì theme thật sự do giao diện báo qua theme:native
+    if (patch.theme && !(settings.decor && settings.decor.autoTheme && settings.decor.autoTheme.on)) applyNativeTheme(patch.theme);
     saveSettings();
     return settings;
   });
@@ -3892,9 +3912,10 @@ function registerIpc() {
     }
     return [...out.values()];
   });
-  ipcMain.handle('theme:native', (_e, t) => {
-    nativeTheme.themeSource = themeSourceOf(t);
-    if (win && !win.isDestroyed()) win.setBackgroundColor(THEME_BG[t] || (nativeTheme.shouldUseDarkColors ? '#262624' : '#faf9f5'));
+  ipcMain.handle('theme:native', (_e, t, meta) => {
+    const last = meta && /^#[0-9a-f]{6}$/i.test(meta.bg || '') ? { id: String(t), dark: !!meta.dark, bg: meta.bg } : null;
+    if (JSON.stringify(last) !== JSON.stringify(settings.themeLast || null)) { settings.themeLast = last; saveSettings(); }
+    applyNativeTheme(t);
     return true;
   });
   ipcMain.handle('app:info', () => ({
@@ -3932,7 +3953,7 @@ function registerIpc() {
   });
 
   ipcMain.handle('session:running', (_e, key) => procs.has(key));
-  ipcMain.handle('session:stale', (_e, key) => { const e = procs.get(key); return !!(e && e.sp != null && e.sp !== systemPromptExtra()); });
+  ipcMain.handle('session:stale', (_e, key) => { const e = procs.get(key); return !!(e && e.sp != null && (e.sp !== systemPromptExtra() || (MODS && e.mods !== MODS.rev()))); });
   ipcMain.handle('session:ensure', async (_e, key, o) => {
     if (procs.has(key)) return { ok: true, already: true };
     await cliFlags();
@@ -3943,6 +3964,7 @@ function registerIpc() {
   ipcMain.handle('session:stop', (_e, key) => { stopSession(key); return true; });
 
   ipcMain.handle('files:list', (_e, cwd) => listFiles(cwd));
+  ipcMain.handle('files:city', (_e, cwd) => cityScan(cwd));
   ipcMain.handle('file:resolve', (_e, base, p, hints) => resolveFile(base, p, Array.isArray(hints) ? hints.slice(0, 3000) : []));
   ipcMain.handle('file:read', (_e, p) => readViewerFile(p));
   ipcMain.handle('file:write', (_e, p, text, expectMtime, bom) => writeViewerFile(p, text, expectMtime, bom));
@@ -4114,7 +4136,8 @@ function registerIpc() {
 
 // ---------- Window ----------
 function createWindow() {
-  nativeTheme.themeSource = themeSourceOf(settings.theme);
+  const theme0 = settings.themeLast ? settings.themeLast.id : settings.theme, meta0 = themeMeta(theme0);
+  nativeTheme.themeSource = themeSourceOf(theme0);
   // Ảnh nền mẫu người dùng yêu cầu: gắn sẵn một lần nếu máy có đúng tệp này và chưa từng chỉnh trang trí
   if (!settings.decor && !settings.demoBgDone) {
     const demo = path.join(os.homedir(), 'Downloads', 'hinh-nen-con-luoi-flash-zootopia-meme-cho-dan-van-phong-1.jpg');
@@ -4135,7 +4158,7 @@ function createWindow() {
     title: 'Claude GUI',
     // .ico nhiều kích thước (thanh tiêu đề 16px, thanh tác vụ 24–48px không bị vỡ); nằm ngoài asar để Windows đọc trực tiếp
     icon: path.join(__dirname.replace(/app\.asar$/, 'app.asar.unpacked'), 'assets', 'icon.ico'),
-    backgroundColor: THEME_BG[settings.theme] || (nativeTheme.shouldUseDarkColors ? '#262624' : '#faf9f5'),
+    backgroundColor: (meta0 && meta0.bg) || THEME_BG[theme0] || (nativeTheme.shouldUseDarkColors ? '#262624' : '#faf9f5'),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -4146,6 +4169,13 @@ function createWindow() {
       webviewTag: true, // khung xem web (localhost/demo) trong cửa sổ
       backgroundThrottling: false, // thu nhỏ vẫn cập nhật robot ngoài desktop, lịch, thông báo đúng giờ
     },
+  });
+  // Nền sống: thu nhỏ / ẩn cửa sổ thì ngừng vẽ (backgroundThrottling tắt nên trang không tự biết)
+  for (const [ev, v] of [['minimize', false], ['hide', false], ['restore', true], ['show', true]]) win.on(ev, () => { if (win && !win.isDestroyed()) win.webContents.send('win:vis', v); });
+  // Nền "Địa hình theo nhạc": cho riêng trang chính của app nghe âm thanh đang phát trên máy. Trang web trong khung xem không được
+  win.webContents.session.setDisplayMediaRequestHandler((req, cb) => {
+    if (!win || win.isDestroyed() || req.frame !== win.webContents.mainFrame) return cb(null);
+    desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }).then((s) => cb(s.length ? { video: s[0], audio: 'loopback' } : null), () => cb(null));
   });
   // Khung xem web: luôn chạy cô lập, không preload, không Node; chỉ http(s)/file
   win.webContents.on('will-attach-webview', (e, prefs, params) => {

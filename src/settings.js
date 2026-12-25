@@ -12,6 +12,7 @@
     ['code', 'Claude Code', 'code'],
     ['permissions', 'Quyền', 'shield'],
     ['extensions', 'MCP & mở rộng', 'plug'],
+    ['mods', 'Ổ cắm mod', 'layers'],
     ['lark', 'Lark (hỏi người thật)', 'message'],
     ['remote', 'Truy cập từ xa', 'globe'],
     ['lan', 'Máy thợ (LAN)', 'monitor'],
@@ -127,9 +128,10 @@
   }
   function themePicker(value) {
     const grid = h('div', { class: 'theme-grid' });
-    for (const [id, name, p] of THEMES) {
-      const card = h('button', { class: 'theme-card' + (id === value ? ' on' : ''), title: name }, themePreview(p), h('span', { class: 'tc-name' }, id === value ? icon('check', 13) : null, name));
-      card.onclick = async () => { await set({ theme: id }); CG.applyTheme(id); render(); };
+    // theme của kho: những cái đã ★ và cái đang dùng hiện luôn ở đây
+    for (const [id, name, p, x] of [...(CG.themes ? CG.themes.forSettings() : []), ...THEMES]) {
+      const card = h('button', { class: 'theme-card' + (id === value ? ' on' : ''), title: name }, x ? CG.themes.thumb(x) : themePreview(p), h('span', { class: 'tc-name' }, id === value ? icon('check', 13) : null, name));
+      card.onclick = async () => { if (x) CG.themes.pick(id); else { await set({ theme: id }); CG.applyTheme(id); } render(); };
       grid.append(card);
     }
     return grid;
@@ -395,13 +397,15 @@
       })), color);
       // --- Tự đổi chủ đề
       const at = c.autoTheme;
-      const themeOpts = THEMES.filter((t) => t[0] !== 'system').map((t) => [t[0], t[1]]);
+      const themeOpts = [...(CG.themes ? CG.themes.forSettings() : []), ...THEMES].filter((t) => t[0] !== 'system').map((t) => [t[0], t[1]]);
       const reTheme = () => CG.applyTheme(S().settings.theme);
       const time = (v, k) => { const i = h('input', { type: 'time', class: 'text-input time-in', value: v }); i.onchange = () => sv({ autoTheme: { ...at, [k]: i.value } }).then(reTheme); return i; };
       const sd = c.sound;
       const sndRow = (label, k) => row(label, null, h('div', { class: 'row' }, toggle(sd[k], (v) => sv({ sound: { ...sd, [k]: v } })), btn('Nghe thử', () => D.preview.tone(k))));
+      const bgOff = b && CG.themes && CG.themes.hidesWall();
+      if (bgOff) bgGroup.querySelector('.st-group-desc').prepend(h('b', { text: 'Ảnh nền đang tạm tắt vì theme hiện tại ' + (CG.themes.scene() ? 'có cảnh riêng' : 'cần nền trơn') + '; đổi sang bộ màu khác là tự bật lại. ' }));
       el.append(
-        group('Chủ đề', 'Màu cho toàn bộ ứng dụng, khối code và terminal.' + (at.on ? ' Đang bật tự đổi chủ đề theo giờ (xem bên dưới).' : ''), h('div', { class: 'pad' }, themePicker(s.theme || 'system'))),
+        group('Chủ đề', 'Màu cho toàn bộ ứng dụng, khối code và terminal.' + (at.on ? ' Đang bật tự đổi chủ đề theo giờ (xem bên dưới).' : ''), h('div', { class: 'pad' }, CG.themes ? h('div', { class: 'st-store' }, btn('Mở kho theme…', () => CG.themes.open(), 'primary'), h('span', { text: `${CG.themes.count.toLocaleString('vi')} theme, gồm 7 nền sống và 134 cảnh động. Bấm ☆ trong kho để theme hiện luôn ở đây.` })) : null, themePicker(s.theme || 'system'))),
         group('Màu nhấn', 'Màu của nút, link, viền… — dùng chung với mọi chủ đề.', row('Màu', null, accentRow)),
         bgGroup,
         rotGroup,
@@ -433,7 +437,7 @@
           c.mascot !== 'off' && c.mascotLife && c.mascotLifeDesk !== false ? row('Ra cả khi chuyển sang cửa sổ khác', 'Không cần thu nhỏ: bấm sang app khác là robot nhảy ra desktop, quay lại Claude GUI thì nhảy vào.', toggle(c.mascotLifeOut !== false, (v) => sv({ mascotLifeOut: v }))) : null,
           c.mascot !== 'off' && c.mascotLife ? row('Đói, buồn ngủ, vui, sạch', 'Không chết, không phạt: thiếu thì robot chỉ ỉu xìu và hiện icon nhỏ trên đầu. Tắt thì chỉ số luôn đầy.', toggle(c.mascotNeeds !== false, (v) => sv({ mascotNeeds: v }))) : null,
           c.mascot !== 'off' && c.mascotLife ? row('Đừng làm phiền', 'Robot ra góc ngồi ngủ, không chạy tới báo việc.', toggle(!!c.mascotDnd, (v) => sv({ mascotDnd: v }))) : null,
-          c.mascot !== 'off' && c.mascotLife ? row('Chăm robot', 'Cho ăn, tắm, chọn đầu / thân / chân, tiến hoá, đồ trong nhà, nhật ký. Bấm đúp vào robot để mở túi đồ; Ctrl+Shift+P gọi robot tới con trỏ.', h('button', { class: 'btn sm', text: 'Mở…', onclick: () => CG.mascot.panel() })) : null) : null,
+          c.mascot !== 'off' && c.mascotLife ? row('Chăm robot', 'Cho ăn, tắm, chọn đầu / thân / chân, tiến hoá, đồ trong nhà, nhật ký. Bấm đúp vào robot để mở túi đồ; Ctrl+Shift+P gọi robot tới con trỏ.', h('button', { class: 'btn sm', text: 'Mở…', onclick: () => CG.mascot.panel() })) : null) : '',
         group('Âm thanh', 'Âm thanh nhẹ, tạo trực tiếp (không cần tệp).',
           row('Bật âm thanh', null, toggle(sd.on, (v) => sv({ sound: { ...sd, on: v } }))),
           sd.on ? row('Âm lượng', null, range(Math.round(sd.vol * 100), 5, 100, 5, (v, drag) => { if (!drag) sv({ sound: { ...sd, vol: v / 100 } }); }, (v) => v + '%')) : null,
@@ -542,6 +546,8 @@
       void dirty;
     },
 
+    mods(el) { CG.modsUI.page(el, { group, row, toggle, btn, render }); },
+
     extensions(el) {
       const info = S().info || {};
       const mcpBox = h('div', { title: 'Đang kiểm tra máy chủ MCP (claude mcp list)…' }, skel(Math.max(2, (S().mcpCount || 3)), 46));
@@ -571,7 +577,7 @@
         group('Máy chủ MCP', 'Cấu hình bằng lệnh `claude mcp add` hoặc tệp .mcp.json của dự án.', mcpBox, h('div', { class: 'row', style: 'padding:10px 14px' }, btn('Kiểm tra lại', () => { mcpBox.replaceChildren(skel(Math.max(2, (S().mcpCount || 3)), 46)); loadMcp(); }), btn('Mở terminal: claude mcp', () => api.openTerminal(S().active && S().active.cwd, ['mcp', '--help'])))),
         group('Lệnh & kỹ năng', 'Gõ / trong ô nhập để dùng. Danh sách phụ thuộc vào thư mục dự án đang mở.', h('div', { style: 'padding:10px 14px 0' }, q), cmdList),
         group('Tác tử phụ (subagents)', null, agents.length ? h('div', { class: 'scroll-list' }, agents.map((a) => h('div', { class: 'list-row' }, h('div', { class: 'lr-body' }, h('div', { class: 'lr-title', text: a.name }), h('div', { class: 'lr-desc', text: (a.description || '').slice(0, 220) }))))) : h('div', { class: 'note pad', text: 'Không có.' })),
-        info.available_output_styles ? group('Kiểu trả lời (output style)', 'Đổi bằng lệnh /output-style trong phiên.', h('div', { class: 'chips pad' }, info.available_output_styles.map((s) => h('span', { class: 'chip' + (s === info.output_style ? ' on' : ''), text: s })))) : null,
+        info.available_output_styles ? group('Kiểu trả lời (output style)', 'Đổi bằng lệnh /output-style trong phiên.', h('div', { class: 'chips pad' }, info.available_output_styles.map((s) => h('span', { class: 'chip' + (s === info.output_style ? ' on' : ''), text: s })))) : '',
       );
     },
 

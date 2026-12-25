@@ -333,7 +333,7 @@
     }
     if (t.fileKind === 'pdf') return api.popout({ url: fileUrl(t.path), title });
     if (/^(html?|svg)$/.test(t.ext)) { const s = S(); const u = await api.previewUrl(t.path, (s.active && s.active.cwd) || ''); return api.popout({ url: u || fileUrl(t.path), title }); }
-    api.popout({ path: t.path, theme: document.documentElement.dataset.theme || '' });
+    api.popout({ path: t.path, theme: CG.themeNow && CG.themeNow.startsWith('x:') ? CG.themeNow : document.documentElement.dataset.theme || '' });
   }
 
   // ---------- Dev servers (.claude/launch.json, giống menu Dev servers của bản desktop) ----------
@@ -365,8 +365,8 @@
         if (!L.items || !L.items.length) el.append(h('div', { class: 'note', style: 'max-width:300px', text: L.exists ? 'launch.json chưa có cấu hình nào.' : 'Dự án chưa có .claude/launch.json — bấm "Thiết lập" để Claude tự dò và viết.' }));
         el.append(h('div', { class: 'menu-sep' }),
           h('div', { class: 'menu-item', onclick: () => { close(); c.send(LAUNCH_HELP, 'Thiết lập dev servers (.claude/launch.json)'); } }, icon('plus', 14, 'mi-icon'), h('span', { text: L.exists ? 'Nhờ Claude cập nhật launch.json' : 'Thiết lập… (Claude tự dò và viết launch.json)' })),
-          L.exists ? h('div', { class: 'menu-item', onclick: () => { close(); openFile(L.file); } }, icon('file', 14, 'mi-icon'), h('span', { text: 'Mở launch.json' })) : null,
-          (L.items || []).some((x) => x.state === 'up' || x.state === 'starting') ? h('div', { class: 'menu-item', onclick: () => api.devStop(root).then(draw) }, icon('square', 14, 'mi-icon'), h('span', { text: 'Tắt tất cả' })) : null);
+          L.exists ? h('div', { class: 'menu-item', onclick: () => { close(); openFile(L.file); } }, icon('file', 14, 'mi-icon'), h('span', { text: 'Mở launch.json' })) : '',
+          (L.items || []).some((x) => x.state === 'up' || x.state === 'starting') ? h('div', { class: 'menu-item', onclick: () => api.devStop(root).then(draw) }, icon('square', 14, 'mi-icon'), h('span', { text: 'Tắt tất cả' })) : '');
       };
       V.srvPop = el; V.srvDraw = draw;
       draw();

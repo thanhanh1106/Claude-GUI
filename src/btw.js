@@ -114,7 +114,7 @@
     b.classList.toggle('busy', !!c.busy && !on);
     b.classList.toggle('on', !!on);
     b.innerHTML = '';
-    b.append(icon('message', 14), c.busy ? h('span', { text: 'Hỏi bên lề' }) : null);
+    b.append(icon('message', 14), c.busy ? h('span', { text: 'Hỏi bên lề' }) : '');
     b.title = 'Hỏi bên lề (Ctrl+;) — hỏi về phiên này mà không làm gián đoạn';
   }
   // Đóng là bỏ (giống bản gốc): dừng tiến trình, gỡ khỏi danh sách phiên trong app. Tệp jsonl vẫn còn (đã ẩn).
