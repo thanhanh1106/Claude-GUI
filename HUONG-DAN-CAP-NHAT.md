@@ -10,7 +10,8 @@
 | **Trang tải (mở bằng trình duyệt)** | `http://192.168.1.35:8765` — hoặc tải thẳng bản mới nhất: `http://192.168.1.35:8765/download` |
 | Thư mục chia sẻ (máy khác bị hỏi tài khoản — không dùng nữa) | `\\192.168.1.35\ClaudeGUI` |
 | Máy phát hành | `ADMIN` — IP `192.168.1.35` |
-| Phiên bản hiện tại | 1.25.0 |
+| **Khoá ký bản cập nhật** | `C:\Users\Admin\.claude-gui-release\update-key.pem` — phải sao lưu, xem mục 1b |
+| Phiên bản hiện tại | 2.1.0 |
 
 ---
 
@@ -39,6 +40,14 @@
 > node scripts/release.js "Ghi chú" --publish "C:\ClaudeGUI-Release"
 > ```
 
+### 1b. Khoá ký (từ 2.1.0)
+
+- Bản phát hành được ký bằng khoá riêng `C:\Users\Admin\.claude-gui-release\update-key.pem`. Máy chạy 2.1.0 trở lên **chỉ cài bản có chữ ký đúng**.
+- **Sao lưu tệp này ra chỗ khác** (USB, kho mật khẩu). Mất khoá thì các máy từ 2.1.0 không tự cập nhật được nữa, phải tải exe mới về cài tay từng máy.
+- Không đưa khoá vào git, không gửi qua chat. Ai có khoá này và quyền ghi vào thư mục phát hành thì cài được bất cứ thứ gì lên máy cả team.
+- Phát hành từ máy khác: chép tệp khoá sang đúng chỗ đó. Khoá công khai nằm trong `package.json` (`updateKeys`). Muốn đổi khoá: thêm khoá công khai mới vào `updateKeys`, phát hành một bản ký bằng khoá cũ, chờ mọi máy lên bản đó rồi mới ký bằng khoá mới.
+- Máy đang ở 2.0.0 trở về trước vẫn nhận 2.1.0 theo cách cũ; kiểm tra chữ ký có hiệu lực từ lần cập nhật sau đó.
+
 ---
 
 ## 2. Cài cho máy mới trong team (làm 1 lần mỗi máy)
@@ -63,6 +72,7 @@
 - GUI tự kiểm tra khi mở và mỗi 6 giờ.
 - Có bản mới → **Cài đặt → Cập nhật → "Cập nhật lên x.y.z & khởi động lại"**: tự tải, thay exe, mở lại.
 - Kiểm tra ngay: bấm avatar góc dưới trái → **Kiểm tra cập nhật…**
+- Bản mới không mở lên được trong 3 phút: app tự quay về bản trước và báo lại (từ 2.1.0). Muốn tự quay lại: **Cài đặt → Cập nhật → Bản trước**.
 - Nếu tự cập nhật lỗi: đóng GUI, tải exe mới ở `http://192.168.1.35:8765/download` đè lên file cũ.
 - Icon thanh tác vụ vẫn trắng sau khi cập nhật: bỏ ghim app cũ khỏi thanh tác vụ, mở app rồi ghim lại.
 - Bản giải nén từ zip (cả thư mục, không phải 1 file exe portable): bấm cập nhật sẽ tải exe portable mới đặt cạnh app rồi mở nó — từ đó dùng exe đó.

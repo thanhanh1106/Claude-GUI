@@ -846,6 +846,14 @@
   // Có gì mới + hướng dẫn (8 bước, robot dẫn đường)
   // =====================================================================
   const NEWS = {
+    '2.1.0': [
+      ['phone', 'Claude GUI trên điện thoại', 'Xem Claude làm tới đâu, bấm cho phép, trả lời câu hỏi, giao việc mới và điều khiển Plan từ trình duyệt điện thoại. Bật ở Cài đặt › Điện thoại, có hướng dẫn từng bước.', true],
+      ['undo', 'Quay lại tin nhắn cũ', 'Rê chuột vào tin của bạn, bấm ↶: trả tệp về như trước tin đó, tách hội thoại để thử hướng khác, hoặc cả hai. Có nút Hoàn tác.', true],
+      ['search', 'Tìm trong nội dung chat', 'Ctrl+K giờ tìm cả chữ trong mọi cuộc trò chuyện cũ, không cần gõ dấu. Bấm kết quả là tới đúng chỗ.'],
+      ['globe', 'Claude tự thao tác trang web', 'Claude mở trang localhost, bấm, gõ, chụp ảnh để tự kiểm tra việc vừa làm. Bạn xem trực tiếp trong Preview và dừng bất cứ lúc nào.'],
+      ['clock', 'Autopilot học từ Plan cũ', 'Mỗi Plan mới có ước tính thời gian, mức dùng và gợi ý effort, dựa trên các Plan đã chạy trên máy này.'],
+      ['shield', 'Cập nhật an toàn hơn', 'Bản mới phải có chữ ký đúng mới được cài. Bản mới không mở lên được thì tự quay về bản trước.'],
+    ],
     '2.0.0': [
       ['terminal', 'Lệnh /autopilot', 'Gõ /autopilot <việc cần làm> là Claude lập Plan nhiều task và nộp cho bạn duyệt, không phải mô tả lại. Để trống = lập từ điều vừa bàn.', true],
       ['clock', 'Plan luôn hiện', 'Claude ghi Plan bằng cách nào cũng nhận được. Có thông báo kèm nút “Mở để duyệt” và số Plan chờ duyệt ở sidebar. Draft bạn đã sửa tay không bị đè.'],
@@ -878,7 +886,8 @@
     const close = () => m && m.close();
     m = modal(null, body, [
       h('button', { class: 'btn', text: 'Để sau', onclick: () => { close(); renderNav(); } }),
-      h('button', { class: 'btn primary', text: 'Xem hướng dẫn Autopilot (1 phút)', onclick: () => { close(); openPage(); setTimeout(tour, 250); } }),
+      v === '2.1.0' ? h('button', { class: 'btn primary', text: 'Kết nối điện thoại', onclick: () => { close(); CG.openSettings('phone'); } })
+        : h('button', { class: 'btn primary', text: 'Xem hướng dẫn Autopilot (1 phút)', onclick: () => { close(); openPage(); setTimeout(tour, 250); } }),
     ], { cls: 'wn-modal' });
     if (CG.mascot && CG.mascot.createBot) { const b = CG.mascot.createBot(bot, 96); b.state('love'); setTimeout(() => b.state('done'), 1500); }
   }

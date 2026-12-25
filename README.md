@@ -9,6 +9,14 @@ Giao diện desktop cho Claude Code, bố cục theo bản Claude Code desktop m
 
 ## Tính năng
 
+**Mới ở 2.1.0**
+- **Claude GUI trên điện thoại** (Cài đặt → Điện thoại): trang web riêng ở cổng 8768, mở bằng trình duyệt điện thoại qua Tailscale (hoặc Wi-Fi nội bộ nếu tự bật). Xem việc đang chạy, duyệt quyền, trả lời câu hỏi, nhắn tiếp, gửi ảnh, giao việc mới, điều khiển Plan. Ghép bằng mã QR dùng một lần, gỡ thiết bị là mất quyền ngay; có thể cấm duyệt quyền từ điện thoại. Nút **Hướng dẫn có hình** chỉ từng bước. Trang không gửi được thông báo khi điện thoại khoá màn hình.
+- **Quay lại tin nhắn cũ**: nút ↶ trên tin của bạn → khôi phục tệp về trước tin đó, tách hội thoại sang session mới, hoặc cả hai. Session cũ còn nguyên, tệp được sao lưu nên có nút **Hoàn tác**. Chỉ gồm tệp Claude sửa bằng Edit / Write; chỉ có với tin gửi từ 2.1.0 trở đi.
+- **Tìm trong nội dung chat** (`Ctrl+K`): tìm chữ trong mọi cuộc trò chuyện cũ, gõ không dấu cũng ra, bấm kết quả là cuộn tới đúng chỗ. Chỉ mục nằm trên máy này, tắt hoặc dựng lại ở Cài đặt → Chung. Claude cũng tìm được qua công cụ `search_sessions`.
+- **Autopilot học từ Plan cũ**: ước tính thời gian và mức dùng cho từng Plan, gợi ý đổi effort theo kết quả các task tương tự đã chạy trên máy này. Chỉ là gợi ý, bạn bấm mới đổi.
+- **Claude tự thao tác trang web**: Claude mở trang localhost hoặc tệp HTML trong dự án, bấm, gõ, chụp ảnh để tự kiểm tra; xem trực tiếp ở tab **Claude thao tác** của Preview, có nút Dừng. Trang ngoài bị chặn trừ địa chỉ bạn thêm ở Cài đặt → Chung → Preview.
+- **Cập nhật có chữ ký**: chỉ cài bản ký bằng khoá của máy phát hành; bản mới không mở lên được trong 3 phút thì tự quay về bản trước. Quay lại bản trước bằng tay: Cài đặt → Cập nhật → **Bản trước**.
+
 **Session làm việc**
 - Sidebar hiện **mọi session cũ của máy/tài khoản** (đọc `~/.claude/projects`), nhóm theo dự án hoặc theo ngày, có tìm kiếm, lọc (đang chạy / lưu trữ), đổi tên, lưu trữ, xoá (vào Thùng rác).
 - **Cây session con**: session có subagent hiện nút đếm (vd `› 3`) — bấm để mở cây các session con ngay dưới (tự mở khi có agent đang chạy). Bấm session con để xem toàn bộ những gì agent đó đã làm (chỉ xem, tự cập nhật khi agent đang chạy); thẻ agent trong hội thoại có nút "Session con".
@@ -209,11 +217,11 @@ npm run release -- "Ghi chú phát hành" --publish "\\server\share\ClaudeGUI"
 
 ## Phím tắt
 
-`Enter` gửi · `Shift+Enter` xuống dòng · `Esc` dừng / từ chối · `Shift+Tab` đổi chế độ quyền · `Ctrl+N` session mới · `Ctrl+Tab` / `Ctrl+Shift+Tab` chuyển session · `Ctrl+K` tìm session · `Ctrl+O` chế độ xem · `Ctrl+Shift+M` chế độ quyền · `Ctrl+Shift+I` model · `Ctrl+Shift+E` effort · `Ctrl+Shift+D` bảng Thay đổi · ``Ctrl+` `` terminal · `Ctrl+B` sidebar · `Ctrl+Shift+B` Preview · `Ctrl+;` Side question · `Ctrl+Shift+S` chọn phần tử trên trang · `Ctrl+,` cài đặt · `Ctrl+/` danh sách phím tắt · `F12` DevTools
+`Enter` gửi · `Shift+Enter` xuống dòng · `Esc` dừng / từ chối · `Shift+Tab` đổi chế độ quyền · `Ctrl+N` session mới · `Ctrl+Tab` / `Ctrl+Shift+Tab` chuyển session · `Ctrl+K` tìm session và nội dung chat · `Ctrl+O` chế độ xem · `Ctrl+Shift+M` chế độ quyền · `Ctrl+Shift+I` model · `Ctrl+Shift+E` effort · `Ctrl+Shift+D` bảng Thay đổi · ``Ctrl+` `` terminal · `Ctrl+B` sidebar · `Ctrl+Shift+B` Preview · `Ctrl+;` Side question · `Ctrl+Shift+S` chọn phần tử trên trang · `Ctrl+,` cài đặt · `Ctrl+/` danh sách phím tắt · `F12` DevTools
 
 ## Chưa có so với bản desktop chính thức
 
-Môi trường cloud/SSH/WSL, Remote Control & điều khiển từ điện thoại, Dispatch / Projects, computer use, Claude tự điều khiển trình duyệt trong Preview (chụp / bấm / điền form), mở một session ở cửa sổ app thứ hai (GUI chạy một cửa sổ chính — tách được Preview ra cửa sổ riêng), đồng bộ session giữa các máy (CLI chỉ lưu session trên máy này).
+Môi trường cloud/SSH/WSL, Remote Control qua claude.ai và thông báo đẩy về điện thoại (đã có trang web cho điện thoại, xem ở trên), Dispatch / Projects, computer use, mở một session ở cửa sổ app thứ hai (GUI chạy một cửa sổ chính — tách được Preview ra cửa sổ riêng), đồng bộ session giữa các máy (CLI chỉ lưu session trên máy này).
 
 ## Phát triển
 
