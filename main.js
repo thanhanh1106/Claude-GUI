@@ -902,6 +902,7 @@ function startSession(key, o) {
   if (o.arbiter) XS.arb.add(key); else XS.arb.delete(key);
   const xsf = !o.lean && !o.mcpServers ? xsConfig(key, !!o.projTask || !!o.arbiter) : '';
   // run_check chạy lệnh tuỳ ý → chỉ cho phép trước khi session vốn đã Bypass permissions; chế độ khác vẫn hỏi như lệnh Bash
+  if (xsf && o.arbiter && cliHas('--strict-mcp-config')) args.push('--strict-mcp-config'); // Arbiter chỉ đọc: không nạp MCP của người dùng (có thể có công cụ ghi)
   if (xsf) { args.push('--mcp-config', xsf); allow.push(...XS_ALLOW.filter((t) => o.permissionMode === 'bypassPermissions' || !/__run_check$/.test(t))); }
   if (allow.length) args.push('--allowedTools', allow.join(','));
   // Sổ tài liệu (o.lean): phiên tra cứu gọn cho rẻ — chỉ công cụ đọc (--tools), chỉ nạp MCP cần dùng

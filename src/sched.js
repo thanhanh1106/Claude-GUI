@@ -46,6 +46,7 @@
       p.run.runId = '';
       if (p.kind === 'project' && p.proj) {
         if (p.proj.hold && p.proj.hold.kind === 'check') p.proj.hold = null;
+        if (p.proj.hold && p.proj.hold.kind === 'planning') p.proj.hold.sending = false; // yêu cầu dở dang → Autopilot gửi lại / báo bạn
         p.proj.arbNow = null; p.proj.arbQ = []; // session Arbiter đã đóng cùng app
       }
     }

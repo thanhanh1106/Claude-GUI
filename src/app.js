@@ -1162,6 +1162,7 @@
       reasonInput.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing && reasonInput.value.trim()) { e.preventDefault(); doDeny(reasonInput.value.trim()); } };
       card.deny = () => doDeny('');
       card.cancel = (label) => { this.respond(reqId, { behavior: 'deny', message: 'Đã hủy', interrupt: true }); this.finishPerm(reqId, card, label || 'Đã hủy', false); };
+      card.skipWith = (msg, label) => { this.respond(reqId, { behavior: 'deny', message: msg, interrupt: false }); this.finishPerm(reqId, card, label || 'Đã từ chối', false); };
       card.focus = () => allow.focus();
       card.allow = () => allow.click();
       // trả lời nhanh từ robot ngoài desktop

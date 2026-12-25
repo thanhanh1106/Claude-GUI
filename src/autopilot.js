@@ -138,25 +138,39 @@
       await intake(own, x.run, 'scan').catch((e) => console.error('autopilot', e));
     }
   }
+  // subagent nền còn làm việc (im quá 45 phút coi như treo); lệnh nền kiểu server thì không tính
+  const isShell = (x) => x.type === 'local_bash' || /^monitor/.test(x.type || '');
+  const agentsOn = (c) => (c.runningTasks || []).some((x) => !isShell(x)) && Date.now() - (c.lastEv || 0) < 45 * 60e3;
   // Orchestrator trả lời xong / định kỳ: plan.json đã được ghi lại chưa
   async function recheckPlan(p, c) {
-    const P = p.proj;
+    const P = p.proj, H = SC()._h;
+    if (c && (c.busy || agentsOn(c))) return false; // còn đang làm
     const r = await readText(join(P.run, 'plan.json'));
-    if (!r) return false;
-    if (r.mtime > seenOf(P)) { const x = await intake(c || null, P.run, 'scan'); return !['same', 'bad', 'none'].includes(x.st); }
-    const hd = P.hold, e = c && c.lastEnd;
-    if (!hd || hd.kind !== 'planning' || !c || c.busy || c.working || !e || e.t < hd.at) return false;
-    const H = SC()._h;
+    if (r && r.mtime > seenOf(P)) { const x = await intake(c || null, P.run, 'scan'); if (!['same', 'bad', 'none'].includes(x.st)) return true; }
+    const hd = P.hold, e = c && c.lastEnd, full = P.approved && C.arbOf(P) === 'full';
+    if (!hd || hd.kind !== 'planning' || hd.sending || !p.on || (c && c.busy)) return false;
+    const giveUp = (why) => {
+      P.hold = null; log(p, why + ' — chạy tiếp các task còn lại'); report(p, why + '; Plan chạy tiếp theo bản cũ.');
+      for (const t of P.tasks) if (['ask', 'err'].includes(t.st) && !t.left) t.left = 'Orchestrator chưa sửa được Plan';
+      run(p);
+    };
+    if (!e || e.t < hd.at) { // yêu cầu bị đứt: app tắt giữa chừng, session không còn
+      if (Date.now() - hd.at < 30e3) return false;
+      const n = (hd.resent || 0) + 1;
+      if (full && n <= 2) { P.hold = null; log(p, 'Orchestrator bị ngắt giữa chừng — gửi lại yêu cầu'); const q = askPlanner(p, hd.req || hd.why, hd.disp || hd.why); if (P.hold) P.hold.resent = n; await q; return false; }
+      if (full) { giveUp('Không gửi được yêu cầu cho Orchestrator'); return false; }
+      if (!hd.answered) { hd.answered = Date.now(); hd.lost = true; log(p, 'Orchestrator bị ngắt giữa chừng, chưa có Revision'); save(); render(); notify('Claude GUI · Orchestrator bị ngắt', `${p.name}: mở Autopilot để gửi lại yêu cầu sửa Plan`, true); }
+      return false;
+    }
     if (e.kind === 'error' && (e.limit || H.limitOut())) { // hết giới hạn giữa chừng → tự nhắc làm tiếp khi hồi
       if (!hd.retryAt) { hd.retryAt = H.resumeTime(e); p.run.note = `Orchestrator hết giới hạn. Tự làm tiếp lúc ${H.fmtTime(hd.retryAt)}.`; log(p, p.run.note); save(); render(); }
       else if (Date.now() > hd.retryAt) { hd.retryAt = 0; hd.at = Date.now(); save(); c.send('Giới hạn đã hồi. Làm tiếp bản sửa Plan đang dở: ghi lại plan.json rồi gọi submit_plan.', '↻ Làm tiếp bản sửa Plan'); }
       return false;
     }
-    if (C.arbOf(P) === 'full' && e.kind !== 'stopped') { // chạy đêm: không có ai trả lời Orchestrator
+    if (full && e.kind !== 'stopped') { // chạy đêm: không có ai trả lời Orchestrator
       hd.nudge = (hd.nudge || 0) + 1;
       if (hd.nudge <= 2) { hd.at = Date.now(); save(); c.send('Plan này đang chạy tự động, không có người trả lời. Tự chọn phương án an toàn nhất, ghi lại toàn bộ plan.json rồi gọi submit_plan. Không cần sửa gì thì vẫn gọi submit_plan với plan.json hiện có, thêm trường "change" nêu lý do.', '↻ Nhắc nộp Revision'); return false; }
-      P.hold = null; log(p, 'Orchestrator không nộp Revision sau 2 lần nhắc — chạy tiếp các task còn lại'); report(p, 'Orchestrator không nộp Revision sau 2 lần nhắc; Plan chạy tiếp theo bản cũ.');
-      run(p);
+      giveUp('Orchestrator không nộp Revision sau 2 lần nhắc');
       return false;
     }
     if (!hd.answered) { hd.answered = Date.now(); log(p, 'Orchestrator đã trả lời nhưng chưa ghi lại plan.json'); save(); render(); notify('Claude GUI · Orchestrator cần bạn', `${p.name}: đã trả lời nhưng chưa nộp Revision — có thể đang hỏi lại bạn`, true); }
@@ -191,12 +205,16 @@
     let p = projOf(runDir);
     const same = p && r.mtime <= seenOf(p.proj);
     if (same && !sub) return { st: 'same', p };
+    // Plan đã duyệt: Orchestrator ghi plan.json nhiều lần trong một turn → chỉ nhận bản cuối, khi turn kết thúc
+    const midTurn = !!(p && p.proj.approved && c && c.busy);
+    if (midTurn && !sub) return { st: 'same', p };
     let j;
     try { j = JSON.parse(r.text.replace(/^\uFEFF/, '')); } catch (e) { const error = C.jsonError(r.text, e); if (!sub) badPlan(c, runDir, r.mtime, error); return { st: 'bad', error }; }
     const chk = C.checkPlan(j), tasks = parseTasks(j);
     if ((sub && chk.errors.length) || !tasks.length) { const error = chk.errors.map((x) => '- ' + x).join('\n'); if (!sub) badPlan(c, runDir, r.mtime, error); return { st: 'bad', error }; }
     BAD.delete(norm(runDir));
     if (same) return { st: 'same', p, ...chk };
+    if (midTurn) return { st: 'later', p, d: diffTasks(p.proj.tasks, tasks), ...chk };
     const meta = { goal: j.goal, name: j.name, phases: Array.isArray(j.phases) && j.phases.length ? j.phases : null, mcp: Array.isArray(j.mcp) ? j.mcp.map(String) : null, check: j.check && typeof j.check === 'object' ? j.check : null };
     if (!p) {
       p = newProject(c || { sid: '', title: '', cwd: '' }, runDir, j, tasks);
@@ -216,6 +234,7 @@
       // bạn đã sửa Draft bằng tay → không đè, để bạn chọn
       if (P.fp && fpOf(P.tasks) !== P.fp) {
         P.pending = { tasks, meta, change: String(j.change || ''), at: Date.now(), from: (c && c.sid) || '', draft: true, issues: chk.errors };
+        if (P.hold && P.hold.kind === 'planning') P.hold = null;
         log(p, 'Orchestrator nộp bản mới trong khi Draft đã được sửa tay — chờ bạn chọn');
         save(); render(); announce(c, p, 'conflict');
         return { st: 'conflict', p, ...chk };
@@ -223,13 +242,13 @@
       setMeta(p, meta);
       P.tasks = tasks.map((t) => ({ ...t, st: t.status === 'done' ? 'done' : 'wait' }));
       P.fp = fpOf(P.tasks); P.issues = chk.errors; P.hold = null; P.pending = null;
-      if (C.ARB[j.arbiter]) P.arb = P.arbHint = j.arbiter;
+      if (C.ARB[j.arbiter]) { P.arbHint = j.arbiter; if (!P.arbSet) P.arb = j.arbiter; } // bạn đã tự chọn mode thì giữ của bạn
       log(p, 'Orchestrator cập nhật Draft' + (j.change ? ': ' + j.change : ''));
       save(); render(); announce(c, p, 'upd');
       return { st: 'upd', p, ...chk };
     }
     // đã duyệt → Revision. Chỉ tự áp khi chính GUI nhờ sửa và Arbiter mode cho phép
-    const asked = !!((P.hold && P.hold.kind === 'planning') || P.askMore), mode = C.arbOf(P), d = diffTasks(P.tasks, tasks);
+    const asked = !!(P.hold && P.hold.kind === 'planning'), mode = C.arbOf(P), d = diffTasks(P.tasks, tasks);
     if (!asked && !d.add.length && !d.del.length && !d.chg.length) { save(); return { st: 'same', p, ...chk }; }
     if (asked && mode === 'full' && chk.errors.length && badPlan(c, runDir, r.mtime, chk.errors.map((x) => '- ' + x).join('\n'))) return { st: 'bad', p, error: chk.errors.join('\n') };
     P.pending = { tasks, meta, change: String(j.change || ''), at: Date.now(), from: (c && c.sid) || '', issues: chk.errors };
@@ -248,7 +267,7 @@
     const P = p.proj;
     if (m.goal) P.goal = String(m.goal);
     if (m.phases) P.phases = m.phases;
-    if (m.mcp) P.mcp = m.mcp;
+    if (m.mcp && !P.mcpSet) P.mcp = m.mcp;
     if (m.check) P.check = m.check;
     if (m.name) p.name = String(m.name).slice(0, 80);
   }
@@ -264,6 +283,7 @@
     const P = x.p.proj, n = P.tasks.length, ph = new Set(P.tasks.map((t) => +t.phase || 1)).size, pr = P.tasks.filter((t) => partners(P, t).length).length;
     const w = (x.warns || []).length ? '\nLưu ý:\n' + x.warns.map((y) => '- ' + y).join('\n') : '';
     const df = x.d ? ` (+${x.d.add.length} task mới, ~${x.d.chg.length} task sửa, −${x.d.del.length} task bỏ)` : '';
+    if (x.st === 'later') return { text: `plan.json hợp lệ${df}. Revision của “${x.p.name}” được nhận khi bạn kết thúc turn — còn sửa gì thì sửa nốt rồi gọi lại, xong thì kết thúc turn.${w}` };
     if (x.st === 'pending') return { text: `Đã nhận Revision của “${x.p.name}”${df}. Đang chờ người dùng duyệt trong Autopilot.${w}` };
     if (x.st === 'applied') return { text: `Đã nhận và áp dụng Revision của “${x.p.name}”${df}. Plan chạy tiếp.${w}` };
     if (x.st === 'conflict') return { text: `Đã nhận bản mới (${n} task), nhưng người dùng đã sửa Draft bằng tay — họ sẽ chọn giữ bản nào trong Autopilot.${w}` };
@@ -583,15 +603,15 @@
         if (!c) continue;
         for (const card of [...((c.perms && c.perms.values()) || [])]) {
           const age = now - (card.at || now), q = card.tool === 'AskUserQuestion';
-          if (q && full && card.skipWith && age > 10 * 60e3) { card.skipWith(SELF, 'Không ai trả lời sau 10 phút — để Claude tự quyết'); log(p, `${nm} hỏi mà không ai trả lời 10 phút — để tự quyết`); report(p, `${nm} có câu hỏi không ai trả lời sau 10 phút; đã để Claude tự quyết (xem Handoff).`); } else if (age > 2 * 60e3 && !card.nag) { card.nag = true; log(p, `${nm} đang chờ bạn ${q ? 'trả lời câu hỏi' : 'cho phép ' + (card.tool || 'một thao tác')}`); notify('Claude GUI · Autopilot đang chờ bạn', `${p.name} · ${nm}: ${q ? 'có câu hỏi' : 'xin quyền dùng ' + (card.tool || 'công cụ')}`, true); }
+          if (!q && full && card.skipWith && age > 10 * 60e3) { card.skipWith('Không có người trực để cho phép thao tác này. Làm cách khác không cần quyền đó; không có cách khác thì bỏ qua phần này và ghi rõ trong Handoff phần chưa kiểm được.', 'Không ai cho phép sau 10 phút — đã từ chối'); log(p, `${nm} xin quyền ${card.tool} mà không ai duyệt 10 phút — đã từ chối`); report(p, `${nm} xin quyền dùng ${card.tool}, không ai duyệt trong 10 phút nên đã từ chối. Muốn chạy đêm không bị vậy: bật Bypass permissions ở Cài đặt › Quyền.`); } else if (q && full && card.skipWith && age > 10 * 60e3) { card.skipWith(SELF, 'Không ai trả lời sau 10 phút — để Claude tự quyết'); log(p, `${nm} hỏi mà không ai trả lời 10 phút — để tự quyết`); report(p, `${nm} có câu hỏi không ai trả lời sau 10 phút; đã để Claude tự quyết (xem Handoff).`); } else if (age > 2 * 60e3 && !card.nag) { card.nag = true; log(p, `${nm} đang chờ bạn ${q ? 'trả lời câu hỏi' : 'cho phép ' + (card.tool || 'một thao tác')}`); notify('Claude GUI · Autopilot đang chờ bạn', `${p.name} · ${nm}: ${q ? 'có câu hỏi' : 'xin quyền dùng ' + (card.tool || 'công cụ')}`, true); }
         }
-        if (!t || !c.busy || (c.perms && c.perms.size) || WAIT.has(key(p, t)) || CHK.has(key(p, t))) continue;
+        if (!t || !(c.busy || c.working) || (c.perms && c.perms.size) || WAIT.has(key(p, t)) || CHK.has(key(p, t))) continue;
         const idle = now - Math.max(c.lastEv || 0, c.turnStart || 0);
         if (idle < L.idle) { t.quiet = 0; continue; }
         if (!t.quiet) { t.quiet = 1; log(p, `${t.id} im lặng ${Math.round(idle / 60e3)} phút — có thể đang treo`); notify('Claude GUI · task im lặng lâu', `${p.name} · ${t.id} “${t.title}”: ${Math.round(idle / 60e3)} phút không có gì mới`, true); }
         if (!full || idle < L.kick) continue;
         t.quiet = 0; t.kicks = (t.kicks || 0) + 1; c.lastEv = now;
-        if (t.kicks === 1) { t.kickAt = now; c.redirectNext = true; c.send('Bạn vừa im lặng 30 phút (một lệnh có thể đã treo) nên Autopilot dừng bước đó. Kiểm tra phần đang dở, tránh chạy lại y nguyên lệnh vừa treo, rồi làm tiếp tới khi xong và ghi Handoff như đã dặn.', '↻ Gọi dậy sau 30 phút im lặng'); log(p, `Gọi dậy ${t.id}`); report(p, `${t.id} im lặng 30 phút: dừng bước đang treo, cho làm tiếp.`); } else { abortTask(p, t, t.kicks === 2 ? {} : { leave: true }); log(p, `${t.id} lại treo — ${t.kicks === 2 ? 'chạy lại bằng session mới' : 'để lại cho bạn xem'}`); report(p, `${t.id} treo lần ${t.kicks}: ${t.kicks === 2 ? 'chạy lại bằng session mới' : 'để lại'}.`); }
+        if (t.kicks === 1) { if (c.busy) { t.kickAt = now; c.redirectNext = true; } c.send('Bạn vừa im lặng 30 phút (một lệnh có thể đã treo) nên Autopilot dừng bước đó. Kiểm tra phần đang dở, tránh chạy lại y nguyên lệnh vừa treo, rồi làm tiếp tới khi xong và ghi Handoff như đã dặn.', '↻ Gọi dậy sau 30 phút im lặng'); log(p, `Gọi dậy ${t.id}`); report(p, `${t.id} im lặng 30 phút: dừng bước đang treo, cho làm tiếp.`); } else { abortTask(p, t, t.kicks === 2 ? {} : { leave: true }); log(p, `${t.id} lại treo — ${t.kicks === 2 ? 'chạy lại bằng session mới' : 'để lại cho bạn xem'}`); report(p, `${t.id} treo lần ${t.kicks}: ${t.kicks === 2 ? 'chạy lại bằng session mới' : 'để lại'}.`); }
       }
     }
   }
@@ -666,10 +686,13 @@
   // =====================================================================
   // Arbiter: session riêng, chỉ đọc, được gọi khi một task tắc → tìm nguyên nhân gốc rồi quyết trong quyền bạn đặt
   // =====================================================================
+  // tự replan có giới hạn: 2 lần mỗi task, 8 lần mỗi Plan kể từ lần bạn bấm chạy — không thì hỏng → sửa Plan → hỏng lặp cả đêm
+  const canReplan = (p, t) => (!t || (t.replans || 0) < 2) && (p.proj.autoRev || 0) < 8;
+  const countReplan = (p, t) => { if (t) t.replans = (t.replans || 0) + 1; p.proj.autoRev = (p.proj.autoRev || 0) + 1; };
   const ARBON = new Map(); // id dự án → { gen } đang có vòng xử lý
   const ARBD = new Map(); // khoá session Arbiter → { p, dec }
   const arbiting = (p, id) => { const P = p.proj; return !!((P.arbNow && (!id || P.arbNow.task === id)) || (P.arbQ || []).some((x) => !id || x.task === id)); };
-  const EVN = { conflict: 'đỏ hoài vì code của task khác', loop: 'sửa mãi một lỗi', acc: 'chưa đạt tiêu chí', err: 'gặp lỗi', merge: 'chưa gộp được worktree', manual: 'bạn nhờ xem' };
+  const EVN = { conflict: 'đỏ hoài vì code của task khác', loop: 'sửa mãi một lỗi', acc: 'chưa đạt tiêu chí', err: 'gặp lỗi', merge: 'chưa gộp được worktree', replan: 'xin replan', manual: 'bạn nhờ xem' };
   // báo cáo để sáng đọc: RUN/arbiter.md
   const repT = new Map();
   function report(p, text) {
@@ -694,13 +717,13 @@
   }
   function giveUp(p, t, ev, live) {
     const full = C.arbOf(p.proj) === 'full', why = EVN[ev.kind] || ev.kind;
+    if (!live) t.left = why;
     if (t.gaveUp) return;
     t.gaveUp = true;
     log(p, `${t.id} vẫn ${why} sau ${C.ARB_MAX} lần Arbiter xem — ${live && !full ? 'cần bạn' : 'để lại, task khác chạy tiếp'}`);
     report(p, `${t.id} “${t.title}” vẫn ${why} sau ${C.ARB_MAX} lần Arbiter xử lý → để lại cho bạn.`);
     notify('Claude GUI · task vẫn tắc', `${p.name} · ${t.id} “${t.title}”: ${why}`, true);
     if (live && full) tell(p, t, `[Autopilot] Đã thử nhiều cách mà vẫn ${why}. Dừng thử lại. Đưa code về trạng thái không hỏng, ghi Handoff phần đã làm được (Đạt tiêu chí: một phần), nêu rõ chỗ tắc, rồi kết thúc turn.`, '⏹ Dừng thử lại, ghi Handoff');
-    else if (!live) t.left = why;
     save(); render();
   }
   // task kết thúc mà chưa xong: Full → Arbiter xử lý, Plan không dừng; còn lại → dừng chờ bạn
@@ -745,7 +768,7 @@
     const live = INF.has(k) && !['ask', 'err'].includes(t.st);
     const what = { conflict: `Build / test của ${t.id} đỏ nhiều lượt vì lỗi nằm ở tệp task ${(ev.owners || []).join(', ')} đang làm (${(ev.files || []).join(', ')}); đã nhắc cả hai bên mà vẫn vậy.`,
       loop: `${t.id} đỏ ${ev.n} lượt liền với cùng một lỗi: ${ev.sig}${(ev.files || []).length ? ` (${ev.files.join(', ')})` : ''}.`, acc: `${t.id} kết thúc nhưng Handoff tự ghi “${ev.acc}”.`, err: `${t.id} dừng vì lỗi${ev.text ? ': ' + ev.text : ''}.`,
-      merge: `Thay đổi của ${t.id} trong worktree ${t.wt ? t.wt.root : ''} chưa áp được vào thư mục chính${(ev.files || []).length ? ': ' + ev.files.join(', ') : ''}.`, manual: `Người dùng nhờ xem ${t.id}.` }[ev.kind] || String(ev.kind);
+      merge: `Thay đổi của ${t.id} trong worktree ${t.wt ? t.wt.root : ''} chưa áp được vào thư mục chính${(ev.files || []).length ? ': ' + ev.files.join(', ') : ''}.`, replan: `${t.id} xin sửa Plan: ${ev.reason || ''}${ev.proposal ? ' Đề xuất: ' + ev.proposal : ''}`, manual: `Người dùng nhờ xem ${t.id}.` }[ev.kind] || String(ev.kind);
     return `⚖ Arbiter · ${p.name} · ${t.id}
 [Claude GUI · Arbiter] Bạn là Arbiter của một Plan nhiều task chạy tự động. Một task đang tắc. Tìm NGUYÊN NHÂN GỐC (đọc code, log, Handoff bằng Read / Grep / Glob — bạn không sửa gì được), rồi gọi công cụ arbiter_decide ĐÚNG MỘT LẦN. Đọc gọn, khoảng 15 lượt là đủ.
 
@@ -782,7 +805,7 @@ GUI làm ngay: ${can.join(', ')}. Hành động khác được đưa cho ngườ
   }
   async function askArb(p, t, ev, me) {
     const P = p.proj, H = SC()._h;
-    const c = await A().createConv({ cwd: P.dir, model: 'opus', effort: 'medium', mode: 'acceptEdits', auto: true, addDirs: P.addDirs });
+    const c = await A().createConv({ cwd: P.dir, model: 'opus', effort: 'medium', mode: 'acceptEdits', auto: true, addDirs: [...(P.addDirs || []), ...(inWtree(t) ? [t.wt.path] : [])] });
     c.title = `⚖ Arbiter · ${p.name} · ${t.id}`.slice(0, 100); c.managed = true; c.noStopSummary = true;
     c.spawnOpts = { arbiter: true, tools: ['Read', 'Grep', 'Glob'] };
     const x = { p, dec: null };
@@ -826,7 +849,7 @@ GUI làm ngay: ${can.join(', ')}. Hành động khác được đưa cho ngườ
     const auto = [], ask = [];
     for (const a of r.acts || []) (C.allowed(mode, a.do) ? auto : ask).push(a);
     const did = [];
-    for (const a of auto) did.push(await doAct(p, a));
+    for (const a of auto) did.push(await doAct(p, a, t));
     (P.arbs = P.arbs || []).push({ at: Date.now(), task: t.id, kind: ev.kind, sid: r.sid || '', cause: r.cause || r.error || '', acts: [...did, ...ask.map((a) => 'đề xuất: ' + C.actText(a))] });
     if (P.arbs.length > 40) P.arbs.splice(0, P.arbs.length - 40);
     log(p, `Arbiter · ${t.id}: ${(r.cause || r.error || '').slice(0, 160)}${did.length ? ' → ' + did.join('; ').slice(0, 200) : ''}`);
@@ -835,11 +858,11 @@ GUI làm ngay: ${can.join(', ')}. Hành động khác được đưa cho ngườ
       (P.arbAsk = P.arbAsk || []).push({ id: Math.random().toString(36).slice(2, 8), at: Date.now(), task: t.id, kind: ev.kind, cause: r.cause || r.error, acts: ask, sid: r.sid || '' });
       notify('Claude GUI · Arbiter có đề xuất', `${p.name} · ${t.id}: ${(r.cause || r.error || '').slice(0, 120)}`, true);
     } else if (did.length) toast(`Arbiter xử lý ${t.id}: ${did[0].slice(0, 120)}`);
-    if (full && ['ask', 'err'].includes(t.st) && !auto.some((a) => a.do === 'replan')) t.left = t.left || EVN[ev.kind] || ev.kind; // Arbiter không gỡ được → để lại, task độc lập chạy tiếp
+    if (full && ['ask', 'err'].includes(t.st) && !auto.some((a, i) => a.do === 'replan' && !did[i].startsWith('✕'))) t.left = t.left || EVN[ev.kind] || ev.kind; // Arbiter không gỡ được → để lại, task độc lập chạy tiếp
     goOn(p);
   }
   // làm một hành động của Arbiter (hoặc do bạn bấm Áp dụng) → câu mô tả kết quả
-  async function doAct(p, a) {
+  async function doAct(p, a, auto) { // auto: task mà Arbiter đang xử lý (null = bạn bấm Áp dụng)
     const P = p.proj, t = a.task ? taskBy(p, a.task) : null, txtA = C.actText(a), no = (why) => `✕ ${txtA}: ${why}`;
     const run1 = t && INF.has(key(p, t)) && !ended(t);
     const mail = (x, m) => tell(p, x, `⚖ [Arbiter] ${m}`, '⚖ Tin từ Arbiter');
@@ -885,7 +908,9 @@ GUI làm ngay: ${can.join(', ')}. Hành động khác được đưa cho ngườ
         return txtA;
       case 'skip': if (run1) abortTask(p, t, { skip: true }); else { settled(p, t); t.st = 'skip'; afterTask(p, t); } return txtA;
       case 'leave': if (!run1) t.left = a.note || 'Arbiter để lại cho bạn'; return txtA;
-      case 'replan': askPlanner(p, 'Arbiter đề nghị sửa Plan: ' + a.note, '⚖ Arbiter đề nghị sửa Plan').catch((e) => log(p, 'Không gửi được Orchestrator: ' + e.message)); return txtA;
+      case 'replan':
+        if (auto) { if (!canReplan(p, auto)) return no('đã tự replan nhiều lần mà chưa xong'); countReplan(p, auto); }
+        askPlanner(p, 'Arbiter đề nghị sửa Plan: ' + a.note, '⚖ Arbiter đề nghị sửa Plan').catch((e) => log(p, 'Không gửi được Orchestrator: ' + e.message)); return txtA;
     }
     return no('không rõ hành động');
   }
@@ -920,7 +945,10 @@ GUI làm ngay: ${can.join(', ')}. Hành động khác được đưa cho ngườ
     }
     return false;
   }
+  // bạn vừa tự tay cho chạy → tính lại số lần tự replan
+  function byUser(p) { p.proj.autoRev = 0; for (const t of p.proj.tasks) t.replans = 0; }
   async function run(p) {
+    if (!p.proj.approved) return; // Draft chưa duyệt thì không đường nào được chạy
     if (nextHold(p)) return;
     if (running.has(p.id)) { again.add(p.id); if (p.run.state !== 'running') { p.proj.hold = null; p.run.state = 'running'; p.run.note = ''; save(); render(); } kick(p); return; }
     const P = p.proj, r = p.run;
@@ -934,7 +962,7 @@ GUI làm ngay: ${can.join(', ')}. Hành động khác được đưa cho ngườ
     running.set(p.id, my);
     again.delete(p.id);
     const alive = () => running.get(p.id) === my && p.on && plans().includes(p);
-    P.approved = true; P.hold = null;
+    P.hold = null;
     r.state = 'running'; r.note = ''; r.resumeAt = 0;
     if (!r.firedAt) r.firedAt = Date.now(); // chạy tay rồi thì giờ hẹn sau đó không kích hoạt lại
     log(p, 'Bắt đầu / chạy tiếp');
@@ -1097,8 +1125,8 @@ Nếu thấy Plan sai: dùng skill claude-gui:xin-doi-lich (ghi ${join(P.run, 'r
       if (end.kind === 'stopped' && t.kickAt && c.lastStopAt >= t.kickAt) { const s = c.lastStopAt + 1; t.kickAt = 0; end = await H.waitEnd(c, s, alive); since = Date.now(); continue; } // GUI vừa gọi dậy, không phải bạn bấm Dừng
       if (end.kind !== 'done' || (t.pauseBy || []).length) break;
       if (c.busy) { end = await H.waitEnd(c, c.turnStart || Date.now(), alive); since = Date.now(); quiet = 0; had = true; continue; }
-      const bg = c.runningTasks || [], shell = (x) => x.type === 'local_bash' || /^monitor/.test(x.type || '');
-      let hold = bg.some((x) => !shell(x));
+      const bg = c.runningTasks || [];
+      let hold = agentsOn(c) || (bg.some((x) => !isShell(x)) && Date.now() - since < 45 * 60e3);
       if (!hold && bg.length && Date.now() - since < 10 * 60e3) { const ho = await readText(f); hold = !(ho && ho.mtime >= t.t0 - 2000); }
       if (hold) { had = true; quiet = 0; await sleep(1500); continue; }
       if (!had) break;
@@ -1163,7 +1191,7 @@ Nếu thấy Plan sai: dùng skill claude-gui:xin-doi-lich (ghi ${join(P.run, 'r
       log(p, `Task ${i + 1} chạy trong worktree ${w.branch}`);
     }
     const inWt = t.wt && !t.wt.merged;
-    if (!resume) { t.recent = []; t.kicks = 0; WATCH.delete(p.id + ':' + t.id); }
+    if (!resume) { t.recent = []; WATCH.delete(p.id + ':' + t.id); }
     t.quiet = 0; t.hoT = 0; t.left = ''; t.hd = null;
     if (!c) c = await A().createConv({ cwd: inWt ? t.wt.path : P.dir, model: t.model, effort: t.effort, mode: P.mode, auto: true, addDirs: inWt ? [...(P.addDirs || []), P.dir] : P.addDirs, allowedTools: P.mcp });
     c.spawnOpts = { ...(c.spawnOpts || {}), projTask: true };
@@ -1198,7 +1226,10 @@ Nếu thấy Plan sai: dùng skill claude-gui:xin-doi-lich (ghi ${join(P.run, 'r
     // hết giới hạn / dừng tay / lỗi (dùng cho cả lượt chính lẫn lượt nhắc ghi bàn giao)
     const bad = (e) => {
       if (e.kind === 'error' && (e.limit || H.limitOut())) {
-        t.st = 'pause'; r.state = 'paused'; r.resumeAt = H.resumeTime(e);
+        t.st = 'pause';
+        // đang chờ Revision hoặc chờ bạn: không hẹn giờ chạy lại — tới giờ sẽ xoá mất hộp chờ đó; Plan chạy tiếp thì task này tự làm nốt
+        if (P.hold && P.hold.kind !== 'check') { log(p, `Task ${i + 1} hết giới hạn — làm nốt khi Plan chạy tiếp`); save(); render(); return 'stop'; }
+        r.state = 'paused'; r.resumeAt = H.resumeTime(e);
         r.note = `Hết giới hạn ở task ${i + 1}. Tự chạy tiếp lúc ${H.fmtTime(r.resumeAt)}.`;
         log(p, r.note); notify('Claude GUI · tạm dừng Plan', `${p.name}: ${r.note}`);
         save(); render();
@@ -1230,12 +1261,17 @@ Nếu thấy Plan sai: dùng skill claude-gui:xin-doi-lich (ghi ${join(P.run, 'r
     t.cost = typeof c.cost === 'number' ? c.cost : t.cost;
     const acc = ho ? accOf(ho.text) : '';
     t.acc2 = acc; t.t1 = Date.now();
-    if (P.designReq) { t.st = acc === 'có' ? 'done' : 'part'; save(); return 'next'; }
+    if (P.designReq) {
+      if (acc === 'có' && inWtree(t) && !(await mergeWt(p, t, c, alive))) return 'next'; // chưa gộp được thì chưa phải Done
+      t.st = acc === 'có' ? 'done' : 'part'; save(); return 'next';
+    }
     if (rj) {
       t.st = 'ask';
       log(p, `Task ${i + 1} xin replan: ${String(rj.reason || '').slice(0, 140)}`);
       const hd = { kind: 'replan', task: t.id, reason: String(rj.reason || ''), proposal: String(rj.proposal || ''), severity: String(rj.severity || 'block'), done: String(rj.done || '') };
-      if (C.arbOf(P) !== 'ask') { report(p, `${t.id} xin replan: ${hd.reason} → đã gửi Orchestrator.`); await askPlanner(p, replanText(p, hd), `🔁 Task ${hd.task} xin replan`); return 'stop'; }
+      t.hd = { ...hd, at: Date.now(), note: `Task ${i + 1} xin replan.` };
+      if (C.arbOf(P) === 'full' && !canReplan(p, t)) { t.left = 'xin replan nhiều lần vẫn chưa xong'; report(p, `${t.id} lại xin replan sau nhiều lần sửa Plan (${hd.reason}) → để lại cho bạn.`); notify('Claude GUI · task vẫn tắc', `${p.name} · ${t.id}: ${t.left}`, true); save(); render(); return 'next'; }
+      if (C.arbOf(P) !== 'ask' && canReplan(p, t)) { countReplan(p, t); report(p, `${t.id} xin replan: ${hd.reason} → đã gửi Orchestrator.`); await askPlanner(p, replanText(p, hd), `🔁 Task ${hd.task} xin replan`); return 'stop'; }
       return hold(p, hd, `Task ${i + 1} xin replan.`);
     }
     if (acc === 'không' || acc === 'một phần') { t.st = 'ask'; t.hoT = ho.mtime; return trouble(p, t, { kind: 'acc', task: t.id, acc, text: ho.text.slice(0, 3000) }, `Task ${i + 1}: Handoff ghi “chưa đạt tiêu chí” (${acc}).`); }
@@ -1307,20 +1343,21 @@ Nếu thấy Plan sai: dùng skill claude-gui:xin-doi-lich (ghi ${join(P.run, 'r
     // đang soạn dở một bản sửa → gửi thêm vào cùng lượt, đừng mở lượt sửa chồng lên nhau
     if (P.hold && P.hold.kind === 'planning') {
       const c = await plannerConv(p);
-      P.askMore = Date.now(); log(p, 'Gửi thêm cho Orchestrator: ' + (display || why).slice(0, 120)); save(); render();
+      log(p, 'Gửi thêm cho Orchestrator: ' + (display || why).slice(0, 120)); save(); render();
       await c.send(`🗓 Thêm một yêu cầu cho bản sửa Plan "${p.name}" đang soạn — gộp vào cùng một lần ghi plan.json:\n\n${why}`, display || '🗓 Thêm yêu cầu sửa Plan');
       return;
     }
-    P.hold = { kind: 'planning', at: Date.now(), why: (display || why).slice(0, 400) };
-    p.run.state = 'paused'; p.run.resumeAt = 0;
+    const hd = P.hold = { kind: 'planning', at: Date.now(), why: (display || why).slice(0, 400), req: why.slice(0, 12000), disp: display || '', sending: true };
+    p.run.state = 'paused'; p.run.resumeAt = 0; p.run.note = 'Đang chờ Orchestrator soạn Revision.';
     await writePlanJson(p);
     const c = await plannerConv(p);
-    P.hold = { kind: 'planning', at: Date.now(), why: (display || why).slice(0, 400) };
-    p.run.state = 'paused'; p.run.resumeAt = 0; p.run.note = 'Đang chờ Orchestrator soạn Revision.';
     log(p, 'Gửi Orchestrator: ' + (display || why).slice(0, 120));
     save(); render();
-    await SC()._h.waitIdle(c);
-    if (P.hold && P.hold.kind === 'planning') P.hold.at = Date.now();
+    // chờ turn đang chạy của session đó (không chờ lệnh nền kiểu server — có thể không bao giờ tắt)
+    const w0 = Date.now();
+    while (P.hold === hd && (c.busy || (c.perms && c.perms.size)) && Date.now() - w0 < 60 * 60e3) await sleep(1500);
+    if (P.hold !== hd) return; // bạn đã huỷ trong lúc chờ
+    hd.at = Date.now(); hd.sending = false;
     await c.send(`🗓 Sửa Plan · ${p.name}
 [Claude GUI · sửa kế hoạch dự án "${p.name}"] Dùng skill claude-gui:lap-ke-hoach (phần "Khi được yêu cầu soạn lại Plan"). Thư mục chạy (RUN): ${P.run}
 Plan hiện tại: ${join(P.run, 'plan.json')} (GUI vừa ghi lại, có trạng thái từng task). Handoff: ${join(P.run, 'handoff')}
@@ -1370,11 +1407,14 @@ Task đã xong mà bị ảnh hưởng → thêm task sửa lại (không mở l
       if (o && ended(o) && n.status === 'done') { if (inWtree(o)) toMerge.push(o); else { o.st = 'done'; o.hd = null; o.left = ''; } return o; }
       // đang dừng giữa chừng mà nội dung không đổi → giữ session, làm tiếp chứ không làm lại từ đầu
       if (o && o.sid && ['pause', 'part'].includes(o.st) && o.prompt === n.prompt) { Object.assign(o, { title: n.title, acc: n.acc, deps: n.deps, cp: n.cp, phase: n.phase, touches: n.touches, par: n.par, model: n.model, effort: n.effort, st: 'pause' }); return o; }
-      if (o) { const keep = { board: o.inbox, segs: o.segs, wt: inWtree(o) ? o.wt : undefined }; for (const k of Object.keys(o)) delete o[k]; Object.assign(o, n, { st: 'wait', sid: '', inbox: keep.board || [], segs: keep.segs || [], ...(keep.wt ? { wt: keep.wt } : {}) }); return o; }
+      if (o) { const keep = { board: o.inbox, segs: o.segs, wt: inWtree(o) ? o.wt : undefined, n: { arbN: Math.min(o.arbN || 0, C.ARB_MAX - 1), kicks: o.kicks || 0, replans: o.replans || 0, mergeTry: !!o.mergeTry } }; for (const k of Object.keys(o)) delete o[k]; Object.assign(o, n, { st: 'wait', sid: '', inbox: keep.board || [], segs: keep.segs || [], ...keep.n, ...(keep.wt ? { wt: keep.wt } : {}) }); return o; }
       return { ...n, st: 'wait', sid: '' };
     });
-    P.tasks = [...P.tasks.filter((o) => (isDone(o) || o.st === 'run') && !nm.has(o.id)), ...res];
-    P.pending = null; P.hold = null; P.askMore = 0;
+    const flyingNow = (o) => INF.has(p.id + ':' + o.id), cut = P.tasks.filter((o) => !nm.has(o.id) && !isDone(o) && o.st !== 'run' && flyingNow(o));
+    P.tasks = [...P.tasks.filter((o) => (isDone(o) || o.st === 'run' || cut.includes(o)) && !nm.has(o.id)), ...res];
+    for (const o of cut) abortTask(p, o, { skip: true }); // đang tạm dừng mà bị bỏ khỏi Plan → cho kết thúc hẳn
+    for (const o of P.tasks) if ((o.pauseBy || []).length) o.pauseBy = o.pauseBy.filter((y) => (y.until ? taskBy(p, y.until) : ['user', 'arbiter'].includes(y.by) || taskBy(p, y.by)));
+    P.pending = null; P.hold = null;
     const st = (id) => (taskBy(p, id) || {}).st;
     P.holdQ = (P.holdQ || []).filter((x) => x.task && (x.kind === 'cp' || ['ask', 'err', 'part'].includes(st(x.task))));
     P.arbAsk = (P.arbAsk || []).filter((x) => taskBy(p, x.task) && !isDone(taskBy(p, x.task)));
@@ -1455,7 +1495,7 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
     const B = (txt, fn, cls, ic) => h('button', { class: 'btn sm ' + (cls || ''), onclick: fn }, ic ? icon(ic, 13) : null, txt);
     if (!P.approved) head.append(B('Duyệt & chạy', () => approve(p), 'primary', 'check'));
     else if (r.state === 'running' || (r.state === 'paused' && r.resumeAt)) head.append(B('Dừng', () => stop(p), '', 'square'));
-    else if (!P.pending && !(P.hold && (P.hold.kind === 'planning' || P.hold.kind === 'check')) && (r.state !== 'done' || P.tasks.some((t) => !isDone(t)))) head.append(B(r.state === 'paused' || r.state === 'idle' ? 'Chạy tiếp' : 'Chạy', () => { P.hold = null; run(p); }, P.hold ? '' : 'primary', 'play'));
+    else if (!P.pending && !(P.hold && (P.hold.kind === 'planning' || P.hold.kind === 'check')) && (r.state !== 'done' || P.tasks.some((t) => !isDone(t)))) head.append(B(r.state === 'paused' || r.state === 'idle' ? 'Chạy tiếp' : 'Chạy', () => { byUser(p); P.hold = null; run(p); }, P.hold ? '' : 'primary', 'play'));
     head.append(B('Cập nhật yêu cầu / design', () => designDialog(p), '', 'edit'));
     head.append(h('button', { class: 'icon-btn sm', title: 'Thêm', html: svg('more', 15), onclick: (e) => CG.menu(e.currentTarget, [
       { label: 'Góp ý cho Claude sửa Plan…', icon: 'message', onClick: () => feedback(p) },
@@ -1519,6 +1559,7 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
   async function approve(p, remote) {
     const P = p.proj;
     if (!P.tasks.length) return toast('Chưa có task nào');
+    if (C.arbOf(P) === 'full' && !remote && !A().autoBypassOn() && P.mode !== 'bypassPermissions' && !(await confirmDialog('Full nhưng chưa bật Bypass permissions', 'Lệnh cần quyền (build, test, git…) sẽ dừng chờ bạn bấm cho phép; sau 10 phút không ai bấm thì bị từ chối, task có thể không tự kiểm tra được. Chạy qua đêm thì nên bật Bypass permissions ở Cài đặt › Quyền trước.', 'Vẫn chạy'))) return;
     const cps = P.tasks.filter((t) => t.cp && !isDone(t));
     if (C.arbOf(P) === 'full' && cps.length && !remote) {
       const pick = await new Promise((res) => { let m = null; const go = (v) => { res(v); m.close(); };
@@ -1527,7 +1568,8 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
       if (pick === 'drop') for (const t of cps) t.cp = false;
     }
     if (P.pending) { P.pending = null; log(p, 'Giữ Draft đã sửa tay, bỏ bản mới'); }
-    P.approved = true; p.on = true; p.armedAt = Date.now();
+    P.approved = true; p.on = true; p.armedAt = Date.now(); byUser(p);
+    if (P.hold && P.hold.kind === 'planning') P.hold = null;
     log(p, 'Người dùng duyệt Plan');
     await writePlanJson(p).catch(() => {});
     if (p.trig.type === 'now') run(p);
@@ -1560,7 +1602,7 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
     el.append(box('Khi nào chạy', trigSel, p.trig.type !== 'now' ? h('div', { class: 'note', text: SC()._h.trigText(p) }) : null,
       h('div', { class: 'note', text: 'Hết giới hạn giữa chừng → tự tạm dừng, chạy tiếp khi giới hạn hồi.' })));
     const am = C.arbOf(P);
-    el.append(box('Arbiter mode', h('div', { class: 'ap-pol' }, Object.entries(C.ARB).map(([k, [a, b]]) => h('label', { class: am === k ? 'on' : '', onclick: () => { P.arb = k; delete P.policy; log(p, 'Arbiter mode → ' + a); save(); render(); } }, a, P.arbHint === k && !P.approved ? h('span', { class: 'ap-hint', text: 'Orchestrator đề xuất' }) : null, h('small', { text: b })))),
+    el.append(box('Arbiter mode', h('div', { class: 'ap-pol' }, Object.entries(C.ARB).map(([k, [a, b]]) => h('label', { class: am === k ? 'on' : '', onclick: () => { P.arb = k; P.arbSet = true; delete P.policy; log(p, 'Arbiter mode → ' + a); save(); render(); } }, a, P.arbHint === k && !P.approved ? h('span', { class: 'ap-hint', text: 'Orchestrator đề xuất' }) : null, h('small', { text: b })))),
       h('div', { class: 'note', text: 'Task tắc (đỏ hoài vì code task khác, sửa mãi một lỗi…) thì GUI gọi Arbiter: một session Opus chỉ đọc, tìm nguyên nhân gốc rồi quyết trong quyền này. Tối đa 2 lần mỗi task. Checkpoint luôn dừng chờ bạn.' }),
       (P.arbs || []).length ? h('div', { class: 'ap-arbs' }, P.arbs.slice(-6).reverse().map((x) => h('div', { title: x.cause + '\n→ ' + x.acts.join('; ') }, h('b', { text: `⚖ #${taskNo(P, x.task) || x.task}` }), ' ', x.cause.slice(0, 140), x.acts.length ? h('small', { text: '→ ' + x.acts.join('; ').slice(0, 200) }) : null, x.sid ? h('a', { class: 'gp-link', text: 'session', onclick: () => openSess(x.sid) }) : null))) : null,
       (P.rep || []).length ? h('a', { class: 'gp-link', text: 'Báo cáo tự xử lý (arbiter.md)', onclick: () => CG.viewer && CG.viewer.openFile(join(P.run, 'arbiter.md')) }) : null));
@@ -1599,10 +1641,10 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
     const drawMcp = () => {
       mcpList.innerHTML = '';
       if (!P.mcp.length) mcpList.append(h('div', { class: 'note', text: 'Không có (task không cần MCP).' }));
-      P.mcp.forEach((m, k) => mcpList.append(h('div', { class: 'ap-mrow' }, h('code', { text: m }), h('button', { class: 'icon-btn sm', title: 'Bỏ', html: svg('x', 12), onclick: () => { P.mcp.splice(k, 1); save(); drawMcp(); } }))));
+      P.mcp.forEach((m, k) => mcpList.append(h('div', { class: 'ap-mrow' }, h('code', { text: m }), h('button', { class: 'icon-btn sm', title: 'Bỏ', html: svg('x', 12), onclick: () => { P.mcp.splice(k, 1); P.mcpSet = true; save(); drawMcp(); } }))));
     };
     drawMcp();
-    const add = h('button', { class: 'btn sm', onclick: async () => { const v = await promptDialog('Cho phép công cụ MCP', '', 'vd mcp__figma__get_screenshot hoặc mcp__gdd (cả server)'); if (v && /^mcp__[\w-]+(__[\w-]+)?$/.test(v.trim())) { P.mcp.push(v.trim()); save(); drawMcp(); } else if (v) toast('Tên phải dạng mcp__server hoặc mcp__server__tool', true); } }, icon('plus', 12), 'Thêm');
+    const add = h('button', { class: 'btn sm', onclick: async () => { const v = await promptDialog('Cho phép công cụ MCP', '', 'vd mcp__figma__get_screenshot hoặc mcp__gdd (cả server)'); if (v && /^mcp__[\w-]+(__[\w-]+)?$/.test(v.trim())) { P.mcp.push(v.trim()); P.mcpSet = true; save(); drawMcp(); } else if (v) toast('Tên phải dạng mcp__server hoặc mcp__server__tool', true); } }, icon('plus', 12), 'Thêm');
     const modeSel = h('select', { class: 'gp-sel' }, MODES.filter((m) => m.v !== 'plan' && (m.v !== 'bypassPermissions' || S().settings.allowBypass)).map((m) => h('option', { value: m.v, text: m.label, selected: P.mode === m.v })));
     modeSel.onchange = () => { P.mode = modeSel.value; save(); };
     el.append(box('MCP được cho phép khi chạy', mcpList, add, h('div', { class: 'note', text: 'Chỉ nên cho phép công cụ chỉ đọc (lấy design). Công cụ khác vẫn hỏi bạn khi cần.' })));
@@ -1737,7 +1779,7 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
     const tn = t ? `Task ${P.tasks.indexOf(t) + 1} (${MN[t.model]} · ${CG.effortLabel(t.effort).toLowerCase()}) — “${t.title}”` : '';
     const box = h('div', { class: 'ap-alert ' + hd.kind });
     const B = (txt, fn, cls) => h('button', { class: 'btn sm ' + (cls || ''), text: txt, onclick: fn });
-    const resume = () => { P.hold = null; run(p); };
+    const resume = () => { byUser(p); P.hold = null; run(p); };
     const openT = t && t.sid ? B('Mở session task', () => openSess(t.sid)) : null;
     if (P.pending && P.pending.draft && !P.approved) {
       box.classList.add('pending');
@@ -1777,8 +1819,8 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
           B('Bỏ qua, chạy tiếp', resume), B('Ghi nhận bản mới, không sửa Plan', async () => { await acceptDesign(p); resume(); }))],
       planning: () => [h('h3', {}, h('span', { class: 'spinner' }), ' Đang chờ Orchestrator soạn Revision'), h('div', { class: 'who', text: hd.why || '' }),
         h('div', { class: 'note', text: C.arbOf(P) === 'full' ? 'Nộp xong là tự áp dụng và chạy tiếp (Arbiter mode Full).' : 'Orchestrator nộp xong thì Revision hiện ở đây để bạn duyệt. Nó có thể hỏi lại bạn trong session đó.' }),
-        hd.answered ? h('div', { class: 'pk-warn', text: `Orchestrator đã trả lời lúc ${SC()._h.fmtTime(hd.answered)} nhưng chưa ghi lại plan.json — có thể nó đang hỏi lại bạn. Mở session để trả lời, hoặc bấm “Kiểm tra lại”.` }) : null,
-        h('div', { class: 'ap-row2' }, B('Mở Orchestrator', () => openSess(P.plannerSid), 'primary'),
+        hd.answered ? h('div', { class: 'pk-warn', text: hd.lost ? 'Orchestrator bị ngắt giữa chừng (app tắt hoặc session không còn). Bấm “Gửi lại” để nhờ soạn lại.' : `Orchestrator đã trả lời lúc ${SC()._h.fmtTime(hd.answered)} nhưng chưa ghi lại plan.json — có thể nó đang hỏi lại bạn. Mở session để trả lời, hoặc bấm “Kiểm tra lại”.` }) : null,
+        h('div', { class: 'ap-row2' }, hd.lost ? B('Gửi lại', () => { P.hold = null; askPlanner(p, hd.req || hd.why, hd.disp || hd.why); }, 'primary') : null, B('Mở Orchestrator', () => openSess(P.plannerSid), 'primary'),
           B('Kiểm tra lại plan.json', async () => { const ok = await recheckPlan(p, A().convs().find((x) => x.sid === P.plannerSid && !x.rs)); if (!ok) toast('plan.json chưa đổi từ lúc gửi Orchestrator.'); }),
           B('Huỷ, chạy tiếp như cũ', () => { P.hold = null; run(p); }))],
       check: () => [h('h3', {}, h('span', { class: 'spinner' }), ' Đang kiểm tra design có đổi không'), h('div', { class: 'who', text: `Haiku · low — trước ${phaseName(P, hd.phase)}` }),
@@ -1819,7 +1861,7 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
         t && t.sid ? h('button', { class: 'btn sm', text: 'Mở session task', onclick: () => openSess(t.sid) }) : null, q.sid ? h('button', { class: 'btn sm', text: 'Mở session Arbiter', onclick: () => openSess(q.sid) }) : null));
   }
   // chạy lại từ đầu do bạn bấm: xoá mọi dấu vết can thiệp cũ
-  function resetT(p, t) { settled(p, t); Object.assign(t, { st: 'wait', sid: '', arbN: 0, arbAt: 0, gaveUp: false, kicks: 0, mergeTry: false, restart: null }); }
+  function resetT(p, t) { settled(p, t); Object.assign(t, { st: 'wait', sid: '', arbN: 0, arbAt: 0, gaveUp: false, kicks: 0, replans: 0, mergeTry: false, restart: null }); }
   function dropPending(p) { const P = p.proj; P.pending = null; log(p, 'Bỏ Revision'); if (!P.hold || P.hold.kind === 'pending' || P.hold.kind === 'planning') P.hold = { kind: 'blocked' }; save(); render(); }
   async function askDraftFix(p) {
     const P = p.proj, c = await A().convFor(P.plannerSid);
@@ -1918,9 +1960,9 @@ Autopilot là trình chạy nhiều task có sẵn trong Claude GUI (không ph�
   // act: run · stop · approve · apply · applyRun · dropPending · resume · taskRetry · taskSkip · taskDone · taskCont · askPlanner · skipCheck · recheck · designAccept · designAnalyze
   async function remoteAct(p, act, arg) {
     const P = p.proj, hd = P.hold || {}, t = arg && arg.task ? P.tasks.find((x) => x.id === arg.task) : hd.task ? P.tasks.find((x) => x.id === hd.task) : null;
-    const resume = () => { P.hold = null; run(p); };
+    const resume = () => { byUser(p); P.hold = null; run(p); };
     switch (act) {
-      case 'run': P.hold = null; run(p); break;
+      case 'run': resume(); break;
       case 'stop': stop(p); break;
       case 'approve': await approve(p, true); break;
       case 'apply': applyPending(p); break;

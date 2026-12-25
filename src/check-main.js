@@ -9,7 +9,7 @@ const { execFile, spawn } = require('child_process');
 const { owns, slash } = require('./ap-core.js');
 
 const MAX_FILES = 80000, MAX_BYTES = 2.5e9, MAX_COPY = 200 * 1024 * 1024;
-const SKIP = /(^|\/)(\.claude-gui|\.claude\/worktrees)(\/|$)/;
+const SKIP = /(^|\/)(\.claude-gui|\.claude\/worktrees|node_modules)(\/|$)/;
 
 module.exports = ({ base, env = () => process.env, bash = () => '', slots = () => 3 }) => {
   function git(cwd, args, o = {}) {
@@ -53,6 +53,19 @@ module.exports = ({ base, env = () => process.env, bash = () => '', slots = () =
     tooBig.set(root, v);
     return v;
   }
+  // đường dẫn trong cây có đi qua một junction không (đụng vào đó là đụng tệp thật ở thư mục chính)
+  function viaLink(tree, rel) {
+    let d = tree;
+    for (const x of path.normalize(rel).split(path.sep).slice(0, -1)) { d = path.join(d, x); if (isLink(d)) return true; }
+    return false;
+  }
+  // tìm mọi junction trong cây (không đi xuyên qua chúng) — dùng khi tệp ghi chú bị hỏng, không biết đã nối những gì
+  async function findLinks(dir, out = [], rel = '') {
+    let L; try { L = await fs.promises.readdir(path.join(dir, rel), { withFileTypes: true }); } catch { return out; }
+    for (const e of L) { const r = path.join(rel, e.name); if (e.isSymbolicLink() || isLink(path.join(dir, r))) out.push(r); else if (e.isDirectory() && r !== '.git') await findLinks(dir, out, r); }
+    return out;
+  }
+  const writeMeta = (tree, meta) => { const t = metaOf(tree) + '.tmp'; fs.writeFileSync(t, JSON.stringify(meta)); fs.renameSync(t, metaOf(tree)); };
   function copyIfDiff(a, b) {
     const st = fs.statSync(a);
     if (!st.isFile() || st.size > MAX_COPY) return false;
@@ -98,16 +111,18 @@ module.exports = ({ base, env = () => process.env, bash = () => '', slots = () =
     const s = await git(root, ['status', '--porcelain=v1', '-z', '-uall', '--no-renames', '--ignore-submodules=all'], { timeout: 120000 });
     if (s.code !== 0) return { isolated: false, cwd: o.dir, why: 'git status lỗi: ' + s.err.trim().slice(0, 200) };
     const take = new Set(), held = new Map();
+    const lk = [...meta.links, ...(o.link || [])].map((x) => slash(path.normalize(String(x))).replace(/\/+$/, '').toLowerCase()).filter(Boolean);
+    const linked = (f) => { const x = f.toLowerCase(); return lk.some((l) => x === l || x.startsWith(l + '/')); };
     const withT = (o.busy || []).filter((x) => (o.with || []).includes(x.id)), away = (o.busy || []).filter((x) => !(o.with || []).includes(x.id));
     // Scope tính theo thư mục dự án; dự án là thư mục con của repo thì đường dẫn git dài hơn — owns() khớp ở ranh giới thư mục nên vẫn đúng
     for (const l of z(s.out)) {
       const f = slash(l.slice(3));
-      if (!f || f.endsWith('/') || SKIP.test(f)) continue;
+      if (!f || f.endsWith('/') || SKIP.test(f) || linked(f) || viaLink(tree, f)) continue;
       const own = owns(o.me, f) || withT.some((x) => owns(x, f)) ? null : away.find((x) => owns(x, f));
       if (own) held.set(f, own.id); else take.add(f);
     }
     // tệp lượt trước đã chép mà nay không lấy nữa → trả về đúng HEAD
-    const back = meta.files.filter((f) => !take.has(f));
+    const back = meta.files.filter((f) => !take.has(f) && !viaLink(tree, f));
     if (back.length) {
       const inHead = new Set(z((await git(tree, ['ls-files', '-z'], { timeout: 60000 })).out));
       const re = back.filter((f) => inHead.has(f));
@@ -115,7 +130,7 @@ module.exports = ({ base, env = () => process.env, bash = () => '', slots = () =
       if (re.length) await git(tree, ['checkout', '--quiet', '--force', 'HEAD', '--pathspec-from-file=-', '--pathspec-file-nul'], { input: re.map((f) => ':(literal)' + f).join('\0'), timeout: 120000 });
     }
     meta.files = [...take]; // ghi trước khi chép: dở giữa chừng thì lượt sau vẫn biết để dọn
-    fs.writeFileSync(metaOf(tree), JSON.stringify(meta));
+    writeMeta(tree, meta);
     for (const f of take) {
       const a = path.join(root, f), c = path.join(tree, f);
       try { if (fs.existsSync(a)) copyIfDiff(a, c); else fs.rmSync(c, { force: true }); } catch (e) { if (e.code !== 'ENOENT') return { isolated: false, cwd: o.dir, why: `không chép được ${f}: ${e.message}` }; }
@@ -127,7 +142,7 @@ module.exports = ({ base, env = () => process.env, bash = () => '', slots = () =
     const safeRel = (p) => { const r = path.normalize(String(p || '')); return r && !path.isAbsolute(r) && !r.startsWith('..') ? r : ''; };
     for (const p of o.link || []) if (safeRel(p)) link(root, tree, safeRel(p), links);
     for (const p of o.copy || []) if (safeRel(p)) try { copyIfDiff(path.join(root, safeRel(p)), path.join(tree, safeRel(p))); } catch {}
-    fs.writeFileSync(metaOf(tree), JSON.stringify(meta));
+    writeMeta(tree, meta);
     const rel = path.relative(root, path.normalize(o.cwd || o.dir));
     const cwd = rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? path.join(tree, rel) : tree;
     return { isolated: true, root, tree, head, cwd: fs.existsSync(cwd) ? cwd : tree, took: take.size, held };
@@ -135,13 +150,11 @@ module.exports = ({ base, env = () => process.env, bash = () => '', slots = () =
   // xoá cây: gỡ junction TRƯỚC (không để lệnh xoá đi xuyên sang thư mục chính), rồi mới bỏ worktree
   async function drop(tree, root) {
     if (!under(tree)) return false;
-    const meta = readMeta(tree);
-    for (const l of (meta && meta.links) || []) { const p = path.join(tree, l); if (isLink(p)) try { fs.unlinkSync(p); } catch { try { fs.rmdirSync(p); } catch {} } }
-    const left = ((meta && meta.links) || []).some((l) => isLink(path.join(tree, l)));
-    if (left) return false;
+    const meta = readMeta(tree), links = [...new Set([...((meta && meta.links) || []), ...(await findLinks(tree))])];
+    for (const l of links) { const p = path.join(tree, l); if (isLink(p)) try { fs.unlinkSync(p); } catch { try { fs.rmdirSync(p); } catch {} } }
+    if (links.some((l) => isLink(path.join(tree, l)))) return false; // còn nối với thư mục chính → không xoá
     root = root || (meta && meta.root);
-    if (root && fs.existsSync(root)) await git(root, ['worktree', 'remove', '--force', '--force', tree], { timeout: 120000 });
-    try { fs.rmSync(tree, { recursive: true, force: true, maxRetries: 3, retryDelay: 300 }); fs.rmSync(metaOf(tree), { force: true }); } catch {}
+    try { await fs.promises.rm(tree, { recursive: true, force: true, maxRetries: 3, retryDelay: 300 }); fs.rmSync(metaOf(tree), { force: true }); } catch {}
     if (root && fs.existsSync(root)) await git(root, ['worktree', 'prune']);
     return !fs.existsSync(tree);
   }

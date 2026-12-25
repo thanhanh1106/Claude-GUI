@@ -60,6 +60,33 @@ test('xoá cây không đụng node_modules / submodule thật (junction)', asyn
   await R.end();
 });
 
+test('tệp ghi chú của cây bị hỏng (app tắt giữa chừng) → xoá cây vẫn không đụng tệp thật', async () => {
+  const R = repo({ sub: true });
+  R.w('node_modules/lib/i.js', 'quan trong');
+  await R.run({ command: 'echo ok' });
+  const T = path.join(R.box, 'trees'), j = fs.readdirSync(T).find((x) => x.endsWith('.json'));
+  assert.ok(fs.lstatSync(path.join(T, j.slice(0, -5), 'node_modules')).isSymbolicLink());
+  fs.writeFileSync(path.join(T, j), '{"root": "C:');
+  assert.equal(await R.C.drop(R.root, 'p:t1'), true);
+  assert.equal(fs.readFileSync(path.join(R.root, 'node_modules/lib/i.js'), 'utf8'), 'quan trong');
+  assert.equal(fs.readFileSync(path.join(R.root, 'conf/cfg.txt'), 'utf8'), 'cfg');
+  await R.end();
+});
+
+test('thư mục nối (check.link) không nằm trong .gitignore: tệp trong đó không bao giờ bị xoá xuyên qua cây', async () => {
+  const R = repo(), link = ['libs'];
+  fs.mkdirSync(path.join(R.root, 'libs'));
+  await R.run({ command: 'ls', link });
+  R.w('libs/x.bin', 'that');
+  assert.equal((await R.run({ command: 'cat libs/x.bin', link })).text, 'that');
+  await R.run({ command: 'ls', link, busy: [{ id: 't2', touches: ['libs/**'] }] });
+  await R.run({ command: 'ls', busy: [{ id: 't2', touches: ['libs/**'] }] });
+  assert.equal(fs.readFileSync(path.join(R.root, 'libs/x.bin'), 'utf8'), 'that');
+  assert.equal(await R.C.drop(R.root, 'p:t1'), true);
+  assert.equal(fs.readFileSync(path.join(R.root, 'libs/x.bin'), 'utf8'), 'that');
+  await R.end();
+});
+
 test('đường dẫn thư mục chính trong lệnh → cây riêng, kết quả đổi ngược về tệp thật; .claude-gui giữ nguyên', { skip: !hasBash }, async () => {
   const R = repo();
   R.w('b/y.txt', 'b-DO\n'); R.w('.claude-gui/runs/r/s.txt', 'RUN');

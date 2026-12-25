@@ -49,7 +49,7 @@ function world(settings = {}) {
   const CG = {
     S: { settings: { apMaxPar: 4, ...settings }, convs: { get: (k) => convs.find((c) => c.key === k) }, active: null }, h: () => el(), svg: () => '', icon: () => el(), toast: (t) => toasts.push(String(t)), modal: () => ({ close() {} }), confirmDialog: async () => true, promptDialog: async () => '',
     basename: (p) => String(p).split(/[\\/]/).filter(Boolean).pop(), MODES: [], EFFORTS: ['low', 'medium', 'high', 'xhigh', 'max'].map((v) => ({ v, label: v })), effortLabel: (e) => e,
-    app: { convs: () => convs, createConv: async (o) => mk({ ...o, cwd: o.cwd }), convFor: async (sid) => convs.find((c) => c.sid === sid) || null, autoMode: (m) => m, renderSidebar() {} },
+    app: { convs: () => convs, createConv: async (o) => mk({ ...o, cwd: o.cwd }), convFor: async (sid) => convs.find((c) => c.sid === sid) || null, autoMode: (m) => m, renderSidebar() {}, autoBypassOn: () => true },
     sched: { _D: D, _U: { open: false }, _h: H, get plans() { return D.plans; }, open() {}, _newPlan: (o) => ({ id: 'p' + ++n, on: true, trig: {}, run: { state: 'idle' }, ...o }) },
   };
   const ctx = { console, Date: FDate, Math, JSON, Map, Set, Promise, RegExp, Object, Array, String, Number, Error, Symbol, isNaN, setTimeout: (f, ms = 0) => setTimeout(f, ms / X), clearTimeout, setInterval: (f) => { ivs.push(f); }, document: { hasFocus: () => true, addEventListener() {}, activeElement: null, querySelector: () => null } };
@@ -68,6 +68,7 @@ function world(settings = {}) {
   return W;
 }
 const T = (id, o = {}) => ({ id, title: 'Việc ' + id, prompt: 'làm ' + id, touches: [`src/${id}/**`], parallel: true, phase: 1, ...o });
+const go = (W) => { W.p.proj.approved = true; return W.ap.run(W.p); };
 // session task mặc định: ghi Handoff "có" rồi kết thúc
 const worker = (W, over = {}) => (c, m) => { const id = (/— task (\w+)\]/.exec(m) || [])[1] || (W.p && W.p.proj.tasks.find((t) => t.sid === c.sid) || {}).id; c.tid = id; if (over[id]) return over[id](c, m); W.ho(id, 'có'); c.end(); };
 
@@ -139,7 +140,7 @@ test('Plan đã xoá không tự hiện lại', async () => {
 test('chạy trọn: song song, qua phase, xong', async () => {
   const W = world(), c = W.mk(); W.brain = worker(W);
   W.plan([T('a'), T('b'), T('c', { phase: 2, deps: ['a'] })]); await W.ap.submitPlan(c.key, { run: W.run });
-  W.ap.run(W.p);
+  go(W);
   await until(() => W.p.run.state === 'done', 'xong Plan');
   assert.ok(W.p.proj.tasks.every((t) => t.st === 'done'));
   assert.match(W.conv('a').sent[0].m, /run_check/);
@@ -155,7 +156,7 @@ test('subagent chạy nền chưa xong → chưa đòi Handoff', async () => {
     c.runningTasks = [{ type: 'local_agent' }]; c.end();
     setTimeout(() => { c.runningTasks = []; setTimeout(() => { c.busy = true; c.turnStart = now(); c.lastEnd = null; setTimeout(() => { W.ho('a', 'có'); c.end(); }, 30); }, 30); }, 200);
   } });
-  W.plan([T('a')]); await W.ap.submitPlan(c0.key, { run: W.run }); W.ap.run(W.p);
+  W.plan([T('a')]); await W.ap.submitPlan(c0.key, { run: W.run }); go(W);
   await until(() => W.p.run.state === 'done', 'xong Plan');
   assert.equal(early, false); assert.doesNotMatch(W.log(), /chưa đạt/);
   W.stop();
@@ -164,7 +165,7 @@ test('subagent chạy nền chưa xong → chưa đòi Handoff', async () => {
 test('Handoff "một phần" được sửa thành "có" sau đó → tự chạy tiếp', async () => {
   const W = world(), c = W.mk();
   W.brain = worker(W, { a: (x) => { W.ho('a', 'một phần'); x.end(); } });
-  W.plan([T('a'), T('b', { phase: 2, deps: ['a'] })]); await W.ap.submitPlan(c.key, { run: W.run }); W.ap.run(W.p);
+  W.plan([T('a'), T('b', { phase: 2, deps: ['a'] })]); await W.ap.submitPlan(c.key, { run: W.run }); go(W);
   await until(() => W.p.proj.hold && W.p.proj.hold.kind === 'acc', 'dừng chờ xem');
   assert.match(W.log(), /Dừng chờ bạn/);
   await zz(3000); W.ho('a', 'có'); await W.ap._tick();
@@ -175,14 +176,14 @@ test('Handoff "một phần" được sửa thành "có" sau đó → tự chạ
 test('Revision áp dụng rồi thì không dừng lại vì hộp chờ cũ', async () => {
   const W = world(), c = W.mk();
   W.brain = worker(W, { a: (x) => { W.ho('a', 'không'); x.end(); } });
-  W.plan([T('a'), T('b')]); await W.ap.submitPlan(c.key, { run: W.run }); W.ap.run(W.p);
+  W.plan([T('a'), T('b')]); await W.ap.submitPlan(c.key, { run: W.run }); go(W);
   await until(() => W.p.proj.hold && W.p.run.state === 'paused' && W.t('b').st === 'done', 'dừng ở a');
   await zz(3000); W.plan([T('a', { prompt: 'cách khác' }), T('b')], { change: 'x' }); await W.ap._intake(c, W.run, 'tool');
   assert.ok(W.p.proj.pending, 'GUI không nhờ sửa → chờ duyệt');
   W.brain = worker(W);
   W.ap._applyPending(W.p);
   W.p.proj.holdQ = [{ kind: 'pending', at: 1 }, { kind: 'blocked', at: 1 }]; // hộp cũ do bản trước lưu lại
-  W.ap.run(W.p);
+  go(W);
   await until(() => W.p.run.state === 'done', 'xong');
   W.stop();
 });
@@ -191,7 +192,7 @@ const ERR = (f) => `C:\\x\\${f}(12,5): error CS1002: ; expected\nBuild FAILED.`;
 test('đỏ vì code dở của task khác: nhắc cả hai; vẫn vậy thì gọi Arbiter; Safe tự tạm dừng, không tự bỏ task', async () => {
   const W = world(), c = W.mk(); let arb = null;
   W.brain = (x, m) => { if (/\[Claude GUI · Arbiter\]/.test(m)) { arb = x; return; } x.tid = (/— task (\w+)\]/.exec(m) || [])[1] || x.tid; };
-  W.plan([T('a'), T('b')]); await W.ap.submitPlan(c.key, { run: W.run }); W.ap.run(W.p);
+  W.plan([T('a'), T('b')]); await W.ap.submitPlan(c.key, { run: W.run }); go(W);
   await until(() => ['a', 'b'].every((id) => W.t(id).st === 'run' && W.conv(id) && W.conv(id).busy), 'hai task chạy');
   const bash = (id, text) => W.ap.onToolDone(Object.assign(W.conv(id), { managed: true }), { name: 'Bash', input: { command: 'dotnet build' } }, text, true);
   bash('a', ERR('src\\b\\X.cs')); assert.equal(W.conv('a').sent.length, 1);
@@ -218,7 +219,7 @@ test('Full: task "một phần" không dừng Plan, Arbiter cho làm nốt; quá
   const w = worker(W, { a: (x) => { W.ho('a', 'một phần'); x.end(); } });
   W.brain = async (x, m) => { if (/\[Claude GUI · Arbiter\]/.test(m)) { asks++; await W.ap.arbDecide(x.key, { cause: 'thiếu phần đuôi', actions: [{ do: 'continue', task: 'a', note: 'làm nốt phần đuôi' }] }); return x.end(); } w(x, m); };
   W.plan([T('a'), T('b'), T('c', { phase: 2, deps: ['b'] }), T('d', { phase: 2, deps: ['a'] })], { arbiter: 'full' });
-  await W.ap.submitPlan(c.key, { run: W.run }); W.ap.run(W.p);
+  await W.ap.submitPlan(c.key, { run: W.run }); go(W);
   await until(() => W.p.run.state === 'paused' && W.p.proj.hold, 'dừng khi hết việc chạy được');
   assert.equal(asks, 2); assert.equal(W.t('b').st, 'done'); assert.equal(W.t('c').st, 'done'); assert.equal(W.t('d').st, 'wait');
   assert.equal(W.p.proj.hold.task, 'a');
@@ -231,7 +232,7 @@ test('Full: task "một phần" không dừng Plan, Arbiter cho làm nốt; quá
 test('Full: câu hỏi treo 10 phút tự bỏ qua; im lặng 30 phút thì gọi dậy, không coi là bạn bấm Dừng', async () => {
   const W = world(), c = W.mk(); let said = '';
   W.brain = (x, m) => { if (/im lặng 30 phút/.test(m)) { W.ho('a', 'có'); x.end(); } };
-  W.plan([T('a')], { arbiter: 'full' }); await W.ap.submitPlan(c.key, { run: W.run }); W.ap.run(W.p);
+  W.plan([T('a')], { arbiter: 'full' }); await W.ap.submitPlan(c.key, { run: W.run }); go(W);
   const a = await until(() => W.t('a').st === 'run' && W.conv('a') && W.conv('a').busy && W.conv('a'), 'a chạy');
   a.perms.set('q', { tool: 'AskUserQuestion', at: now() - 11 * 60e3, skipWith: (m) => { said = m; a.perms.clear(); } });
   await W.ap._tick(); assert.match(said, /Tự chọn phương án an toàn/);
@@ -245,7 +246,7 @@ test('Full: Orchestrator không nộp Revision → nhắc 2 lần rồi chạy t
   const W = world(), c = W.mk(); let nudges = 0;
   const w = worker(W, { a: (x) => { W.ho('a', 'không'); W.put(path.join(W.run, 'replan', 'a.json'), '{"reason":"sai","severity":"block"}'); x.end(); } });
   W.brain = (x, m) => { if (x === c) { if (/không có người trả lời/.test(m)) nudges++; return x.end(); } w(x, m); };
-  W.plan([T('a', { parallel: false }), T('b', { parallel: false })], { arbiter: 'full' }); await W.ap.submitPlan(c.key, { run: W.run }); W.ap.run(W.p);
+  W.plan([T('a', { parallel: false }), T('b', { parallel: false })], { arbiter: 'full' }); await W.ap.submitPlan(c.key, { run: W.run }); go(W);
   await until(() => W.p.proj.hold && W.p.proj.hold.kind === 'planning', 'gửi Orchestrator');
   const iv = setInterval(() => W.ap._tick(), 30);
   await until(() => W.t('b') && W.t('b').st === 'done', 'b vẫn chạy');
@@ -256,11 +257,106 @@ test('Full: Orchestrator không nộp Revision → nhắc 2 lần rồi chạy t
 
 test('run_check: truyền task đang chạy khác làm vùng cần chừa ra; kết quả lỗi gọn', async () => {
   const W = world(), c = W.mk(); let got = null; W.brain = () => {};
-  W.plan([T('a'), T('b')]); await W.ap.submitPlan(c.key, { run: W.run }); W.ap.run(W.p);
+  W.plan([T('a'), T('b')]); await W.ap.submitPlan(c.key, { run: W.run }); go(W);
   await until(() => ['a', 'b'].every((id) => W.t(id).st === 'run' && W.conv(id) && W.conv(id).busy), 'hai task chạy');
   W.check = async (o) => { got = o; return { ok: true, code: 1, ms: 4000, waited: 0, isolated: true, head: 'abc', took: 3, held: [{ f: 'src/b/X.cs', id: 'b' }], log: 'L', text: 'x'.repeat(50000) + '\n' + ERR('src\\a\\Y.cs') }; };
   const r = await W.ap.xs(W.t('a').sid, 'run_check', { command: 'dotnet test', cwd: 'src' });
   assert.equal(got.isolate, true); assert.deepEqual([...got.busy].map((x) => x.id), ['b']); assert.equal(got.cwd, path.join(W.dir, 'src'));
   assert.match(r.text, /✖ LỖI · exit code 1/); assert.match(r.text, /b: src\/b\/X\.cs/); assert.match(r.text, /Y\.cs:12 CS1002/); assert.ok(r.text.length < 12000);
+  W.stop();
+});
+
+test('Draft chưa duyệt không bao giờ tự chạy, kể cả Full và Orchestrator không trả lời', async () => {
+  const W = world(), c = W.mk();
+  W.plan([T('a')], { arbiter: 'full' }); await W.ap.submitPlan(c.key, { run: W.run });
+  await W.ap.run(W.p); assert.equal(W.p.run.state, 'idle');
+  W.p.proj.hold = { kind: 'planning', at: now() - 60e3, req: 'x' }; c.lastEnd = { kind: 'done', t: now() };
+  for (let i = 0; i < 5; i++) { await W.ap._tick(); await zz(1500); }
+  assert.ok(!W.p.proj.approved); assert.equal(W.t('a').st, 'wait');
+  W.stop();
+});
+
+test('Orchestrator ghi plan.json nhiều lần trong một turn: chỉ nhận bản cuối khi xong turn, rồi tự áp dụng (Full)', async () => {
+  const W = world(), c = W.mk();
+  const w = worker(W, { a: (x) => { if (W.t('a').prompt === 'bản cuối') { W.ho('a', 'có'); return x.end(); } W.ho('a', 'không'); W.put(path.join(W.run, 'replan', 'a.json'), '{"reason":"sai"}'); x.end(); } });
+  let early = null;
+  W.brain = async (x, m) => {
+    if (x !== c) return w(x, m);
+    await zz(3000); W.put(path.join(W.run, 'plan.json'), '{ hỏng'); W.ap.onToolResult(c, { name: 'Write', input: { file_path: path.join(W.run, 'plan.json') } });
+    await zz(3000); W.plan([T('a', { prompt: 'bản dở' })]); W.ap.onToolResult(c, { name: 'Edit', input: { file_path: path.join(W.run, 'plan.json') } });
+    assert.match((await W.ap.submitPlan(c.key, { run: W.run })).text, /khi bạn kết thúc turn/); await W.ap._tick();
+    early = W.p.proj.pending || W.t('a').prompt === 'bản dở';
+    await zz(3000); W.plan([T('a', { prompt: 'bản cuối' }), T('b')]); await zz(3000); c.end();
+  };
+  W.plan([T('a')], { arbiter: 'full' }); await W.ap.submitPlan(c.key, { run: W.run }); go(W);
+  await until(() => W.p.run.state === 'done', 'xong');
+  assert.equal(early, false); assert.equal(W.p.proj.tasks.length, 2);
+  W.stop();
+});
+
+test('Full: hỏng → sửa Plan → vẫn hỏng thì dừng sau 2 lần, không lặp cả đêm', async () => {
+  const W = world(), c = W.mk(); let rev = 0, runs = 0;
+  const w = worker(W, { a: (x) => { runs++; W.ho('a', 'không'); W.put(path.join(W.run, 'replan', 'a.json'), '{"reason":"vẫn sai"}'); x.end(); } });
+  W.brain = async (x, m) => { if (x !== c) return w(x, m); rev++; await zz(3000); W.plan([T('a', { prompt: 'cách ' + rev }), T('b')]); await zz(2000); c.end(); };
+  W.plan([T('a'), T('b')], { arbiter: 'full' }); await W.ap.submitPlan(c.key, { run: W.run }); go(W);
+  await until(() => W.p.run.state === 'paused' && W.p.proj.hold && W.p.proj.hold.kind === 'replan', 'dừng hẳn');
+  await zz(20000); assert.equal(rev, 2); assert.equal(runs, 3); assert.equal(W.t('b').st, 'done');
+  W.stop();
+});
+
+test('Full: task treo hoài → gọi dậy, chạy lại một lần, rồi để lại (không chạy lại mãi)', async () => {
+  const W = world(), c = W.mk(); W.brain = () => {};
+  W.plan([T('a')], { arbiter: 'full' }); await W.ap.submitPlan(c.key, { run: W.run }); go(W);
+  const sids = new Set();
+  for (let i = 0; i < 3; i++) {
+    const x = await until(() => W.t('a').st === 'run' && W.conv('a') && W.conv('a').busy && W.conv('a'), 'a chạy lần ' + i);
+    sids.add(x.sid); await zz(1500); x.lastEv = x.turnStart = now() - 31 * 60e3; await W.ap._tick(); await zz(6000);
+  }
+  await until(() => W.p.run.state === 'paused' && W.p.proj.hold, 'dừng');
+  assert.equal(sids.size, 2); assert.equal(W.t('a').st, 'err');
+  W.stop();
+});
+
+test('hết giới hạn trong lúc chờ Revision: không hẹn giờ chạy lại đè lên', async () => {
+  const W = world(), c = W.mk(); let b = null;
+  const w = worker(W, { a: (x) => { W.ho('a', 'không'); W.put(path.join(W.run, 'replan', 'a.json'), '{"reason":"sai"}'); x.end(); }, b: (x) => { b = x; } });
+  W.brain = (x, m) => { if (x !== c) w(x, m); };
+  W.plan([T('a'), T('b')], { arbiter: 'full' }); await W.ap.submitPlan(c.key, { run: W.run }); go(W);
+  await until(() => W.p.proj.hold && W.p.proj.hold.kind === 'planning' && b && b.busy, 'chờ Revision');
+  b.end('error', { limit: true }); await zz(6000);
+  assert.equal(W.p.run.resumeAt, 0); assert.equal(W.p.proj.hold.kind, 'planning'); assert.equal(W.t('b').st, 'pause');
+  W.stop();
+});
+
+test('app mở lại khi đang chờ Orchestrator: Full gửi lại yêu cầu, Safe báo bạn', async () => {
+  for (const arbiter of ['full', 'safe']) {
+    const W = world(), c = W.mk();
+    W.plan([T('a')], { arbiter }); await W.ap.submitPlan(c.key, { run: W.run });
+    Object.assign(W.p.proj, { approved: true, hold: { kind: 'planning', at: now() - 60e3, req: 'sửa giúp phần X', disp: 'X' } }); W.p.run.state = 'paused';
+    W.brain = () => {}; c.lastEnd = null; await W.ap._tick(); await zz(3000);
+    if (arbiter === 'full') assert.ok(c.sent.some((x) => /sửa giúp phần X/.test(x.m))); else { assert.ok(W.p.proj.hold.lost); assert.match(W.log(), /bị ngắt/); }
+    W.stop();
+  }
+});
+
+test('Revision bỏ task đang tạm dừng giữa chừng → Plan vẫn chạy tới xong', async () => {
+  const W = world(), c = W.mk(); let a = null;
+  W.brain = worker(W, { a: (x) => { a = x; } });
+  W.plan([T('a'), T('b', { phase: 2, deps: [] })]); await W.ap.submitPlan(c.key, { run: W.run }); go(W);
+  await until(() => a && a.busy, 'a chạy');
+  await W.ap._doAct(W.p, { do: 'note', task: 'a', note: 'x' }); W.t('a').pauseBy = [{ by: 'arbiter', reason: 'chờ', at: now() }]; a.end();
+  await until(() => W.t('a').st === 'pause', 'a tạm dừng');
+  await zz(3000); W.plan([T('b', { phase: 2 })]); await W.ap._intake(c, W.run, 'scan'); W.ap._applyPending(W.p); go(W);
+  await until(() => W.p.run.state === 'done', 'xong Plan');
+  assert.equal(W.t('a').st, 'skip');
+  W.stop();
+});
+
+test('Draft: bản mới của Orchestrator không đổi Arbiter mode bạn đã tự chọn', async () => {
+  const W = world(), c = W.mk();
+  W.plan([T('a')]); await W.ap.submitPlan(c.key, { run: W.run });
+  Object.assign(W.p.proj, { arb: 'ask', arbSet: true, mcp: ['mcp__x'], mcpSet: true });
+  await zz(3000); W.plan([T('a'), T('b')], { arbiter: 'full', mcp: ['mcp__y'] }); await W.ap._intake(c, W.run, 'tool');
+  assert.equal(W.p.proj.tasks.length, 2); assert.equal(W.p.proj.arb, 'ask'); assert.deepEqual([...W.p.proj.mcp], ['mcp__x']);
   W.stop();
 });
