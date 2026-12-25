@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs'), os = require('os'), path = require('path'), vm = require('vm');
 const SRC = path.join(__dirname, '..', 'src');
+process.setMaxListeners(0);
 const X = 60, T0 = Date.now(), now = () => T0 + (Date.now() - T0) * X;
 class FDate extends Date { constructor(...a) { if (a.length) super(...a); else super(now()); } static now() { return now(); } }
 const zz = (ms) => new Promise((r) => setTimeout(r, ms / X));
@@ -11,6 +12,7 @@ const until = async (f, what, max = 9000) => { const t = Date.now(); while (Date
 
 function world(settings = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-ap-'));
+  process.on('exit', () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} });
   const run = path.join(dir, '.claude-gui', 'runs', 'r1');
   fs.mkdirSync(path.join(run, 'handoff'), { recursive: true });
   const el = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => '' : k === 'classList' ? { add() {}, remove() {}, toggle() {} } : k === 'style' || k === 'dataset' ? {} : k === 'length' ? 0 : k === Symbol.iterator ? undefined : () => el()), set: () => true });
