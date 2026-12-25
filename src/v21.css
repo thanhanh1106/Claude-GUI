@@ -18,3 +18,17 @@
 .rw-files .note { margin-top: 6px; }
 .rw-done { display: flex; align-items: center; gap: 8px; margin: 10px 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); font-size: 13px; color: var(--text-2); }
 .rw-done span { flex: 1; min-width: 0; }
+.rw-done > span:first-child { flex: none; }
+/* tìm trong nội dung */
+.srch-head { cursor: default; margin-top: 6px; }
+.srch-idx, .srch-more { padding: 2px 14px 6px 22px; font-size: 11.5px; color: var(--faint); line-height: 1.5; }
+.srch-s { display: block; width: calc(100% - 16px); margin: 6px 8px 0; padding: 4px 8px 2px 14px; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
+.srch-h { display: block; width: calc(100% - 16px); margin: 0 8px; padding: 5px 8px 6px 14px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: inherit; font-size: 12.5px; line-height: 1.45; text-align: left; cursor: pointer; }
+.srch-h:hover, .srch-s:hover { background: var(--hover); border-radius: 8px; }
+.srch-h:focus-visible, .srch-s:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
+.srch-t { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.srch-t mark { background: var(--accent-soft); color: var(--accent); font-weight: 600; border-radius: 3px; padding: 0 1px; }
+.srch-m { display: block; margin-top: 2px; font-size: 11px; color: var(--faint); }
+::highlight(cg-search) { background: rgba(255, 196, 61, .45); color: inherit; }
+@keyframes hit-flash { 0%, 60% { box-shadow: 0 0 0 4px var(--accent-soft), 0 0 0 5px var(--accent); } 100% { box-shadow: 0 0 0 4px transparent, 0 0 0 5px transparent; } }
+.hit-flash { border-radius: 10px; animation: hit-flash 2.6s ease-out; }

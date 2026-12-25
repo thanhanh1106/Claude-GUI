@@ -251,6 +251,16 @@
           row('Giới hạn session phụ', 'Số session phụ chạy cùng lúc (còn lại chờ chỗ trống) · số session tối đa mở cho mỗi tin nhắn của bạn.', h('div', { class: 'row', style: 'gap:6px' },
             select([['2', '2 chạy cùng lúc'], ['3', '3 chạy cùng lúc'], ['5', '5 chạy cùng lúc'], ['8', '8 chạy cùng lúc']], String(s.spawnMaxRun || 5), (v) => set({ spawnMaxRun: +v })),
             select([['3', '3 / tin'], ['5', '5 / tin'], ['10', '10 / tin'], ['20', '20 / tin']], String(s.spawnMaxTurn || 10), (v) => set({ spawnMaxTurn: +v }))))),
+        group('Tìm kiếm', null,
+          row('Tìm trong nội dung chat (Ctrl K)', (() => {
+            // dung lượng / số đoạn hỏi sau, không chặn trang
+            const d = h('span', { text: 'Tìm cả chữ trong các đoạn chat cũ, gõ không dấu cũng ra. Chỉ mục nằm trên máy này; tắt là xoá luôn chỉ mục.' });
+            const n = h('span', { class: 'muted' });
+            if (s.searchContent !== false) api.searchInfo().then((x) => { if (x && !x.off) n.textContent = x.error ? ' Lỗi: ' + x.error : ` Đang có ${(x.n || 0).toLocaleString('vi-VN')} đoạn · ${Math.max(1, Math.round((x.size || 0) / 1048576))} MB${x.busy ? ' (đang đọc thêm)' : ''}.`; }).catch(() => {});
+            return h('span', {}, d, n);
+          })(), h('div', { class: 'row', style: 'gap:8px;display:flex;align-items:center' },
+            s.searchContent !== false ? h('button', { class: 'btn sm', text: 'Dựng lại', title: 'Xoá chỉ mục rồi đọc lại toàn bộ (thường dưới một phút)', onclick: async () => { await api.searchClear(); api.searchUpdate(); toast('Đang đọc lại các đoạn chat cũ…'); setTimeout(render, 1500); } }) : null,
+            toggle(s.searchContent !== false, async (v) => { await set({ searchContent: v }); if (v) api.searchUpdate(); else await api.searchClear(); CG.app.renderSidebar(); render(); })))),
         group('Terminal', 'Terminal tích hợp mở bằng nút >_ trên thanh tiêu đề hoặc Ctrl+`. Mỗi session có terminal riêng tại thư mục của session.',
           row('Shell', 'Áp dụng cho terminal mở mới (hoặc bấm "Khởi động lại" trong terminal).', select([['auto', 'Tự chọn (PowerShell 7 nếu có)'], ['powershell', 'Windows PowerShell'], ['pwsh', 'PowerShell 7 (pwsh)'], ['cmd', 'Command Prompt (cmd)'], ['gitbash', 'Git Bash']], s.terminalShell || 'auto', (v) => set({ terminalShell: v })))),
         group('Autopilot', 'Hẹn giờ mở session / gửi prompt và xếp nhiều bước nối đuôi (mục "Autopilot" ở sidebar).',

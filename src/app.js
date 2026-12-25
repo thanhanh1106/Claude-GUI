@@ -623,6 +623,7 @@
           if (L && L.raf) (cancelAnimationFrame(L.raf), clearTimeout(L.raf));
           const el = L ? L.el : h('div', { class: 'md' });
           el.dataset.raw = stripNext(b.text);
+          if (m.uuid) el.dataset.uuid = m.uuid; // tìm trong nội dung → nhảy tới đúng đoạn
           { const nx = parseNext(b.text); if (nx.length) el.dataset.next = JSON.stringify(nx); }
           const text = b.text;
           const finalize = () => { el.classList.remove('streaming'); renderMd(el, text); afterRender(this); };
@@ -2725,6 +2726,10 @@
     toast(want ? '★ Đã đánh dấu — session được ghim lên đầu danh sách' : 'Đã bỏ đánh dấu');
   }
   function renderSidebar() {
+    renderSessions();
+    if (CG.search) CG.search.section(els.sessions, els.search.value.trim());
+  }
+  function renderSessions() {
     const list = els.sessions;
     let arr = sessionItems();
     list.innerHTML = '';
@@ -2745,7 +2750,7 @@
       list.append(h('div', { class: 'filter-pill' }, icon('filter', 12), S.filter === 'running' ? 'Đang chạy' : 'Đã lưu trữ', h('button', { class: 'icon-btn sm', html: svg('x', 12), onclick: () => { S.filter = 'all'; renderSidebar(); } })));
     }
     if (!arr.length) {
-      list.append(h('div', { class: 'sess-empty', text: els.search.value.trim() ? 'Không tìm thấy session nào.' : S.filter === 'archived' ? 'Chưa có session nào được lưu trữ.' : 'Chưa có session nào. Bấm “Session mới” để bắt đầu.' }));
+      list.append(h('div', { class: 'sess-empty', text: els.search.value.trim() ? 'Không có session nào mang tên này.' : S.filter === 'archived' ? 'Chưa có session nào được lưu trữ.' : 'Chưa có session nào. Bấm “Session mới” để bắt đầu.' }));
       return;
     }
     const collapsed = new Set(S.settings.collapsedGroups || []);
@@ -3307,7 +3312,7 @@
 
   // ---------- Shortcuts ----------
   const SHORTCUTS = [
-    ['Ctrl N', 'Session mới'], ['Ctrl Tab / Ctrl Shift Tab', 'Session kế tiếp / trước'], ['Ctrl K', 'Tìm session'],
+    ['Ctrl N', 'Session mới'], ['Ctrl Tab / Ctrl Shift Tab', 'Session kế tiếp / trước'], ['Ctrl K', 'Tìm session và tìm trong nội dung chat'],
     ['Enter / Shift Enter', 'Gửi / xuống dòng'], ['Esc', 'Dừng Claude, từ chối yêu cầu đang chờ'], ['Shift Tab', 'Đổi chế độ quyền'],
     ['Ctrl Shift M', 'Menu chế độ quyền'], ['Ctrl Shift I', 'Chọn model'], ['Ctrl Shift E', 'Chỉnh effort'],
     ['Ctrl O', 'Đổi chế độ xem (Bình thường / Suy nghĩ / Chi tiết / Tóm tắt)'], ['Ctrl ;', 'Side question (/btw) — không chen vào session chính'], ['Ctrl Shift S', 'Chọn phần tử trên trang ở Preview để đính vào chat'], ['Ctrl Shift D', 'Bảng Thay đổi'], ['Ctrl `', 'Ẩn/hiện terminal tích hợp'], ['Ctrl \\', 'Chia đôi màn hình (mở/đóng khung phải)'], ['Tab', 'Dùng câu gợi ý trong ô nhập'], ['Ctrl P', 'Mở nhanh tệp trong Preview'], ['Ctrl Shift B', 'Ẩn/hiện Preview (mỗi session một bộ tab riêng)'],
@@ -3735,7 +3740,7 @@
     const toggleSidebar = () => $('#app').classList.toggle('sb-hidden');
     $('#btn-hide-sidebar').onclick = toggleSidebar;
     $('#btn-show-sidebar').onclick = toggleSidebar;
-    els.search.addEventListener('input', renderSidebar);
+    els.search.addEventListener('input', () => { if (CG.search) CG.search.onInput(els.search.value); renderSidebar(); });
 
     els.scroller.addEventListener('scroll', () => {
       const s = els.scroller;

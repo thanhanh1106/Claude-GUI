@@ -311,6 +311,7 @@ const XS = { port: 0, token: crypto.randomBytes(12).toString('hex'), server: nul
 const XS_TOOLS = [
   { name: 'list_sessions', description: 'List the other recent Claude GUI sessions on this machine (id, title, project folder, running or idle). Use it to find a session to read or message.', inputSchema: { type: 'object', properties: { limit: { type: 'number', description: 'Max sessions (default 20)' } } } },
   { name: 'read_session', description: 'Read the recent conversation (user and assistant messages) of another Claude GUI session. `session` = id, 8-char id prefix, or part of its title.', inputSchema: { type: 'object', properties: { session: { type: 'string' }, last_turns: { type: 'number', description: 'How many recent messages (default 16, max 60)' } }, required: ['session'] } },
+  { name: 'search_sessions', description: 'Full-text search over what the user and Claude said in ALL past sessions on this machine (accents optional). Use it when the user refers to earlier work ("lần trước mình đã…", a decision, an error, a name) and you do not know which session it was in. Returns session ids, titles, folders and matching excerpts; then use read_session if you need more.', inputSchema: { type: 'object', properties: { query: { type: 'string', description: '1-6 distinctive words, e.g. a feature name or error text' }, limit: { type: 'number', description: 'Max sessions (default 8, max 20)' } }, required: ['query'] } },
   { name: 'send_to_session', description: 'Send a message to another Claude GUI session (e.g. tell the backend session that the API changed). The message is shown to the user in that session as a card; the user decides whether to send it to that session\'s Claude.', inputSchema: { type: 'object', properties: { session: { type: 'string' }, message: { type: 'string' } }, required: ['session', 'message'] } },
   { name: 'suggest_task', description: 'Suggest one or more tasks OUTSIDE the scope of the current work (a real bug, security hole, broken behaviour, risky code you noticed). The user sees a card in this chat with buttons: start it in a new child session, do it here, or save it to the schedule queue to fix later on its own git branch. Do not fix suggested work in this session unless the user asks. Every field is required and must be concrete — the user decides from your reasoning and evidence alone.',
     inputSchema: { type: 'object', required: ['tasks'], properties: { tasks: { type: 'array', minItems: 1, maxItems: 6, items: { type: 'object',
@@ -373,7 +374,7 @@ const XS_TOOLS = [
         note: { type: 'string', description: 'Message for the task / reason / what to replan' }, prompt: { type: 'string', description: 'rewrite: complete new prompt' }, acceptance: { type: 'string', description: 'rewrite: new acceptance criteria' } } } } } } },
 ];
 const XS_PROJ = ['read_board', 'post_note', 'request_pause', 'resume_task', 'wait_for', 'run_check'];
-const XS_CROSS = ['list_sessions', 'read_session', 'send_to_session'];
+const XS_CROSS = ['list_sessions', 'read_session', 'send_to_session', 'search_sessions'];
 const XS_SPAWN = ['start_session'];
 const SUGGEST_RULE = 'While working, if you notice a real problem OUTSIDE the scope of the current task (a bug, security hole, broken behaviour, risky code) that you verified by reading the code, do not fix it in this session and do not only mention it in passing: call the `suggest_task` tool of the claude-gui MCP server (several tasks can go in one call) with a thorough reason, exact evidence (file, line, code excerpt), impact, why it is out of scope, the fix direction, a self-contained prompt for a fresh session and a git branch name. Then continue the current task. Do not suggest style nits or things you have not verified. If a suggestion becomes stale, call `withdraw_task`.';
 function xsTools(key) { return XS_TOOLS.filter((t) => (XS.arb.has(key) ? t.name === 'arbiter_decide' : t.name === 'arbiter_decide' ? false : t.name === 'submit_plan' ? settings.guiSkills !== false : XS_PROJ.includes(t.name) ? XS.proj.has(key) : XS_CROSS.includes(t.name) ? settings.crossSession !== false : XS_SPAWN.includes(t.name) ? settings.spawnSessions !== false && !XS.proj.has(key) : settings.suggestTasks !== false)); }
@@ -452,6 +453,14 @@ async function xsCall(key, name, a) {
   if (name === 'list_sessions') {
     const r = await xsAsk('list', { key, limit: a.limit });
     return r.error ? r.error : JSON.stringify(r.items || [], null, 1);
+  }
+  if (name === 'search_sessions') {
+    const r = await FIND.search(a.query, Math.max(1, Math.min(20, +a.limit || 8)), 3);
+    if (r.off) return { error: 'The user turned off content search.' };
+    if (r.error) return { error: r.error };
+    const all = new Map(listAllSessions().map((x) => [x.id, x]));
+    const out = r.groups.filter((g) => all.has(g.sid) && g.sid !== key).map((g) => { const x = all.get(g.sid); return { id: g.sid, title: x.title, folder: x.cwd, matches: g.n, excerpts: g.hits.map((k) => `${new Date(k.t).toISOString().slice(0, 16)} ${k.role === 'u' ? 'user' : 'claude'}: ${k.pre}${k.hit}${k.post}`) }; });
+    return out.length ? JSON.stringify(out, null, 1) : 'No session mentions that. Try fewer or different words.';
   }
   const r = await xsAsk('resolve', { key, session: String(a.session || '') });
   if (r.error) return r.error;
@@ -3919,6 +3928,7 @@ function relaunchApp() {
 // ---------- IPC ----------
 const busyKeys = new Set();
 let MODS = null; // ổ cắm mod (src/mods-main.js)
+let FIND = null; // tìm trong nội dung chat (src/search-main.js)
 function registerIpc() {
   MODS = require('./src/mods-main.js')({ ipcMain, app, net, dialog, getWin: () => win, run, runCli, getSettings: () => settings, patchSettings: (p) => { settings = { ...settings, ...p }; saveSettings(); } });
   ipcMain.handle('settings:get', () => settings);
@@ -4057,6 +4067,13 @@ function registerIpc() {
   ipcMain.handle('sessions:all', () => listAllSessions());
   ipcMain.handle('sessions:load', (_e, id, cwd) => loadSession(id, cwd));
   ipcMain.handle('sessions:tail', (_e, id, cwd) => loadSessionTail(id, cwd));
+  // tìm trong nội dung mọi session
+  FIND = require('./src/search-main.js')({ dbFile: path.join(app.getPath('userData'), 'search.db'), root: projectsDir, enabled: () => settings.searchContent !== false });
+  FIND.start();
+  ipcMain.handle('search:find', (_e, q, limit, per) => FIND.search(q, limit, per));
+  ipcMain.handle('search:info', () => FIND.info());
+  ipcMain.handle('search:clear', () => FIND.clear());
+  ipcMain.handle('search:update', () => { FIND.update(); return true; });
   // quay lại tin nhắn cũ
   const RW = require('./src/rewind-main.js'), rwDir = path.join(app.getPath('userData'), 'rewind');
   ipcMain.handle('rw:point', (_e, id, cwd, uuid) => { const f = findSessionFile(id, cwd); return f ? RW.locate(f, uuid) : null; });
