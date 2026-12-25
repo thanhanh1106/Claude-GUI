@@ -1,7 +1,7 @@
 {
   "name": "claude-gui",
-  "version": "1.1.0",
-  "description": "Bộ skill đi kèm Claude GUI: lên kế hoạch và tự lập lịch nhiều task (mỗi task một model/effort, đánh giá task nào chạy song song), làm task trong hàng đợi có bàn giao ngữ cảnh và phối hợp với task chạy cùng lúc, xin đổi lịch khi kế hoạch sai.",
+  "version": "2.0.0",
+  "description": "Bộ skill đi kèm Claude GUI: lập Plan cho Autopilot (nhiều task, mỗi task một model / effort, đánh giá task nào chạy song song), làm task có Handoff, build / test không dính code dở của task khác và phối hợp với task chạy cùng lúc, xin replan khi Plan sai.",
   "author": {
     "name": "Claude GUI"
   }

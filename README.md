@@ -4,7 +4,7 @@ Giao diện desktop cho Claude Code, bố cục theo bản Claude Code desktop m
 
 ## Dùng
 
-- Chạy `dist\ClaudeGUI-1.25.0-portable.exe` (không cần cài). Máy chỉ cần có `claude` CLI đã đăng nhập.
+- Chạy `dist\ClaudeGUI-2.0.0-portable.exe` (không cần cài). Máy chỉ cần có `claude` CLI đã đăng nhập.
 - Nếu `claude` không nằm trong PATH: Cài đặt (`Ctrl ,`) → Claude Code → "Đường dẫn Claude CLI".
 
 ## Tính năng
@@ -32,15 +32,17 @@ Giao diện desktop cho Claude Code, bố cục theo bản Claude Code desktop m
 - **Trigger**: bấm chạy · hẹn giờ · lặp theo thứ trong tuần · **khi 5-hour limit / tuần hồi lại** · khi một session đang chạy xong. Điều kiện giữa các step: khi xong thành công / dù lỗi / chờ N phút / chờ giới hạn hồi.
 - Hết giới hạn giữa chừng → Plan tạm dừng và tự chạy tiếp khi giới hạn hồi. Đóng app khi còn Plan chờ → app thu xuống khay hệ thống (tắt được). Có Plan mẫu để bắt đầu nhanh.
 
-**Task plan** (đưa design / yêu cầu lớn → Claude lên Plan → bạn duyệt → nhiều agent chạy theo Autopilot):
+**Plan nhiều task** — gõ **`/autopilot <việc cần làm>`** → Claude lập Plan → bạn duyệt → nhiều session chạy (song song khi được). Để trống sau lệnh = lập Plan từ điều vừa bàn trong session:
 - **Bộ skill đi kèm GUI** (`claude-gui:lap-ke-hoach`, `lam-task`, `xin-doi-lich`) được nạp cho mọi session mở từ GUI bằng `--plugin-dir` — không đụng `~/.claude/skills`. Bật/tắt và xem nội dung ở Cài đặt → Claude Code → Bộ skill của Claude GUI.
-- Bảo Claude "lên Plan" (hoặc menu ▴ cạnh nút gửi → **Lập Plan với Autopilot**): Claude đọc design (Figma / tài liệu qua MCP) và code, viết Plan, hỏi **"Bạn có muốn tôi tự động lập Plan trình chạy?"**. Đồng ý → chia task, **đề xuất model + effort cho từng task** (kèm lý do), ghi `.claude-gui/runs/<id>/plan.json` — GUI tự mở **màn duyệt** trong Autopilot. Thư mục `.claude-gui/` tự được thêm vào `.git/info/exclude`.
+- `/autopilot` (hoặc menu ▴ cạnh nút gửi → **Lập Plan với Autopilot**) gửi kèm chỉ dẫn cố định, không cần mô tả lại Autopilot là gì: Claude đọc design (Figma / tài liệu qua MCP) và code, chia task, **đề xuất model + effort cho từng task** (kèm lý do), ghi `.claude-gui/runs/<id>/plan.json` rồi nộp bằng công cụ `submit_plan`. Plan hiện ngay ở **màn duyệt**: thẻ trong chat, thông báo có nút "Mở để duyệt", số "chờ duyệt" ở sidebar. Plan sai thì Claude được báo đúng dòng lỗi để sửa. Thư mục `.claude-gui/` tự được thêm vào `.git/info/exclude`.
 - Màn duyệt: task theo phase, sửa tên / prompt / Acceptance / model / effort / phụ thuộc / Checkpoint, thêm / bỏ task; chi phí ước tính so với chạy hết bằng Opus (trọng số theo giá: Haiku 1 · Sonnet 20 · Opus 40 · Fable 100); khi nào chạy (ngay / khi 5-hour limit hồi / vào lúc); MCP được cho phép trước (chỉ đọc) và chế độ quyền.
 - Mỗi task chạy một **session mới** (context gọn, rẻ); GUI ghép vào prompt `context.md` (bức tranh tổng) + **Handoff** của các task phụ thuộc. Xong task, agent ghi Handoff (`Đạt tiêu chí: có / một phần / không`) cho task sau.
-- **Xin replan**: task thấy Plan sai → dừng, ghi lý do; Autopilot tạm dừng, robot + thông báo gọi bạn → **Orchestrator** (model mạnh) soạn Revision (thêm / sửa / bỏ task) → bạn duyệt rồi chạy tiếp. Chính sách: luôn hỏi / tự nhờ planner soạn / để planner tự quyết.
+- **Xin replan**: task thấy Plan sai → dừng, ghi lý do; Autopilot tạm dừng, robot + thông báo gọi bạn → **Orchestrator** (model mạnh) soạn Revision (thêm / sửa / bỏ task) → bạn duyệt rồi chạy tiếp (Arbiter mode Safe / Full: tự gửi Orchestrator; Full: tự áp dụng Revision luôn).
 - **Cập nhật yêu cầu / design** giữa chừng: chỉ cần gõ một câu (design có MCP thì Orchestrator tự lấy bản mới, so với bản đã ghi, chỉ đọc lại phần đổi); task đang chạy được làm xong hoặc dừng ở điểm an toàn. Không bao giờ nhét thay đổi vào session đang chạy.
 - **Tự kiểm tra design trước mỗi phase** (Haiku · low): tài liệu thiết kế dùng `get_changes`; Figma so cấu trúc frame (`get_metadata`). Có đổi → dừng hỏi; không đổi → chạy tiếp.
-- Task chưa đạt tiêu chí / lỗi / bị dừng → dừng chờ bạn (chạy lại, làm tiếp, bỏ qua, nhờ sửa Plan).
+- Task chưa đạt tiêu chí / lỗi / bị dừng → dừng chờ bạn (chạy lại, làm tiếp, bỏ qua, nhờ Arbiter xem, nhờ sửa Plan); ở Arbiter mode Full thì Arbiter xử lý, Plan không dừng.
+- **Arbiter mode** (chọn cho từng Plan): task tắc — đỏ hoài vì code của task khác, sửa mãi một lỗi, chưa đạt tiêu chí — thì GUI gọi **Arbiter**, một session Opus chỉ đọc, tìm nguyên nhân gốc rồi quyết trong quyền bạn đặt. **Ask**: chỉ báo và đề xuất · **Safe** (mặc định): tự nhắn, tạm dừng, đổi thứ tự task · **Full**: chạy qua đêm, tự chạy lại / viết lại / coi như xong / bỏ task, tự áp dụng Revision, để Claude tự quyết câu hỏi không ai trả lời sau 10 phút; mọi việc đã tự quyết ghi ở `RUN/arbiter.md`. Tối đa 2 lần mỗi task. Checkpoint luôn dừng chờ bạn.
+- **`run_check`** — build / test không giẫm nhau: task build / test trong một bản sao git riêng gồm commit hiện tại + thay đổi của nó + của task đã xong, **không có code đang viết dở của task khác**; các lượt build xếp hàng chung, log đầy đủ ở `RUN/logs`. Tắt ở hộp Parallel. Dự án không phải git (hoặc Unity Editor đang mở) thì chạy thẳng trong thư mục, chỉ xếp hàng.
 
 **Sổ tài liệu** (nút 📖 trên thanh tiêu đề, `Ctrl+Shift+L`) — hỏi nhanh design / tài liệu hệ thống bằng model rẻ, không phải hỏi session chính đang chạy Opus:
 - Khung bên phải **đi theo session**: mỗi session có sổ riêng (một session CLI Haiku · low, ẩn khỏi danh sách session nhưng vẫn ghi jsonl như mọi session); đổi session là đổi sổ, session chưa mở sổ thì khung ẩn.
@@ -83,6 +85,7 @@ Giao diện desktop cho Claude Code, bố cục theo bản Claude Code desktop m
 - **Sửa bản 1.24.4 không mở được (1.24.5)**: gói app.asar của 1.24.4 bị hỏng lúc đóng gói nên app treo ngay khi mở; 1.24.5 đóng gói lại (nội dung như 1.24.4). Script phát hành giờ kiểm tra app.asar khớp mã nguồn trước khi phát hành. Máy đã lên 1.24.4: tắt tiến trình Claude GUI đang treo trong Task Manager rồi tải lại bản mới từ trang tải.
 - **Việc chạy tự động không dừng hỏi quyền (1.24.6)**: bật "Cho phép chế độ Bypass permissions" thì Task plan và Autopilot luôn chạy Bypass permissions (tùy chọn mới "Việc chạy tự động luôn Bypass permissions", mặc định bật — trước đây chúng mặc định "Accept edits" nên vẫn bị hỏi khi lệnh Bash ghi vào .git / .claude và treo cả đêm). Bật tùy chọn này thì các yêu cầu quyền đang treo của việc tự động được cho phép luôn; session đang Bypass permissions mà CLI vẫn hỏi thì GUI tự cho phép.
 - **Chạy song song không giới hạn (1.24.7)**: "Số task chạy cùng lúc" của Task plan có thêm 5 / 6 / 8 / 10 / 12 / 16 / 20 và "Không giới hạn" (mọi task đủ điều kiện chạy cùng lúc; trước đây tối đa 4). Mức lớn hiện cảnh báo về RAM và giới hạn sử dụng; tùy chọn giảm còn 1 task khi gần chạm 5-hour limit vẫn áp dụng.
+- **Autopilot 2.0 (2.0.0)**: (1) **Lệnh `/autopilot`** thay cho việc mô tả "lập lịch" bằng lời. (2) **Plan luôn hiện**: trước đây chỉ nhận plan.json ghi bằng công cụ Write / Edit nên Plan ghi bằng Bash / script không bao giờ hiện; giờ có công cụ `submit_plan`, thêm lượt quét cuối turn và mỗi 20 giây. Draft bạn đã sửa tay không bị bản mới đè. (3) **Không còn đứng oan**: đợi subagent chạy nền xong mới đòi Handoff; Handoff sửa lại thành "có" thì tự chạy tiếp; Revision đã áp dụng không bị hộp chờ cũ chặn; công cụ chờ (`wait_for`, `request_pause`…) không còn bị CLI cắt sau 60 giây. (4) **Hết loop vì test chồng chéo**: `run_check` + bộ canh (2 lượt đỏ vì tệp của task khác → nhắc cả hai bên; vẫn vậy hoặc sửa mãi một lỗi → gọi Arbiter; im lặng 15 phút → báo bạn). (5) **Arbiter mode** Ask / Safe / Full cho từng Plan, thay cho mục "Khi task muốn replan". (6) **Thuật ngữ thống nhất**: Autopilot, Plan, Phase, Task, Session, Orchestrator, Handoff, Checkpoint, Revision, Scope, Acceptance… (7) **Plugin**: dán link rồi quét ra danh sách plugin, xem trước và cài; mod có công tắc riêng.
 - Máy chạy session phải đang bật (không ngủ) và mở Claude GUI.
 
 **Hỏi người thật qua Lark** (Cài đặt → Lark) — Claude soạn câu hỏi cho game designer / người khác, bạn duyệt rồi bot gửi, câu trả lời quay về đúng session:
@@ -191,7 +194,7 @@ Giao diện desktop cho Claude Code, bố cục theo bản Claude Code desktop m
 ## Cập nhật
 
 - **Claude CLI**: GUI so phiên bản với npm, có nút "Cập nhật" (chạy `claude update`) và tuỳ chọn tự cập nhật.
-- **Claude GUI**: tự kiểm tra khi mở và mỗi 6 giờ. Khi có bản mới, bản portable tự tải, thay file `.exe` rồi mở lại. Để trống **Nguồn cập nhật** thì tự dò lần lượt `http://ADMIN:8765` (tên máy chủ — không đổi khi đổi mạng), `http://192.168.1.66:8765`, `http://192.168.1.35:8765` (danh sách `defaultUpdateSources` trong `package.json`); nguồn tự đặt không trả lời thì cũng thử các nguồn này. Nguồn tự đặt có thể là:
+- **Claude GUI**: tự kiểm tra khi mở và mỗi 6 giờ. Khi có bản mới, bản portable tự tải, thay file `.exe` rồi mở lại. Để trống **Nguồn cập nhật** thì tự dò lần lượt `http://ADMIN:8765` (tên máy chủ — không đổi khi đổi mạng), `http://192.168.1.230:8765`, `http://192.168.1.66:8765`, `http://192.168.1.35:8765` (danh sách `defaultUpdateSources` trong `package.json`); nguồn tự đặt không trả lời thì cũng thử các nguồn này. Nguồn tự đặt có thể là:
   - thư mục chung, vd `\\server\share\ClaudeGUI`
   - URL chứa `latest.json`
   - GitHub `owner/repo` (lấy file `.exe` trong release mới nhất)
@@ -218,6 +221,7 @@ Môi trường cloud/SSH/WSL, Remote Control & điều khiển từ điện tho�
 npm install
 node node_modules/electron/install.js   # nếu npm bỏ qua bước tải Electron
 npm start                               # chạy thử
+npm test                                # test lõi Autopilot (không gọi Claude)
 npm run dist                            # build exe portable → dist/
 npm run dist:setup                      # build bộ cài đặt (NSIS)
 ```

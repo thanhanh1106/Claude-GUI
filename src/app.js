@@ -2455,7 +2455,7 @@
     let display = apShow(finalText) || finalText;
     // thói quen: câu gõ đi gõ lại → robot gợi ý lưu thành lệnh tắt
     if (!files.length && !images.length && CG.mascot && CG.mascot.onPrompt) CG.mascot.onPrompt(c, t);
-    if (CG.lark) ({ content, display } = CG.lark.bundle(c, content, finalText));
+    if (CG.lark) ({ content, display } = CG.lark.bundle(c, content, display));
     await c.send(content, display, images.map((a) => a.url));
     updateComposer();
   }

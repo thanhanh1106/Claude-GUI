@@ -435,6 +435,7 @@
     if (planId) U.sel = planId;
     if (!U.sel || !D.plans.find((p) => p.id === U.sel)) U.sel = D.plans[0] && D.plans[0].id;
     U.page.classList.remove('hidden');
+    document.querySelectorAll('.toast.act').forEach((t) => t.remove()); // đã mở trang rồi thì thông báo “Mở để duyệt” không cần nữa
     $('#nav-sched') && $('#nav-sched').classList.add('active');
     render();
     if (CG.mascot) CG.mascot.relayout();

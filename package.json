@@ -1,7 +1,7 @@
 {
   "name": "claude-gui",
   "productName": "Claude GUI",
-  "version": "1.25.0",
+  "version": "2.0.0",
   "description": "Giao diện desktop thân thiện cho Claude Code — mọi thao tác đều đi qua Claude CLI",
   "main": "main.js",
   "author": "sabodev001",
@@ -9,6 +9,7 @@
   "defaultUpdateSource": "http://ADMIN:8765",
   "defaultUpdateSources": [
     "http://ADMIN:8765",
+    "http://192.168.1.230:8765",
     "http://192.168.1.18:8765",
     "http://192.168.1.66:8765",
     "http://192.168.1.35:8765"

@@ -151,12 +151,13 @@ test('subagent chạy nền chưa xong → chưa đòi Handoff', async () => {
   const W = world(), c0 = W.mk(); let early = false;
   W.brain = worker(W, { a: (c, m) => {
     if (/chưa ghi Handoff/.test(m)) { early = true; W.ho('a', 'một phần'); return c.end(); }
+    W.ho('a', 'một phần'); // Handoff ghi tạm khi subagent còn chạy — chưa được tính
     c.runningTasks = [{ type: 'local_agent' }]; c.end();
     setTimeout(() => { c.runningTasks = []; setTimeout(() => { c.busy = true; c.turnStart = now(); c.lastEnd = null; setTimeout(() => { W.ho('a', 'có'); c.end(); }, 30); }, 30); }, 200);
   } });
   W.plan([T('a')]); await W.ap.submitPlan(c0.key, { run: W.run }); W.ap.run(W.p);
   await until(() => W.p.run.state === 'done', 'xong Plan');
-  assert.equal(early, false);
+  assert.equal(early, false); assert.doesNotMatch(W.log(), /chưa đạt/);
   W.stop();
 });
 
@@ -179,7 +180,9 @@ test('Revision áp dụng rồi thì không dừng lại vì hộp chờ cũ', a
   await zz(3000); W.plan([T('a', { prompt: 'cách khác' }), T('b')], { change: 'x' }); await W.ap._intake(c, W.run, 'tool');
   assert.ok(W.p.proj.pending, 'GUI không nhờ sửa → chờ duyệt');
   W.brain = worker(W);
-  W.ap._applyPending(W.p); W.ap.run(W.p);
+  W.ap._applyPending(W.p);
+  W.p.proj.holdQ = [{ kind: 'pending', at: 1 }, { kind: 'blocked', at: 1 }]; // hộp cũ do bản trước lưu lại
+  W.ap.run(W.p);
   await until(() => W.p.run.state === 'done', 'xong');
   W.stop();
 });
