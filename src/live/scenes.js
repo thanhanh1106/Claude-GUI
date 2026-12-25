@@ -356,7 +356,7 @@ window.CGLive = (() => {
     };
     let asleep = false, sc = make(S), raf = 0, prev = 0, acc = 0, dead = false, moving = o.move !== false, frames = 0, scale = 1, slow = 0;
     const size = () => { const r = host.getBoundingClientRect(), k = min(window.devicePixelRatio || 1, S.o.eco ? 1 : 1.5) * scale * (S.o.eco ? 0.75 : 1), w = max(2, round(r.width * k)), h = max(2, round(r.height * k)); S.css = r; S.k = k; if (w !== S.w || h !== S.h) { S.w = cv.width = w; S.h = cv.height = h; sc.resize(); } };
-    const draw = () => { sc.frame(); if (sc.veil !== false) veil(); frames++; };
+    const draw = () => { sc.frame(); if (sc.veil !== false) veil(); frames++; }; S.ve = () => { if (!moving && !dead) draw(); }; // cảnh nạp xong mô hình thì gọi để vẽ lại khi đang tắt chuyển động
     const loop = (now) => {
       if (dead) return; raf = requestAnimationFrame(loop); if (document.hidden || asleep || !moving) { prev = now; return; }
       // 60 hình/giây khi đang chơi với chuột, 30 lúc bình thường, 15 khi cửa sổ không được chọn

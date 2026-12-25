@@ -5,3 +5,6 @@ dist/
 .idea/
 .claude/settings.local.json
 *.log
+# mô hình nền sống không kèm giấy phép: chỉ đóng gói cho nội bộ, không đưa lên kho mã công khai (xem assets/live/mo-hinh/NOTICE.md)
+assets/live/mo-hinh/*.js
+!assets/live/mo-hinh/xuong.js
