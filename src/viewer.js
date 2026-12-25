@@ -1063,6 +1063,8 @@
       t.rsT = setTimeout(() => { if (t.previewWv && !same) { try { t.previewWv.reloadIgnoringCache(); } catch {} } else loadFile(t, true); }, 250);
     }
   }
+  // session đầu tiên được mở khi trang còn đang nạp (trước tệp này) → gắn khung vào đúng session đó, không thì Preview không tự mở
+  window.addEventListener('load', () => { const c = S() && S().active; if (c) useSession(c.key); });
   CG.viewer = { panel, autoShow, rsTouched, toggle, setOpen, openFile, openPath, openUrl, quickOpen, handleLink, lightbox, isLocalHost, useSession, fresh, hasFile, get state() { return V; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
 })();

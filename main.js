@@ -222,8 +222,9 @@ function larkRule() {
 }
 // Hộp kết thúc lượt: Claude ghi bước tiếp theo vào một dòng ẩn cuối câu trả lời → GUI hiện thành nút (dòng đó bị ẩn)
 const NEXT_RULE = 'END-OF-TURN NEXT STEPS (Claude GUI): when a turn changed files or ran commands, end your final message with exactly one hidden line: <!-- cg-next: <step 1> | <step 2> | <step 3> --> — 2 or 3 short, concrete next steps the user most likely wants, each written as the message the user would send you (in the user\'s language, at most 10 words, no numbering). Claude GUI hides that line and shows the steps as buttons. Omit the line for turns that only answered questions or when nothing sensible follows.';
+const PVCTL_RULE = 'To check web UI work yourself, use the claude-gui MCP tools preview_open, preview_read, preview_act and preview_screenshot: they open local pages (localhost or HTML files of this session) in a real browser page inside Claude GUI that the user can watch. Prefer them over asking the user to look, over Playwright, and over headless Chrome.';
 function systemPromptExtra() {
-  return [settings.turnBox !== false ? NEXT_RULE : '', settings.replyVietnamese ? 'IMPORTANT: Always write every reply to the user in Vietnamese, even when the task, files, docs or tool output are in English; keep only code, commands and technical terms as-is. Luôn trả lời người dùng bằng tiếng Việt (trừ code, lệnh và thuật ngữ kỹ thuật), kể cả khi tài liệu, kết quả công cụ hay nội dung đang làm bằng tiếng Anh.' : '', settings.midTurnContinue !== false ? MID_RULE : '', settings.autoPreview !== false ? PREVIEW_RULE : '', larkRule(), settings.appendSystemPrompt || '']
+  return [settings.turnBox !== false ? NEXT_RULE : '', settings.replyVietnamese ? 'IMPORTANT: Always write every reply to the user in Vietnamese, even when the task, files, docs or tool output are in English; keep only code, commands and technical terms as-is. Luôn trả lời người dùng bằng tiếng Việt (trừ code, lệnh và thuật ngữ kỹ thuật), kể cả khi tài liệu, kết quả công cụ hay nội dung đang làm bằng tiếng Anh.' : '', settings.midTurnContinue !== false ? MID_RULE : '', settings.autoPreview !== false ? PREVIEW_RULE : '', settings.previewCtl !== 'off' ? PVCTL_RULE : '', larkRule(), settings.appendSystemPrompt || '']
     .filter((s) => s.trim()).join('\n');
 }
 
@@ -373,11 +374,34 @@ const XS_TOOLS = [
         task: { type: 'string', description: 'Task id' }, until: { type: 'string', description: 'pause_until: id of the task to wait for' }, tasks: { type: 'array', items: { type: 'string' }, description: 'sequential: ids in the order to run' },
         note: { type: 'string', description: 'Message for the task / reason / what to replan' }, prompt: { type: 'string', description: 'rewrite: complete new prompt' }, acceptance: { type: 'string', description: 'rewrite: new acceptance criteria' } } } } } } },
 ];
+// ---- Claude tự thao tác trang web đang làm (pv-main.js)
+const PV_RO = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
+XS_TOOLS.push(
+  { name: 'preview_open', annotations: PV_RO, description: 'Open a local web page in a real browser page inside Claude GUI (the user can watch it live) and return its content as text: every interactive element has a ref such as [e12]. Only localhost URLs and files of the session folder work. Start the dev server yourself first.',
+    inputSchema: { type: 'object', properties: { url: { type: 'string', description: 'http://localhost:3000/path, or just a port' }, path: { type: 'string', description: 'HTML file instead of url (absolute or relative to the session folder)' }, width: { type: 'number', description: 'Viewport, default 1280' }, height: { type: 'number', description: 'Default 800' }, mobile: { type: 'boolean', description: 'Phone emulation (touch, 390x844 unless width/height given)' }, theme: { type: 'string', enum: ['light', 'dark'], description: 'prefers-color-scheme' }, screenshot: { type: 'boolean', description: 'Also return a screenshot' } } } },
+  { name: 'preview_read', annotations: PV_RO, description: 'Read the open preview page as text (cheaper than a screenshot; use it to find refs and check content), or its console messages or network requests.',
+    inputSchema: { type: 'object', properties: { what: { type: 'string', enum: ['page', 'console', 'network'], description: 'Default page' }, selector: { type: 'string', description: 'page: only this part (CSS selector or a ref)' }, match: { type: 'string', description: 'network: only URLs containing this text; also returns the last request/response bodies' } } } },
+  { name: 'preview_act', annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }, description: 'Use the open preview page like a user: real mouse and keyboard events. Give several actions in one call when you know the steps. Stops at the first failure and reports it, new console errors and dialogs. Target elements by ref from preview_read, by CSS selector, or by visible text.',
+    inputSchema: { type: 'object', required: ['actions'], properties: {
+      actions: { type: 'array', minItems: 1, maxItems: 30, items: { type: 'object', required: ['do'], properties: {
+        do: { type: 'string', enum: ['click', 'double_click', 'right_click', 'hover', 'type', 'press', 'select', 'scroll', 'drag', 'wait', 'back', 'forward', 'reload', 'resize', 'eval'] },
+        ref: { type: 'string', description: 'e12' }, selector: { type: 'string' },
+        text: { type: 'string', description: 'type: the text to enter (replaces the field content). click/hover/scroll/wait: visible text of the element' },
+        label: { type: 'string', description: 'type/select: find the field by its label or placeholder' }, enter: { type: 'boolean', description: 'type: press Enter afterwards' }, append: { type: 'boolean', description: 'type: keep the current content' },
+        key: { type: 'string', description: 'press: Enter, Escape, Tab, ArrowDown, Ctrl+A…' }, value: { type: 'string', description: 'select: option text or value' },
+        x: { type: 'number' }, y: { type: 'number', description: 'Viewport coordinates instead of an element (canvas, games)' }, dy: { type: 'number', description: 'scroll: pixels, negative = up' }, to: { type: 'string', description: 'drag: ref to drop on' }, to_x: { type: 'number' }, to_y: { type: 'number' },
+        ms: { type: 'number', description: 'wait: how long, or the timeout when waiting for text/selector' }, gone: { type: 'boolean', description: 'wait: until it disappears' },
+        width: { type: 'number' }, height: { type: 'number' }, mobile: { type: 'boolean' }, theme: { type: 'string', enum: ['light', 'dark'] }, js: { type: 'string', description: 'eval: JavaScript run in the page; the value is returned' },
+        dialog: { type: 'string', enum: ['accept', 'dismiss'], description: 'How to answer a confirm()/prompt() this action opens (default dismiss)' } } } },
+      then: { type: 'string', enum: ['read', 'screenshot'], description: 'Also return the page afterwards' } } } },
+  { name: 'preview_screenshot', annotations: PV_RO, description: 'Screenshot of the open preview page (what the user would see). Use it to judge layout and looks.',
+    inputSchema: { type: 'object', properties: { selector: { type: 'string', description: 'Only this element' }, ref: { type: 'string' }, full_page: { type: 'boolean' } } } });
+const XS_PV = ['preview_open', 'preview_read', 'preview_act', 'preview_screenshot'];
 const XS_PROJ = ['read_board', 'post_note', 'request_pause', 'resume_task', 'wait_for', 'run_check'];
 const XS_CROSS = ['list_sessions', 'read_session', 'send_to_session', 'search_sessions'];
 const XS_SPAWN = ['start_session'];
 const SUGGEST_RULE = 'While working, if you notice a real problem OUTSIDE the scope of the current task (a bug, security hole, broken behaviour, risky code) that you verified by reading the code, do not fix it in this session and do not only mention it in passing: call the `suggest_task` tool of the claude-gui MCP server (several tasks can go in one call) with a thorough reason, exact evidence (file, line, code excerpt), impact, why it is out of scope, the fix direction, a self-contained prompt for a fresh session and a git branch name. Then continue the current task. Do not suggest style nits or things you have not verified. If a suggestion becomes stale, call `withdraw_task`.';
-function xsTools(key) { return XS_TOOLS.filter((t) => (XS.arb.has(key) ? t.name === 'arbiter_decide' : t.name === 'arbiter_decide' ? false : t.name === 'submit_plan' ? settings.guiSkills !== false : XS_PROJ.includes(t.name) ? XS.proj.has(key) : XS_CROSS.includes(t.name) ? settings.crossSession !== false : XS_SPAWN.includes(t.name) ? settings.spawnSessions !== false && !XS.proj.has(key) : settings.suggestTasks !== false)); }
+function xsTools(key) { return XS_TOOLS.filter((t) => (XS.arb.has(key) ? t.name === 'arbiter_decide' : t.name === 'arbiter_decide' ? false : XS_PV.includes(t.name) ? settings.previewCtl !== 'off' : t.name === 'submit_plan' ? settings.guiSkills !== false : XS_PROJ.includes(t.name) ? XS.proj.has(key) : XS_CROSS.includes(t.name) ? settings.crossSession !== false : XS_SPAWN.includes(t.name) ? settings.spawnSessions !== false && !XS.proj.has(key) : settings.suggestTasks !== false)); }
 function checkSuggest(a) {
   const tasks = Array.isArray(a && a.tasks) ? a.tasks : [];
   if (!tasks.length) return 'tasks is empty';
@@ -449,6 +473,11 @@ async function xsCall(key, name, a) {
     const r = await xsAsk('start', { key, sessions: list.slice(0, 10) }, 15 * 60e3);
     return r.error ? { error: r.error } : r.text;
   }
+  if (XS_PV.includes(name)) {
+    if (settings.previewCtl === 'off') return { error: 'The user turned off page control in Settings.' };
+    if (!PV || XS.arb.has(key)) return { error: 'Not available in this session.' };
+    return PV.call(key, name, a);
+  }
   if (XS_CROSS.includes(name) && settings.crossSession === false) return { error: 'The user turned off cross-session tools.' };
   if (name === 'list_sessions') {
     const r = await xsAsk('list', { key, limit: a.limit });
@@ -496,6 +525,7 @@ function xsStart() {
           if (q.method === 'tools/call') {
             slow();
             const t = await xsCall(m[2], q.params && q.params.name, q.params && q.params.arguments);
+            if (t && Array.isArray(t.content)) return { jsonrpc: '2.0', id: q.id, result: { content: t.content, ...(t.isError ? { isError: true } : {}) } };
             const err = t && typeof t === 'object' && t.error;
             return { jsonrpc: '2.0', id: q.id, result: { content: [{ type: 'text', text: String(err || t) }], ...(err ? { isError: true } : {}) } };
           }
@@ -516,7 +546,7 @@ function xsStart() {
   XS.server.listen(0, '127.0.0.1', () => { XS.port = XS.server.address().port; });
 }
 function xsConfig(key, proj) {
-  if (!XS.port || (!proj && settings.guiSkills === false && settings.crossSession === false && settings.suggestTasks === false && settings.spawnSessions === false)) return '';
+  if (!XS.port || (!proj && settings.guiSkills === false && settings.crossSession === false && settings.suggestTasks === false && settings.spawnSessions === false && settings.previewCtl === 'off')) return '';
   const d = path.join(app.getPath('userData'), 'xs'); fs.mkdirSync(d, { recursive: true });
   const f = path.join(d, String(key).replace(/[^\w-]/g, '') + '.json');
   fs.writeFileSync(f, JSON.stringify({ mcpServers: { 'claude-gui': { type: 'http', url: `http://127.0.0.1:${XS.port}/mcp/${XS.token}/${key}` } } }), 'utf8');
@@ -916,7 +946,7 @@ function startSession(key, o) {
   const xsf = !o.lean && !o.mcpServers ? xsConfig(key, !!o.projTask || !!o.arbiter) : '';
   // run_check chạy lệnh tuỳ ý → chỉ cho phép trước khi session vốn đã Bypass permissions; chế độ khác vẫn hỏi như lệnh Bash
   if (xsf && o.arbiter && cliHas('--strict-mcp-config')) args.push('--strict-mcp-config'); // Arbiter chỉ đọc: không nạp MCP của người dùng (có thể có công cụ ghi)
-  if (xsf) { args.push('--mcp-config', xsf); allow.push(...XS_ALLOW.filter((t) => o.permissionMode === 'bypassPermissions' || !/__run_check$/.test(t))); }
+  if (xsf) { args.push('--mcp-config', xsf); allow.push(...XS_ALLOW.filter((t) => o.permissionMode === 'bypassPermissions' || !/__(run_check|preview_act)$/.test(t) || (/__preview_act$/.test(t) && ['acceptEdits', 'auto'].includes(o.permissionMode)))); }
   if (allow.length) args.push('--allowedTools', allow.join(','));
   // Sổ tài liệu (o.lean): phiên tra cứu gọn cho rẻ — chỉ công cụ đọc (--tools), chỉ nạp MCP cần dùng
   // (--strict-mcp-config), bỏ các tool MCP dạng ghi (--disallowedTools), system prompt riêng, không plugin/gợi ý
@@ -947,7 +977,7 @@ function startSession(key, o) {
 
   const proc = spawnCli(args, o.cwd, extraEnv);
   // nhớ chỉ dẫn hệ thống lúc khởi động: đổi cài đặt (vd. bật Lark, thêm danh bạ) → lượt sau khởi động lại để Claude biết
-  const entry = { proc, cwd: o.cwd, sp: o.systemPrompt ? null : systemPromptExtra(), mods: MODS ? MODS.rev() : 0 };
+  const entry = { proc, cwd: o.cwd, dirs: o.addDirs || [], sp: o.systemPrompt ? null : systemPromptExtra(), mods: MODS ? MODS.rev() : 0 };
   procs.set(key, entry);
 
   lineReader(proc.stdout, (line) => {
@@ -3929,6 +3959,7 @@ function relaunchApp() {
 const busyKeys = new Set();
 let MODS = null; // ổ cắm mod (src/mods-main.js)
 let FIND = null; // tìm trong nội dung chat (src/search-main.js)
+let PV = null; // Claude tự thao tác trang web đang làm (src/pv-main.js)
 function registerIpc() {
   MODS = require('./src/mods-main.js')({ ipcMain, app, net, dialog, getWin: () => win, run, runCli, getSettings: () => settings, patchSettings: (p) => { settings = { ...settings, ...p }; saveSettings(); } });
   ipcMain.handle('settings:get', () => settings);
@@ -4068,6 +4099,12 @@ function registerIpc() {
   ipcMain.handle('sessions:load', (_e, id, cwd) => loadSession(id, cwd));
   ipcMain.handle('sessions:tail', (_e, id, cwd) => loadSessionTail(id, cwd));
   // tìm trong nội dung mọi session
+  PV = require('./src/pv-main.js')({ BrowserWindow, app, send, settings: () => settings, previewUrl, home: os.homedir(), ownPorts: () => [XS.port, lanPort(), rsPort()].filter(Boolean),
+    dirsOf: (key) => { const e = procs.get(key) || {}; return [e.cwd, ...(e.dirs || []), ...(settings.addDirs || []), ...(settings.trustedPreviewDirs || [])].filter(Boolean); } });
+  ipcMain.handle('pv:watch', (_e, key, on) => PV.watch(key, !!on));
+  ipcMain.handle('pv:halt', (_e, key, on) => PV.halt(key, !!on));
+  ipcMain.handle('pv:state', (_e, key) => PV.state(key));
+  ipcMain.handle('pv:close', (_e, key) => { PV.close(key); return true; });
   FIND = require('./src/search-main.js')({ dbFile: path.join(app.getPath('userData'), 'search.db'), root: projectsDir, enabled: () => settings.searchContent !== false });
   FIND.start();
   ipcMain.handle('search:find', (_e, q, limit, per) => FIND.search(q, limit, per));
@@ -4364,7 +4401,7 @@ function createWindow() {
   });
   win.on('focus', () => win.flashFrame(false));
   for (const ev of ['minimize', 'restore', 'hide', 'show', 'focus', 'blur']) win.on(ev, () => setTimeout(petUpdate, ev === 'minimize' ? 350 : ev === 'blur' ? 200 : 0));
-  win.on('closed', () => { if (pet && !pet.isDestroyed()) pet.destroy(); pet = null; });
+  win.on('closed', () => { if (pet && !pet.isDestroyed()) pet.destroy(); pet = null; if (PV) PV.closeAll(); });
   // Chỉ bật khi chạy từ mã nguồn (hoặc bản build thử nghiệm có cờ guiTestHarness trong package.json)
   if ((!app.isPackaged || require('./package.json').guiTestHarness) && process.env.CLAUDE_GUI_SCRIPT) runTestScript(process.env.CLAUDE_GUI_SCRIPT);
 
