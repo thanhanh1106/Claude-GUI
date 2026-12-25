@@ -2791,28 +2791,34 @@ function updateSources() {
 }
 let lastUpdateSrc = '';
 async function checkUpdateSrc(src) {
-  let latest, url, notes = '';
+  let j, url;
   if (/^[\w.-]+\/[\w.-]+$/.test(src) && !fs.existsSync(src)) {
-    const j = await fetchJson(`https://api.github.com/repos/${src}/releases/latest`, 15000);
-    latest = String(j.tag_name || '').replace(/^v/, '');
-    const asset = (j.assets || []).find((a) => /portable.*\.exe$/i.test(a.name)) || (j.assets || []).find((a) => /\.exe$/i.test(a.name));
+    const rel = await fetchJson(`https://api.github.com/repos/${src}/releases/latest`, 15000);
+    const find = (n) => (rel.assets || []).find((a) => a.name === n);
+    const lj = find('latest.json');
+    if (!lj) throw new Error('Bản phát hành trên GitHub thiếu latest.json (có chữ ký)');
+    j = await fetchJson(lj.browser_download_url, 15000);
+    const asset = find(String(j.file));
     url = asset && asset.browser_download_url;
-    notes = j.body || '';
   } else if (/^https?:\/\//i.test(src)) {
     const base = src.endsWith('.json') ? src : src.replace(/\/?$/, '/') + 'latest.json';
-    const j = await fetchJson(base, 5000);
-    latest = j.version; notes = j.notes || '';
-    url = new URL(j.file, base).toString();
+    j = await fetchJson(base, 5000);
+    url = new URL(encodeURIComponent(String(j.file)), base).toString();
   } else {
     // Thư mục chia sẻ \máy\share thường bắt nhập tài khoản trên máy khác → không đọc được thì thử nguồn kế
-    const j = readJson(path.join(src, 'latest.json'));
-    if (!j) throw new Error('Không đọc được latest.json trong ' + src);
-    latest = j.version; notes = j.notes || '';
-    url = path.join(src, j.file);
+    try { j = readJson(path.join(src, 'latest.json')); } catch { throw new Error('Không đọc được latest.json trong ' + src); }
+    url = path.join(src, path.basename(String(j.file)));
   }
-  if (!latest) throw new Error('Nguồn không có thông tin phiên bản');
-  return { latest, url, notes };
+  // Chỉ nhận bản có chữ ký của người phát hành. Trước 2.1.0 máy nào trong mạng LAN trả lời cổng 8765 cũng được tin.
+  const bad = UPD.check(j, require('./package.json').updateKeys);
+  if (bad) throw new Error(bad);
+  if (!url) throw new Error('Nguồn thiếu tệp ' + j.file);
+  // giữ bản tin đã kiểm ở main: lúc cài chỉ dùng bản này, không dùng dữ liệu giao diện gửi ngược lại
+  updOk.set(String(j.version), { j, url });
+  return { latest: String(j.version), url, notes: String(j.notes || ''), signed: true };
 }
+const UPD = require('./src/update-sign.js');
+const updOk = new Map(); // phiên bản → { j: latest.json đã kiểm chữ ký, url }
 async function guiUpdateCheck() {
   const current = app.getVersion();
   const { list, own } = updateSources();
@@ -2853,7 +2859,7 @@ function scanLanUpdate() {
     const worker = async () => {
       while (!hit && k < hosts.length) {
         const h = hosts[k++];
-        try { const j = await fetchJson(h + '/latest.json', 900); if (j && j.version && /^ClaudeGUI-.*\.exe$/i.test(j.file || '')) hit = hit || h; } catch {}
+        try { const j = await fetchJson(h + '/latest.json', 900); if (!UPD.check(j, require('./package.json').updateKeys)) hit = hit || h; } catch {} // máy lạ không có chữ ký đúng → bỏ qua, dò tiếp
       }
     };
     await Promise.all(Array.from({ length: 48 }, worker));
@@ -2865,37 +2871,89 @@ function scanLanUpdate() {
 
 let guiUpdateLater = null; // bấm "Tự cập nhật khi xong": chờ hết tác vụ đang chạy rồi tự cập nhật
 async function guiUpdateInstall(info, opts = {}) {
-  if (!info || info.error || !info.url) throw new Error((info && info.error) || 'Không tìm thấy tệp cập nhật trong nguồn cập nhật.');
+  if (!info || info.error || !info.latest) throw new Error((info && info.error) || 'Không tìm thấy tệp cập nhật trong nguồn cập nhật.');
   if (!verGt(info.latest, app.getVersion())) throw new Error('Bạn đang dùng phiên bản mới nhất.');
   if (opts.later) { guiUpdateLater = info; guiUpdateIdle(); return { later: true }; }
   // còn tác vụ đang chạy → để renderer hỏi (dừng luôn / đợi xong); lịch chờ chạy đã lưu sẵn, mở lại app là chạy tiếp
   if (busyKeys.size && !opts.force) return { busy: busyKeys.size };
+  const v = updOk.get(String(info.latest));
+  if (!v) throw new Error('Bản này chưa được kiểm chữ ký — bấm "Kiểm tra ngay" rồi thử lại.');
+  const { j, url } = v;
   // Bản portable: ghi đè đúng tệp exe đang dùng. Bản giải nén (zip thư mục): đặt exe portable mới cạnh app rồi mở nó.
-  const target = process.env.PORTABLE_EXECUTABLE_FILE || path.join(path.dirname(process.execPath), `ClaudeGUI-${info.latest}-portable.exe`);
-  if (!/^https?:\/\//i.test(info.url) && !fs.existsSync(info.url)) throw new Error('Không tìm thấy tệp cập nhật: ' + info.url);
-  const tmp = path.join(os.tmpdir(), `ClaudeGUI-update-${info.latest}.exe`);
-  if (/^https?:\/\//i.test(info.url)) {
-    const res = await net.fetch(info.url, { headers: { 'User-Agent': 'ClaudeGUI' } });
+  const target = process.env.PORTABLE_EXECUTABLE_FILE || path.join(path.dirname(process.execPath), `ClaudeGUI-${j.version}-portable.exe`);
+  const remote = /^https?:\/\//i.test(url);
+  if (!remote && !fs.existsSync(url)) throw new Error('Không tìm thấy tệp cập nhật: ' + url);
+  const tmp = path.join(updDir(), 'moi.exe');
+  if (remote) {
+    const res = await net.fetch(url, { headers: { 'User-Agent': 'ClaudeGUI' } });
     if (!res.ok) throw new Error(`Tải bản cập nhật thất bại: HTTP ${res.status}`);
-    fs.writeFileSync(tmp, Buffer.from(await res.arrayBuffer()));
-  } else fs.copyFileSync(info.url, tmp);
-  if (fs.statSync(tmp).size < 1024 * 1024) throw new Error('Tệp cập nhật không hợp lệ (quá nhỏ).');
+    await require('stream/promises').pipeline(require('stream').Readable.fromWeb(res.body), fs.createWriteStream(tmp));
+  } else fs.copyFileSync(url, tmp);
+  const bad = await UPD.checkFile(tmp, j);
+  if (bad) { try { fs.unlinkSync(tmp); } catch {} throw new Error(bad); }
+  await swapExe(tmp, target, String(j.version));
+  return true;
+}
+// ---- thay tệp exe đang chạy, giữ bản cũ để quay lại ----
+function updDir() { const d = path.join(app.getPath('userData'), 'update'); fs.mkdirSync(d, { recursive: true }); return d; }
+const updPrevInfo = () => { try { const j = readJson(path.join(updDir(), 'cu.json')); return fs.existsSync(path.join(updDir(), 'cu.exe')) && j.version ? j : null; } catch { return null; } };
+// Bản mới mở được giao diện → ghi dấu để script cập nhật biết là ổn (không thấy dấu sau 3 phút thì nó tự lắp lại bản cũ)
+function updBooted() {
+  try { fs.writeFileSync(path.join(updDir(), 'mo-duoc-' + app.getVersion()), String(Date.now())); } catch {}
+  try {
+    const f = path.join(updDir(), 'tu-quay-lai.json');
+    if (fs.existsSync(f)) { const j = readJson(f); fs.unlinkSync(f); setTimeout(() => send('update:rolled', j), 4000); }
+  } catch {}
+}
+async function updRollback() {
+  const p = updPrevInfo();
+  if (!p) throw new Error('Không còn bản trước để quay lại.');
+  if (!process.env.PORTABLE_EXECUTABLE_FILE) throw new Error('Chỉ quay lại được khi chạy bản portable.');
+  const h = await UPD.hashFile(path.join(updDir(), 'cu.exe'));
+  if (h.sha256 !== p.sha256) throw new Error('Tệp bản trước đã bị thay đổi — không dùng.');
+  const tmp = path.join(updDir(), 'moi.exe');
+  fs.copyFileSync(path.join(updDir(), 'cu.exe'), tmp);
+  await swapExe(tmp, process.env.PORTABLE_EXECUTABLE_FILE, p.version, true);
+  return true;
+}
+async function swapExe(tmp, target, version, back) {
+  const dir = updDir(), prev = path.join(dir, 'cu.exe'), mark = path.join(dir, 'mo-duoc-' + version);
+  const keep = !back && fs.existsSync(target);
+  if (keep) {
+    fs.copyFileSync(target, prev);
+    fs.writeFileSync(path.join(dir, 'cu.json'), JSON.stringify({ version: app.getVersion(), sha256: (await UPD.hashFile(prev)).sha256, t: Date.now() }));
+  }
+  try { fs.unlinkSync(mark); } catch {}
   // Chờ app thoát hẳn (theo PID) rồi chép đè exe và mở bản mới. Chạy bằng PowerShell ẩn: mọi bước chờ / chép nằm trong
   // cùng một tiến trình nên không bật cửa sổ console nào (bản cũ dùng .cmd + `timeout` → mỗi giây nháy một cửa sổ cmd).
   // App không thoát được thì bỏ cập nhật, không mở thêm bản nào.
+  // Bản mới không mở nổi giao diện trong 3 phút (như 1.24.4 đóng gói hỏng) → tắt nó, lắp lại bản cũ, mở bản cũ và báo.
   // Khởi chạy: PowerShell 5.1 chạy "detached" (không có console) thoát ngay không làm gì, nên dùng một PowerShell trung gian
   // gọi Start-Process -WindowStyle Hidden (có console riêng nhưng ẩn, sống tiếp sau khi app thoát); đợi nó xong rồi mới thoát app.
   const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
-  const script = path.join(os.tmpdir(), 'ClaudeGUI-update.ps1');
+  const script = path.join(dir, 'cap-nhat.ps1');
   fs.writeFileSync(script, '\ufeff' + [
     "$ErrorActionPreference = 'SilentlyContinue'",
-    `$tmp = ${q(tmp)}; $target = ${q(target)}`,
+    `$tmp = ${q(tmp)}; $target = ${q(target)}; $prev = ${q(prev)}; $mark = ${q(mark)}`,
     `for ($i = 0; $i -lt 240; $i++) { if (-not (Get-Process -Id ${process.pid} -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Milliseconds 500 }`,
     `if (Get-Process -Id ${process.pid} -ErrorAction SilentlyContinue) { Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force; exit }`,
-    '$ok = $false',
-    'for ($i = 0; $i -lt 120; $i++) { try { Copy-Item -LiteralPath $tmp -Destination $target -Force -ErrorAction Stop; $ok = $true; break } catch { Start-Sleep -Milliseconds 500 } }',
+    'function Set-Exe($from) { for ($i = 0; $i -lt 120; $i++) { try { Copy-Item -LiteralPath $from -Destination $target -Force -ErrorAction Stop; return $true } catch { Start-Sleep -Milliseconds 500 } }; return $false }',
+    '$ok = Set-Exe $tmp',
     'if ($ok) { Remove-Item -LiteralPath $tmp -Force }',
-    'Start-Process -FilePath $target',
+    '$p = Start-Process -FilePath $target -PassThru',
+    ...(keep ? [
+      'if ($ok) {',
+      '  for ($i = 0; $i -lt 360; $i++) { if (Test-Path -LiteralPath $mark) { break }; Start-Sleep -Milliseconds 500 }',
+      '  if (-not (Test-Path -LiteralPath $mark)) {',
+      '    if ($p) { & taskkill.exe /PID $p.Id /T /F | Out-Null }',
+      '    Start-Sleep -Seconds 2',
+      '    if (Set-Exe $prev) {',
+      `      [IO.File]::WriteAllText(${q(path.join(dir, 'tu-quay-lai.json'))}, ${q(JSON.stringify({ bad: version, back: app.getVersion() }))})`,
+      '      Start-Process -FilePath $target',
+      '    }',
+      '  }',
+      '}',
+    ] : []),
     'Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force',
   ].join('\r\n'));
   const launch = `Start-Process -FilePath powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',${q('"' + script + '"')}`;
@@ -2909,7 +2967,6 @@ async function guiUpdateInstall(info, opts = {}) {
   guiUpdateLater = null;
   app.__forceQuit = true;
   setTimeout(() => app.quit(), 200);
-  return true;
 }
 function guiUpdateIdle() {
   if (!guiUpdateLater || busyKeys.size) return;
@@ -4164,6 +4221,9 @@ function registerIpc() {
   ipcMain.handle('update:cliInfo', () => cliUpdateInfo());
   ipcMain.handle('update:cliRun', () => runCliUpdate());
   ipcMain.handle('update:guiCheck', () => guiUpdateCheck());
+  ipcMain.handle('update:prev', () => (process.env.PORTABLE_EXECUTABLE_FILE ? updPrevInfo() : null));
+  ipcMain.handle('update:rollback', () => updRollback());
+  ipcMain.on('app:ready', updBooted);
   ipcMain.handle('update:guiInstall', (_e, info, opts) => guiUpdateInstall(info, opts || {}));
 
   ipcMain.handle('claude:settings', () => readClaudeSettings());

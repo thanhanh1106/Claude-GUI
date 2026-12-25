@@ -43,12 +43,24 @@ const pi = args.indexOf('--publish');
 const publishTo = pi >= 0 ? args[pi + 1] : null;
 // npm trên Windows chạy script qua cmd.exe và có thể chèn dấu ^ (ký tự thoát của cmd) vào ghi chú → bỏ đi
 const notes = args.filter((_a, i) => pi < 0 || (i !== pi && i !== pi + 1)).join(' ').replace(/\^(.?)/g, '$1').trim();
-const latest = { version: pkg.version, file, notes, date: new Date().toISOString() };
-fs.writeFileSync(path.join(dist, 'latest.json'), JSON.stringify(latest, null, 2));
-console.log('Đã tạo dist/latest.json:', latest);
-if (publishTo) {
-  fs.mkdirSync(publishTo, { recursive: true });
-  fs.copyFileSync(path.join(dist, file), path.join(publishTo, file));
-  fs.copyFileSync(path.join(dist, 'latest.json'), path.join(publishTo, 'latest.json'));
-  console.log('Đã phát hành tới', publishTo);
-}
+// Ký bằng khoá riêng của người phát hành (tạo một lần: node scripts/make-update-key.js). Từ 2.1.0 app từ chối bản không có chữ ký đúng.
+const upd = require(path.join(root, 'src', 'update-sign.js'));
+const keyFile = process.env.CLAUDE_GUI_UPDATE_KEY || path.join(require('os').homedir(), '.claude-gui-release', 'update-key.pem');
+(async () => {
+  if (!fs.existsSync(keyFile)) { console.error(`Không thấy khoá ký ${keyFile} — chép khoá từ bản sao lưu vào đó. KHÔNG tạo khoá mới: các máy đang dùng app chỉ nhận chữ ký của khoá cũ.`); process.exit(1); }
+  const latest = { version: pkg.version, file, notes, date: new Date().toISOString(), ...(await upd.hashFile(path.join(dist, file))) };
+  latest.sig = upd.sign(latest, fs.readFileSync(keyFile, 'utf8'));
+  const bad = upd.check(latest, pkg.updateKeys);
+  if (bad) { console.error('Tự kiểm chữ ký thất bại: ' + bad + ' (khoá riêng không khớp updateKeys trong package.json?)'); process.exit(1); }
+  fs.writeFileSync(path.join(dist, 'latest.json'), JSON.stringify(latest, null, 2));
+  console.log('Đã tạo dist/latest.json (đã ký):', latest);
+  if (publishTo) {
+    fs.mkdirSync(publishTo, { recursive: true });
+    fs.copyFileSync(path.join(dist, file), path.join(publishTo, file));
+    // chép xong exe mới đổi latest.json: máy khác không bao giờ thấy bản tin trỏ tới tệp chưa chép xong
+    const e2 = await upd.checkFile(path.join(publishTo, file), latest);
+    if (e2) { console.error('Tệp trong thư mục phát hành bị hỏng khi chép: ' + e2); process.exit(1); }
+    fs.copyFileSync(path.join(dist, 'latest.json'), path.join(publishTo, 'latest.json'));
+    console.log('Đã phát hành tới', publishTo);
+  }
+})().catch((e) => { console.error(e); process.exit(1); });

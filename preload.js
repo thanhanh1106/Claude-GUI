@@ -204,6 +204,10 @@ contextBridge.exposeInMainWorld('api', {
   onUpdateLog: on('update:log'),
   guiUpdateCheck: inv('update:guiCheck'),
   guiUpdateInstall: inv('update:guiInstall'),
+  guiPrev: inv('update:prev'),
+  guiRollback: inv('update:rollback'),
+  appReady: () => ipcRenderer.send('app:ready'),
+  onUpdateRolled: on('update:rolled'),
 
   claudeSettings: inv('claude:settings'),
   writePermissions: inv('claude:writePermissions'),

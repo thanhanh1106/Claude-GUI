@@ -1,7 +1,7 @@
 {
   "name": "claude-gui",
   "productName": "Claude GUI",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Giao diện desktop thân thiện cho Claude Code — mọi thao tác đều đi qua Claude CLI",
   "main": "main.js",
   "author": "sabodev001",
@@ -13,6 +13,9 @@
     "http://192.168.1.18:8765",
     "http://192.168.1.66:8765",
     "http://192.168.1.35:8765"
+  ],
+  "updateKeys": [
+    "MCowBQYDK2VwAyEAqqxu4HMWIbV1hCUrLeRnJ7EbDL6KYtV4Qf6W3og2f1U="
   ],
   "private": true,
   "scripts": {

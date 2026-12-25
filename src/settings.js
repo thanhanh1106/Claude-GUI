@@ -639,11 +639,23 @@
           if (r && r.busy) { await api.guiUpdateInstall(gui, { later: true }); toast(`Có session vừa chạy — sẽ tự cập nhật lên ${gui.latest} khi xong.`); }
         } catch (e) { toast(e.message, true); }
       }, 'primary') : null;
+      const prevRow = h('div', { class: 'hidden' });
+      if (api.guiPrev) api.guiPrev().then((p) => {
+        if (!p) return;
+        prevRow.classList.remove('hidden');
+        prevRow.append(row('Bản trước', `Còn giữ bản ${p.version} (thay ngày ${new Date(p.t).toLocaleDateString('vi-VN')}). Bản đang dùng có lỗi thì quay lại được, cài đặt và session giữ nguyên.`, btn('Quay lại bản ' + p.version, async () => {
+          const n = [...S().convs.values()].filter((c) => c.busy).length;
+          if (!(await confirmDialog(`Quay lại bản ${p.version}?`, `${n ? `${n} session đang chạy sẽ bị dừng. ` : ''}App sẽ đóng rồi mở lại bằng bản cũ.`, 'Quay lại'))) return;
+          try { await api.guiRollback(); } catch (e) { toast(e.message, true); }
+        })));
+      }).catch(() => {});
       el.append(
         group('Claude GUI (ứng dụng này)', null,
           row('Phiên bản', S().appInfo && S().appInfo.portable ? 'Bản portable' : S().appInfo && S().appInfo.packaged ? 'Bản đóng gói' : 'Chạy từ mã nguồn', h('span', { class: 'mono', text: (S().appInfo && S().appInfo.version) || '' })),
           row('Trạng thái', guiSrc ? h('span', {}, guiStatus, h('br'), h('span', { class: 'muted', text: guiSrc })) : guiStatus, h('div', { class: 'row' }, installGui, checkBtn)),
           gui && gui.newer && gui.notes ? h('div', { class: 'pad' }, CG.mdEl(gui.notes)) : null,
+          gui && gui.newer && gui.signed ? h('div', { class: 'pad muted', text: '✓ Đã kiểm chữ ký của người phát hành. Tệp tải về được đối chiếu mã SHA-256 trước khi cài; bản mới không mở được thì tự lắp lại bản đang dùng.' }) : null,
+          prevRow,
           row('Nguồn cập nhật', h('span', {}, 'Để trống = nguồn mặc định của nhóm: thử lần lượt ', h('code', { text: 'http://ADMIN:8765' }), ' (tên máy chủ — không đổi khi đổi mạng), ', h('code', { text: '192.168.1.18' }), ', ', h('code', { text: '192.168.1.66' }), ', ', h('code', { text: '192.168.1.35' }), '. Nguồn bạn đặt không trả lời thì cũng tự thử các nguồn này. Cũng nhận URL chứa latest.json, thư mục chung ', h('code', { text: '\\\\server\\share' }), ' hoặc GitHub ', h('code', { text: 'owner/repo' }), '.'), text(s.updateSource, (v) => set({ updateSource: v.trim() }).then(() => CG.checkUpdates(false)), { mono: true, placeholder: 'để trống = tự dò nguồn của nhóm' }), { stack: true }),
           row('Tự kiểm tra cập nhật', 'Khi mở ứng dụng và mỗi 6 giờ.', toggle(s.autoCheckUpdates, (v) => set({ autoCheckUpdates: v })))),
         group('Claude Code CLI', 'Phiên bản Claude Code mà GUI dùng để chạy mọi yêu cầu.',
