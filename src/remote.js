@@ -819,7 +819,13 @@
     const live = P.tasks.filter((t) => t.st !== 'skip'), done = live.filter((t) => t.st === 'done').length;
     flow.append(h('div', { class: 'ap-trk' }, h('div', { class: 'ap-trk-bar' }, h('i', { style: { width: Math.round((done / (live.length || 1)) * 100) + '%' } })), h('div', { class: 'ap-trk-lbl', text: `${done}/${live.length} task xong` })));
     const hd = P.hold;
-    if (P.pending) {
+    if (P.arbNow) flow.append(h('div', { class: 'ap-alert arb' }, h('h3', {}, h('span', { class: 'spinner' }), ' ⚖ Arbiter đang xem'), h('div', { class: 'who', text: `${P.arbNow.who} — ${P.arbNow.why}` })));
+    for (const q of P.arbAsk || []) flow.append(h('div', { class: 'ap-alert arb' }, h('h3', {}, '⚖ Arbiter đề xuất'), h('div', { class: 'who', text: q.who }), h('blockquote', { text: q.cause }), h('div', { class: 'ap-df' }, q.acts.map((x) => h('div', { class: 'c', text: x }))),
+      h('div', { class: 'ap-row2' }, q.acts.length ? B('Áp dụng', () => act(p, 'arbApply', { id: q.id }, 'Đã áp dụng'), 'primary') : null, B('Bỏ qua', () => act(p, 'arbDrop', { id: q.id }, 'Đã bỏ qua')))));
+    if (P.pending && P.pending.draft) {
+      flow.append(h('div', { class: 'ap-alert pending' }, h('h3', {}, '🗓 Có bản mới, Draft thì đã được sửa tay'), P.pending.change ? h('blockquote', { text: P.pending.change }) : null,
+        h('div', { class: 'ap-row2' }, B('Lấy bản mới', () => act(p, 'apply', null, 'Đã lấy bản mới'), 'primary'), B('Giữ Draft đang có', () => act(p, 'dropPending', null, 'Đã giữ Draft')))));
+    } else if (P.pending) {
       flow.append(h('div', { class: 'ap-alert pending' }, h('h3', {}, '🗓 Revision từ Orchestrator'), P.pending.change ? h('blockquote', { text: P.pending.change }) : null,
         h('div', { class: 'ap-df' }, P.pending.lines.length ? P.pending.lines.map((x) => h('div', { class: x[0] === '+' ? 'p' : x[0] === '~' ? 'c' : 'm', text: x })) : h('div', { class: 'note', text: 'Không có thay đổi task.' })),
         h('div', { class: 'ap-row2' }, B('Áp dụng & chạy tiếp', () => act(p, 'applyRun', null, 'Đã áp dụng & chạy tiếp'), 'primary'), B('Áp dụng, chưa chạy', () => act(p, 'apply', null, 'Đã áp dụng')),
@@ -829,7 +835,7 @@
       const T = (a, label, cls) => B(label, () => act(p, a, { task: hd.task }, label), cls);
       const K = {
         replan: () => [h('h3', {}, '🔁 Task xin replan'), h('div', { class: 'who', text: hd.who }), h('blockquote', { text: hd.reason }), hd.proposal ? h('div', { class: 'note', text: 'Đề xuất của task: ' + hd.proposal }) : null, [B('Nhờ Orchestrator soạn Revision', () => act(p, 'askPlanner', null, 'Đã gửi Orchestrator'), 'primary'), T('taskRetry', 'Bỏ qua, chạy lại task đó'), T('taskSkip', 'Bỏ qua task, chạy tiếp'), openT]],
-        acc: () => [h('h3', {}, '⚠ Task chưa đạt tiêu chí'), h('div', { class: 'who', text: `${hd.who} — Handoff ghi “${hd.acc}”` }), hd.text ? h('pre', { class: 'ap-pre', text: hd.text }) : null, [T('taskDone', 'Coi như xong, chạy tiếp', 'primary'), T('taskRetry', 'Chạy lại bằng session mới'), B('Nhờ Orchestrator sửa Plan', () => act(p, 'askPlanner', null, 'Đã gửi Orchestrator')), openT]],
+        acc: () => [h('h3', {}, '⚠ Task chưa đạt tiêu chí'), h('div', { class: 'who', text: `${hd.who} — Handoff ghi “${hd.acc}”` }), hd.text ? h('pre', { class: 'ap-pre', text: hd.text }) : null, [T('taskDone', 'Coi như xong, chạy tiếp', 'primary'), B('⚖ Nhờ Arbiter xem', () => act(p, 'arbCall', { task: hd.task }, 'Đã gọi Arbiter')), T('taskRetry', 'Chạy lại bằng session mới'), B('Nhờ Orchestrator sửa Plan', () => act(p, 'askPlanner', null, 'Đã gửi Orchestrator')), openT]],
         err: () => [h('h3', {}, '✕ Task gặp lỗi'), h('div', { class: 'who', text: hd.who || hd.text }), [hd.task ? T('taskRetry', 'Chạy lại bằng session mới', 'primary') : B('Chạy tiếp', () => act(p, 'resume', null, 'Đã chạy tiếp'), 'primary'), hd.task ? T('taskSkip', 'Bỏ qua task, chạy tiếp') : null, openT]],
         stopped: () => [h('h3', {}, '⏹ Task bị dừng giữa chừng'), h('div', { class: 'who', text: hd.who }), [hd.sid ? T('taskCont', 'Làm tiếp trong session đó', 'primary') : null, T('taskRetry', 'Chạy lại bằng session mới'), T('taskSkip', 'Bỏ qua task'), openT]],
         cp: () => [h('h3', {}, '⏸ Checkpoint'), h('div', { class: 'who', text: `Xong ${hd.who}. Xem kết quả rồi chạy tiếp.` }), [B('Chạy tiếp', () => act(p, 'resume', null, 'Đã chạy tiếp'), 'primary'), openT]],

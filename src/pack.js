@@ -105,9 +105,13 @@
     const go = async () => {
       const map = {};
       for (const [k, inp] of Object.entries(inputs)) if (inp.value.trim()) map[k] = inp.value.trim();
-      const r = await api.packImport({ file: pk.file, map, overwrite: ow.checked });
-      if (!r.ok) return toast(r.error || 'Không nhập được.', true);
-      const plan = finish(r, pk, map);
+      const D = SC()._D; D.importing = true; // đừng để Autopilot tự nhận plan.json vừa giải nén thành Plan thứ hai
+      let plan;
+      try {
+        const r = await api.packImport({ file: pk.file, map, overwrite: ow.checked });
+        if (!r.ok) return toast(r.error || 'Không nhập được.', true);
+        plan = finish(r, pk, map);
+      } finally { D.importing = false; }
       m.close();
       SC().open(plan.id);
       toast(`Đã nhập “${plan.name}” — xem ghi chú chuyển máy rồi bật / duyệt để chạy.`);
@@ -145,6 +149,7 @@
       const P = p.proj;
       P.plannerSid = '';
       P.hold = null; P.pending = null;
+      P.seen2 = false; P.arbNow = null; P.arbQ = []; P.arbAsk = []; // plan.json vừa giải nén không phải bản mới của Orchestrator
       for (const t of P.tasks) if (t.st === 'run' || t.st === 'pause') { t.st = 'wait'; t.sid = ''; }
       (P.log = P.log || []).push({ t: Date.now(), text: `Nhập từ máy ${pk.from.host} (gói ${basename(pk.file)})` });
       // ghi chú ở đầu context.md — mọi task và phiên điều phối mới đều đọc tệp này trước

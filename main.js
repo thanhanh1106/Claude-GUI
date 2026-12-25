@@ -1029,7 +1029,7 @@ function sessionMeta(file, st) {
     }
     if (!meta.firstPrompt && !meta.customTitle && !meta.aiTitle && !meta.summary && /"type":"user"/.test(head)) { meta.firstPrompt = '(Session mở đầu bằng ảnh)'; meta.userTurns = Math.max(meta.userTurns, 1); }
   } catch {}
-  meta.title = (meta.customTitle || meta.aiTitle || meta.summary || meta.firstPrompt || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+  meta.title = (meta.customTitle || meta.aiTitle || meta.summary || meta.firstPrompt || '').replace(/^\[Claude GUI · \/autopilot\]/, '/autopilot').replace(/<cg-autopilot>[\s\S]*$/, '').replace(/\s+/g, ' ').trim().slice(0, 140);
   metaCache.set(file, { mtime: st.mtimeMs, size: st.size, meta });
   return meta;
 }

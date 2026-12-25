@@ -31,8 +31,12 @@
     { name: 'clear', description: 'Bắt đầu session mới (GUI)', local: true },
     { name: 'new', description: 'Bắt đầu session mới (GUI)', local: true },
     { name: 'btw', description: 'Side question (Ctrl+;): hỏi nhanh về việc đang làm, không chen vào session chính', local: true },
+    { name: 'autopilot', description: 'Lập Plan nhiều task tự chạy: /autopilot <việc cần làm> — để trống thì lập từ điều vừa bàn', local: true },
     { name: 'usage', description: 'Mức sử dụng gói: 5-hour limit, hàng tuần, giờ làm mới, điều gì đang dùng nhiều', local: true },
   ];
+  // /autopilot <việc>: gửi kèm chỉ dẫn cố định cho Claude; trong khung chat chỉ hiện đúng lệnh đã gõ
+  const AP_TAG = '[Claude GUI · /autopilot]';
+  const apShow = (t) => (t.startsWith(AP_TAG) ? ('/autopilot ' + t.slice(AP_TAG.length).replace(/<cg-autopilot>[\s\S]*?<\/cg-autopilot>/, '').replace(/\n{3,}/g, '\n\n').trim()).trim() : '');
   const SUGGESTIONS = [
     ['search', 'Giải thích cấu trúc dự án này'],
     ['bug', 'Tìm lỗi tiềm ẩn trong code'],
@@ -382,7 +386,7 @@
       this.interrupting = true;
       for (const p of [...this.perms.values()]) p.cancel('Đã dừng');
       // Dừng có tóm tắt: lượt đã đụng tới công cụ thì sau khi dừng hỏi Claude tóm tắt phần đã làm / còn dở
-      this.wantSummary = S.settings.stopSummary !== false && !this.summarizing && !this.pendingRedirect && this.turnTools > 0;
+      this.wantSummary = S.settings.stopSummary !== false && !this.summarizing && !this.pendingRedirect && !this.noStopSummary && this.turnTools > 0;
       this.control({ subtype: 'interrupt' });
       clearTimeout(this.intTimer);
       this.intTimer = setTimeout(async () => {
@@ -423,6 +427,7 @@
     // --- events from CLI
     handle(m) {
       if (CG.remote && !this.rs) CG.remote.emit(this, m);
+      this.lastEv = Date.now(); // Autopilot: biết session còn động đậy hay đã treo
       switch (m.type) {
         case 'system': return this.onSystem(m);
         case 'stream_event':
@@ -654,6 +659,7 @@
             if (!hist && !this.replaying && CG.mascot && CG.mascot.onToolResult) CG.mascot.onToolResult(this, card, b);
             if (!hist && !this.replaying && CG.live) CG.live.toolResult(this, card, !!b.is_error);
             if (!hist && !this.replaying && !b.is_error && CG.autopilot) CG.autopilot.onToolResult(this, card);
+            if (!hist && !this.replaying && CG.autopilot && CG.autopilot.onToolDone) CG.autopilot.onToolDone(this, card, b.content, !!b.is_error);
             if (!hist && !this.replaying && this.nb && CG.nb) CG.nb.onToolResult(this, card, b);
           }
         } else if (hist && b.type === 'text') texts.push(b.text);
@@ -662,7 +668,7 @@
       if (hist && (texts.length || imgs.length)) {
         if (texts.length && !imgs.length) return this.historyUserText(texts.join('\n'), m);
         const t0 = texts.join('\n');
-        this.renderUser(midStrip(stripReminders(t0)), imgs, { history: true, mid: t0.startsWith(MID_TAG) || !!m.midTurn });
+        this.renderUser(apShow(t0) || midStrip(stripReminders(t0)), imgs, { history: true, mid: t0.startsWith(MID_TAG) || !!m.midTurn });
       }
     }
     editInfo(name, inp, tur) {
@@ -741,6 +747,7 @@
       if (bash) return this.renderUser('! ' + bash[1], [], { cmd: true, history: true });
       if (/^\[Request interrupted by user/.test(t.trim())) { this.addNote('Đã dừng.'); return; }
       if (t.trim().startsWith(STOP_SUMMARY_TAG)) return this.renderUser(STOP_SUMMARY_LABEL, [], { cmd: true, history: true });
+      if (t.startsWith(AP_TAG)) return this.renderUser(apShow(t), [], { cmd: true, history: true });
       const mid = t.startsWith(MID_TAG) || !!m.midTurn;
       const clean = midStrip(stripReminders(t));
       if (clean) this.renderUser(clean, [], { history: true, mid });
@@ -1092,7 +1099,7 @@
       if (name === 'AskUserQuestion') card = this.questionCard(reqId, r);
       else if (name === 'ExitPlanMode') card = this.planCard(reqId, r);
       else card = this.permCard(reqId, r);
-      card.tool = name;
+      card.tool = name; card.at = Date.now();
       card.raw = { request_id: reqId, request: r };
       this.perms.set(reqId, card);
       const tc = r.tool_use_id && this.tools.get(r.tool_use_id);
@@ -1207,6 +1214,8 @@
       skip.onclick = () => { this.respond(reqId, { behavior: 'deny', message: 'Người dùng bỏ qua câu hỏi.', interrupt: false }); this.finishPerm(reqId, card, 'Đã bỏ qua câu hỏi', false); };
       el.append(h('div', { class: 'perm-actions' }, sendB, skip));
       card.deny = () => skip.click();
+      // Autopilot chạy đêm: không ai trả lời → bỏ qua kèm lời dặn tự quyết
+      card.skipWith = (msg, label) => { this.respond(reqId, { behavior: 'deny', message: msg, interrupt: false }); this.finishPerm(reqId, card, label || 'Đã bỏ qua câu hỏi', false); };
       card.cancel = (label) => { this.respond(reqId, { behavior: 'deny', message: 'Đã hủy', interrupt: true }); this.finishPerm(reqId, card, label || 'Đã hủy', false); };
       card.focus = () => { const f = el.querySelector('.q-opt'); if (f) f.focus(); };
       const q0 = qs[0];
@@ -2222,7 +2231,7 @@
   }
   function allCommands() {
     const local = new Set(LOCAL_COMMANDS.map((c) => c.name));
-    return [...LOCAL_COMMANDS, ...((S.info && S.info.commands) || []).filter((c) => !c.name.startsWith('_') && !local.has(c.name))];
+    return [...LOCAL_COMMANDS.filter((c) => c.name !== 'autopilot' || S.settings.guiSkills !== false), ...((S.info && S.info.commands) || []).filter((c) => !c.name.startsWith('_') && !local.has(c.name))];
   }
   async function getFiles(cwd) {
     const c = S.files.get(cwd);
@@ -2421,13 +2430,17 @@
     const btwM = /^\/btw(?:\s+([\s\S]*))?$/.exec(t);
     if (btwM && CG.btw) { els.input.value = ''; autosize(); closeAc(); updateComposer(); CG.btw.open(); if (btwM[1] && btwM[1].trim()) CG.btw.ask(btwM[1]); return; }
     if (/^\/usage\s*$/.test(t)) { els.input.value = ''; autosize(); closeAc(); updateComposer(); showUsageDialog(); return; }
+    // /autopilot <việc> → Claude lập Plan nhiều task, nộp cho Autopilot, người dùng duyệt rồi mới chạy
+    const apM = CG.autopilot && S.settings.guiSkills !== false && /^\/autopilot(?:\s+([\s\S]*))?$/.exec(t);
+    const apText = apM ? CG.autopilot.commandText(c, (apM[1] || '').trim(), AP_TAG, atts.length > 0) : '';
+    if (apM && !apText) return;
     els.input.value = '';
     S.attachments = [];
     renderAttachments();
     autosize();
     closeAc();
     const files = atts.filter((a) => a.kind === 'file').map((a) => a.path);
-    let finalText = text.replace(/\s+$/, '');
+    let finalText = apText || text.replace(/\s+$/, '');
     if (CG.parity && /@(?:session|phiên):/.test(finalText)) finalText = await CG.parity.expandMentions(finalText);
     if (files.length) finalText = (finalText ? finalText + '\n\n' : '') + 'Tệp đính kèm:\n' + files.map((f) => '- ' + f).join('\n');
     // ngữ cảnh đính kèm (phần tử chọn trên trang web…): mô tả dạng chữ + ảnh chụp vùng đó
@@ -2439,7 +2452,7 @@
       content = images.map((a) => ({ type: 'image', source: { type: 'base64', media_type: a.mime, data: a.data } }));
       if (finalText) content.push({ type: 'text', text: finalText });
     }
-    let display = finalText;
+    let display = apShow(finalText) || finalText;
     // thói quen: câu gõ đi gõ lại → robot gợi ý lưu thành lệnh tắt
     if (!files.length && !images.length && CG.mascot && CG.mascot.onPrompt) CG.mascot.onPrompt(c, t);
     if (CG.lark) ({ content, display } = CG.lark.bundle(c, content, finalText));

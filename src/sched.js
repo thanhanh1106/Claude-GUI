@@ -12,7 +12,7 @@
   // =====================================================================
   // Dữ liệu
   // =====================================================================
-  const D = { plans: [], loaded: false };
+  const D = { plans: [], loaded: false, gone: [], scanT: 0 }; // gone: Plan đã xoá (đừng nhận lại plan.json cũ) · scanT: lần quét plan.json gần nhất
   const uid = () => Math.random().toString(36).slice(2, 10);
   const DAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
   const TRIGS = { now: 'Chạy khi bấm "Chạy ngay"', at: 'Vào lúc (một lần)', repeat: 'Lặp lại theo giờ', reset5: 'Khi 5-hour limit hồi', resetW: 'Khi Weekly limit hồi', after: 'Sau khi một session xong' };
@@ -36,13 +36,18 @@
     const r = await api.schedLoad().catch((e) => ({ error: e.message }));
     if (r && r.error) toast('Không đọc được Plan: ' + r.error, true);
     D.plans = (r && Array.isArray(r.plans) ? r.plans : []).filter((p) => p && p.id);
+    D.gone = r && Array.isArray(r.gone) ? r.gone : [];
+    D.scan0 = D.scanT = (r && +r.scanT) || Date.now();
     // app tắt giữa lúc đang chạy → không chạy tiếp ngầm được (phiên CLI đã đóng): tạm dừng, người dùng bấm "Chạy tiếp"
     for (const p of D.plans) {
       p.run = p.run || { state: 'idle', st: [], sids: [] };
       if (p.run.state === 'running') { p.run.state = 'paused'; p.run.note = 'App đã tắt khi Plan đang chạy — bấm "Chạy tiếp" để làm nốt.'; p.run.st = (p.run.st || []).map((x) => (x === 'run' ? 'pause' : x)); }
       if (p.run.state === 'waiting' && !p.run.resumeAt) { p.run.state = 'paused'; p.run.note = 'App đã tắt khi đang chờ step kế — bấm "Chạy tiếp".'; }
       p.run.runId = '';
-      if (p.kind === 'project' && p.proj && p.proj.hold && p.proj.hold.kind === 'check') p.proj.hold = null;
+      if (p.kind === 'project' && p.proj) {
+        if (p.proj.hold && p.proj.hold.kind === 'check') p.proj.hold = null;
+        p.proj.arbNow = null; p.proj.arbQ = []; // session Arbiter đã đóng cùng app
+      }
     }
     D.loaded = true;
     if (!(r && r.error)) save(true);
@@ -58,6 +63,8 @@
       const add = (sid, label, k) => { if (sid && !out[sid]) out[sid] = { plan: p.name, pid: p.id, label, k }; };
       if (p.kind === 'project' && p.proj) {
         if (p.proj.plannerSid) add(p.proj.plannerSid, 'Orchestrator', 0);
+        for (const x of p.proj.arbs || []) add(x.sid, 'Arbiter · ' + x.task, 900);
+        if (p.proj.arbNow) add(p.proj.arbNow.sid, 'Arbiter · ' + p.proj.arbNow.task, 900);
         (p.proj.tasks || []).forEach((t, i) => add(t.sid, `#${i + 1} ${cut(t.title, 60)}`, i + 1));
       }
       ((p.run && p.run.sids) || []).forEach((sid, i) => add(sid, `Step ${i + 1}${p.nodes && p.nodes[i] && p.nodes[i].prompt ? ': ' + cut(p.nodes[i].prompt, 50) : ''}`, i + 1));
@@ -68,7 +75,7 @@
   function pushSids() { const m = schedSids(), k = JSON.stringify(m); if (k !== lastSids && api.rsSchedSids) { lastSids = k; api.rsSchedSids(m); } }
   function save(now) {
     clearTimeout(saveT);
-    const go = () => { pushSids(); api.schedSave({ plans: D.plans.filter((p) => !p.demo) }).then((ok) => { if (ok === false && !save.warned) { save.warned = true; toast('Không lưu được Plan (schedules.json) — kiểm tra quyền ghi thư mục dữ liệu.', true); } }).catch(() => {}); api.schedPending(pendingCount()); };
+    const go = () => { pushSids(); api.schedSave({ plans: D.plans.filter((p) => !p.demo), gone: D.gone, scanT: D.scanT }).then((ok) => { if (ok === false && !save.warned) { save.warned = true; toast('Không lưu được Plan (schedules.json) — kiểm tra quyền ghi thư mục dữ liệu.', true); } }).catch(() => {}); api.schedPending(pendingCount()); };
     if (now) go(); else saveT = setTimeout(go, 300);
   }
   const pendingCount = () => D.plans.filter((p) => !p.demo && p.on && (p.run.state === 'running' || p.run.state === 'waiting' || p.run.state === 'paused' || nextFire(p) != null || p.trig.type === 'after' || p.trig.type.startsWith('reset'))).length;
@@ -134,7 +141,8 @@
     if (p.kind === 'project') {
       const P = p.proj || {};
       if (!P.approved) return ['wait', '● Draft', 'Draft chờ bạn duyệt'];
-      if (P.hold && r.state === 'paused') return ['wait', '● Needs review', CG.autopilot ? CG.autopilot.status(p) : ''];
+      if ((P.hold && r.state === 'paused' && P.hold.kind !== 'planning') || P.pending || (P.arbAsk || []).length || (P.pauseAsk || []).length) return ['wait', '● Needs review', CG.autopilot ? CG.autopilot.status(p) : ''];
+      if (P.hold && r.state === 'paused') return ['wait2', P.hold.answered ? '● Cần trả lời' : '⏳ Orchestrator', CG.autopilot ? CG.autopilot.status(p) : ''];
       if (isRun) { const tk = P.tasks || []; const i = tk.findIndex((t) => t.st === 'run'); return ['run', i >= 0 ? `▶ ${i + 1}/${tk.length}` : '▶ Đang chạy', CG.autopilot ? CG.autopilot.status(p) : '']; }
     } else if (isRun) return ['run', `▶ ${(r.idx || 0) + 1}/${p.nodes.length}`, `Đang chạy step ${(r.idx || 0) + 1}/${p.nodes.length}`];
     if (!p.on) return ['off', '⏸ Tắt', 'Plan đang tắt'];
@@ -721,9 +729,13 @@
     }
     const n = D.plans.filter((p) => p.on && !p.demo).length, runningN = D.plans.filter((p) => p.run.state === 'running').length;
     const cnt = nav.querySelector('.nav-count');
-    cnt.textContent = runningN ? `${runningN} đang chạy` : n || '';
+    // Plan mới chờ duyệt / đang dừng chờ bạn: hiện ngay ở thanh bên, khỏi phải mở trang mới biết
+    const waitN = D.plans.filter((p) => { if (p.demo || !p.on) return false; const b = planBadge(p); return !!(b && b[0] === 'wait'); }).length;
+    cnt.textContent = waitN ? `${waitN} chờ duyệt` : runningN ? `${runningN} đang chạy` : n || '';
     cnt.classList.toggle('hidden', !n && !runningN);
-    cnt.classList.toggle('run', !!runningN);
+    cnt.classList.toggle('run', !!runningN && !waitN);
+    cnt.classList.toggle('wait', !!waitN);
+    nav.title = waitN ? `${waitN} Plan cần bạn xem / duyệt${runningN ? ` · ${runningN} đang chạy` : ''}` : '';
     nav.querySelector('.nav-new').classList.toggle('hidden', !!S().settings.schedTourDone);
   }
   function sendMoreMenu() {
@@ -741,7 +753,7 @@
       '-',
       { label: 'Xếp sau việc hiện tại', desc: busy ? 'Session này xong turn đang chạy thì tự gửi tin này' : 'Session đang rảnh — gửi ngay là được', icon: 'listPlus', disabled: !has || !busy || !c.count, onClick: () => { queueAfter(c, text, nodeAtts()); clear(); } },
       { label: 'Hẹn giờ gửi…', desc: 'Gửi vào session này theo giờ / khi giới hạn hồi', icon: 'clock', disabled: !has || !c || !c.count, onClick: () => { scheduleSend(c, text, nodeAtts()); clear(); } },
-      S().settings.guiSkills !== false && CG.autopilot ? { label: 'Lập Plan với Autopilot', desc: 'Claude lập Plan chi tiết, chia thành nhiều task (mỗi task model/effort riêng) để bạn duyệt', icon: 'layers', disabled: !has || busy, onClick: () => CG.autopilot.planFromComposer() } : null,
+      S().settings.guiSkills !== false && CG.autopilot ? { label: 'Lập Plan với Autopilot', kbd: '/autopilot', desc: 'Claude lập Plan chi tiết, chia thành nhiều task (mỗi task model/effort riêng) để bạn duyệt', icon: 'layers', disabled: !has || busy, onClick: () => CG.autopilot.planFromComposer() } : null,
       CG.lark ? { label: 'Hỏi qua Lark…', desc: 'Gửi nội dung đang gõ thành câu hỏi cho người thật (designer…) qua bot Lark — câu trả lời quay về session này', icon: 'message', disabled: !has, onClick: () => { CG.lark.compose({ question: text }); clear(); } } : null,
       { label: 'Mở session mới sau khi xong…', desc: busy ? 'Session này xong thì mở session mới với tin này' : 'Hẹn giờ mở session mới với tin này', icon: 'plus', disabled: !has || !c, onClick: () => { newAfter(c, text, nodeAtts(), busy); clear(); } },
       lostImg ? { header: 'Ảnh dán từ clipboard không đưa vào Plan được — hãy đính kèm bằng tệp' } : null,

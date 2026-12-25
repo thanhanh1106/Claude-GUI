@@ -600,10 +600,13 @@
   const pointAnchor = (x, y) => ({ getBoundingClientRect: () => ({ left: x, right: x, top: y, bottom: y, width: 0, height: 0 }) });
 
   // ---------- Toast / modal ----------
-  function toast(text, kind) {
+  // act: { label, fn } → nút bấm ngay trên thông báo (hiện lâu hơn)
+  function toast(text, kind, act) {
     const box = document.getElementById('toasts');
-    if ([...box.children].some((x) => !x.classList.contains('m-out') && x.textContent === String(text))) return;
+    if ([...box.children].some((x) => !x.classList.contains('m-out') && x._tx === String(text))) return;
     const t = h('div', { class: 'toast ' + (kind === true ? 'error' : kind || '') , text });
+    t._tx = String(text);
+    if (act) { t.classList.add('act'); t.append(h('button', { class: 'toast-act', text: act.label, onclick: () => { t.remove(); act.fn(); } })); }
     box.append(t);
     // tắt: trượt lên + mờ, các thông báo bên dưới dồn lên theo (tắt hiệu ứng → gỡ ngay)
     setTimeout(() => {
@@ -613,7 +616,7 @@
       const a = t.animate([{ opacity: 1, transform: 'none', marginTop: '0px' }, { opacity: 0, transform: 'translateY(-8px) scale(.96)', marginTop: -(t.offsetHeight + 8) + 'px' }], { duration: 200, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
       a.onfinish = a.oncancel = () => t.remove();
       setTimeout(() => t.remove(), 400); // cửa sổ bị ẩn giữa chừng → animation dừng, vẫn gỡ
-    }, kind === true || kind === 'error' ? 6000 : 3200);
+    }, act ? 15000 : kind === true || kind === 'error' ? 6000 : 3200);
   }
   function modal(title, body, actions, opts = {}) {
     const root = document.getElementById('modal-root');

@@ -193,6 +193,8 @@
       else if (op === 'resolve') { const x = resolveSession(a.session, a.key); r = x ? { id: x.id, title: x.title } : { error: `Không tìm thấy session "${a.session}". Gọi list_sessions để xem danh sách.` }; }
       else if (op === 'send') r = await deliver(a.key, a.id, a.message);
       else if (op === 'start') r = CG.suggest && CG.suggest.spawn ? await CG.suggest.spawn(a) : { error: 'Claude GUI chưa sẵn sàng' };
+      else if (op === 'plan') r = CG.autopilot ? await CG.autopilot.submitPlan(a.key, a.a) : { error: 'Claude GUI chưa sẵn sàng' };
+      else if (op === 'arb') r = CG.autopilot ? await CG.autopilot.arbDecide(a.key, a.a) : { error: 'Claude GUI chưa sẵn sàng' };
       else if (op === 'proj') r = CG.autopilot && CG.autopilot.xs ? await CG.autopilot.xs(a.key, a.name, a.a) : { error: 'Claude GUI chưa sẵn sàng' };
     } catch (e) { r = { error: e.message }; }
     api.xsReply(id, r);
