@@ -16,6 +16,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
+    "test": "node --test \"test/*.test.js\"",
     "dist": "electron-builder --win portable",
     "dist:setup": "electron-builder --win nsis",
     "release": "electron-builder --win portable && node scripts/release.js"
