@@ -151,3 +151,21 @@
 .ap-tag.slow { background: color-mix(in srgb, var(--warn) 20%, transparent); }
 .ap-arbs { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text-2); max-height: 220px; overflow: auto; }
 .ap-arbs small { display: block; color: var(--muted); }
+/* ước tính từ các Plan cũ */
+.ap-est2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ap-est2 > div { display: flex; flex-direction: column; background: var(--surface-2); border-radius: 9px; padding: 7px 10px; min-width: 0; }
+.ap-est2 b { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ap-est2 small { font-size: 11.5px; color: var(--muted); }
+.ap-adv { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--border); padding-top: 7px; }
+.ap-advr { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.ap-advr > span { flex: 1; min-width: 0; }
+.ap-advr small { color: var(--muted); }
+.ap-est { font-size: 11.5px; color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ap-est.dim { color: var(--faint); }
+.ap-learn { display: flex; flex-direction: column; gap: 10px; }
+.ap-ltw { overflow: auto; max-height: 56vh; border: 1px solid var(--border); border-radius: 10px; }
+.ap-learn table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ap-learn th { position: sticky; top: 0; background: var(--surface-2); text-align: left; font-weight: 600; font-size: 12px; color: var(--muted); }
+.ap-learn th, .ap-learn td { padding: 6px 11px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.ap-learn tr.few td { color: var(--faint); }
+.ap-learn td.bad { color: var(--err); font-weight: 600; }

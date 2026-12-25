@@ -11,6 +11,7 @@
   const A = () => CG.app;
   const SC = () => CG.sched;
   const C = window.APCore; // ap-core.js: kiểm tra Plan, đọc lỗi build, bộ canh, luật Arbiter
+  const L = window.APLearn; // ap-learn.js: ước tính từ các task đã chạy trên máy này
 
   // trọng số chi phí tương đối theo giá output/MTok (Haiku 5.5 $0.5 · Sonnet 5.5 $10 · Opus 5.5 $20 · Fable 5.1 $50)
   const W = { haiku: 1, sonnet: 20, opus: 40, fable: 100 };
@@ -1191,7 +1192,7 @@ Nếu thấy Plan sai: dùng skill claude-gui:xin-doi-lich (ghi ${join(P.run, 'r
       log(p, `Task ${i + 1} chạy trong worktree ${w.branch}`);
     }
     const inWt = t.wt && !t.wt.merged;
-    if (!resume) { t.recent = []; WATCH.delete(p.id + ':' + t.id); }
+    if (!resume) { t.tries = (t.tries || 0) + 1; t.recent = []; WATCH.delete(p.id + ':' + t.id); }
     t.quiet = 0; t.hoT = 0; t.left = ''; t.hd = null;
     if (!c) c = await A().createConv({ cwd: inWt ? t.wt.path : P.dir, model: t.model, effort: t.effort, mode: P.mode, auto: true, addDirs: inWt ? [...(P.addDirs || []), P.dir] : P.addDirs, allowedTools: P.mcp });
     c.spawnOpts = { ...(c.spawnOpts || {}), projTask: true };
@@ -1407,7 +1408,7 @@ Task đã xong mà bị ảnh hưởng → thêm task sửa lại (không mở l
       if (o && ended(o) && n.status === 'done') { if (inWtree(o)) toMerge.push(o); else { o.st = 'done'; o.hd = null; o.left = ''; } return o; }
       // đang dừng giữa chừng mà nội dung không đổi → giữ session, làm tiếp chứ không làm lại từ đầu
       if (o && o.sid && ['pause', 'part'].includes(o.st) && o.prompt === n.prompt) { Object.assign(o, { title: n.title, acc: n.acc, deps: n.deps, cp: n.cp, phase: n.phase, touches: n.touches, par: n.par, model: n.model, effort: n.effort, st: 'pause' }); return o; }
-      if (o) { const keep = { board: o.inbox, segs: o.segs, wt: inWtree(o) ? o.wt : undefined, n: { arbN: Math.min(o.arbN || 0, C.ARB_MAX - 1), kicks: o.kicks || 0, replans: o.replans || 0, mergeTry: !!o.mergeTry } }; for (const k of Object.keys(o)) delete o[k]; Object.assign(o, n, { st: 'wait', sid: '', inbox: keep.board || [], segs: keep.segs || [], ...keep.n, ...(keep.wt ? { wt: keep.wt } : {}) }); return o; }
+      if (o) { const keep = { board: o.inbox, segs: o.segs, wt: inWtree(o) ? o.wt : undefined, n: { arbN: Math.min(o.arbN || 0, C.ARB_MAX - 1), kicks: o.kicks || 0, replans: o.replans || 0, tries: o.tries || 0, mergeTry: !!o.mergeTry } }; for (const k of Object.keys(o)) delete o[k]; Object.assign(o, n, { st: 'wait', sid: '', inbox: keep.board || [], segs: keep.segs || [], ...keep.n, ...(keep.wt ? { wt: keep.wt } : {}) }); return o; }
       return { ...n, st: 'wait', sid: '' };
     });
     const flyingNow = (o) => INF.has(p.id + ':' + o.id), cut = P.tasks.filter((o) => !nm.has(o.id) && !isDone(o) && o.st !== 'run' && flyingNow(o));
@@ -1577,6 +1578,60 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
   }
   async function openSess(sid) { const c = await A().convFor(sid); SC().close(); if (c) A().activate(c); }
 
+  // ----- học từ các Plan cũ (ap-learn.js) -----
+  const LC = { key: '', M: null };
+  function learned() {
+    const D = SC() && SC()._D;
+    if (!L || !D) return null;
+    if (LC.M && Date.now() - LC.at < 1500) return LC.M; // mỗi lần vẽ hỏi lại cho từng task
+    LC.at = Date.now();
+    const rs = L.merge(D.learn, D.plans), key = rs.length + '|' + rs.reduce((s, r) => s + r.c + r.t + r.ok, 0).toFixed(1);
+    if (LC.key !== key) { LC.key = key; LC.M = L.model(rs); }
+    return LC.M;
+  }
+  const usd = (v) => '$' + (v >= 20 ? Math.round(v) : v.toFixed(1));
+  const dur = (m) => (m < 60 ? Math.max(1, Math.round(m)) + ' phút' : (m / 60 >= 10 ? Math.round(m / 60) : (m / 60).toFixed(1).replace('.0', '').replace('.', ',')) + ' giờ');
+  const advKey = (t) => `${t.model}|${t.effort}|${t.size}`;
+  const adviceOf = (M, t) => (t.st === 'wait' && t.advNo !== advKey(t) ? L.advise(M, t) : null);
+  function applyAdvice(p, t, a) { const old = `${MN[t.model] || t.model} · ${t.effort}`; if (a.model) t.model = a.model; if (a.effort) t.effort = a.effort; log(p, `Task ${taskNo(p.proj, t.id)}: ${old} → ${MN[t.model] || t.model} · ${t.effort} (theo số liệu các Plan cũ)`); }
+  function learnRows(p, live) {
+    const P = p.proj, M = learned();
+    if (!M || M.n < 5) return [h('div', { class: 'note', text: `Chưa đủ số liệu để đoán tiền và thời gian thật (đã có ${M ? M.n : 0}/5 task chạy xong trên máy này).` })];
+    const rest = live.filter((t) => !isDone(t)), out = [];
+    if (rest.length) {
+      const T = L.total(M, rest), pair = new Map(rest.map((t) => [t, new Set(partners(P, t))])), mins = new Map(rest.map((t) => [t, (L.estimate(M, t) || {}).minMean || 0]));
+      const w = L.wall(rest, (t) => mins.get(t), (a, b) => pair.get(a).has(b), +P.maxPar || 1), some = rest.length < live.length;
+      if (T) out.push(h('div', { class: 'ap-est2' },
+        h('div', {}, h('b', { text: '≈ ' + usd(T.cost) }), h('small', { text: `${some ? 'còn lại · ' : ''}thường từ ${usd(T.lo)} tới ${usd(T.hi)}` })),
+        w ? h('div', {}, h('b', { text: '≈ ' + dur(w) }), h('small', { text: (+P.maxPar || 1) > 1 && T.work > w * 1.1 ? `chạy song song (tổng ${dur(T.work)})` : 'chạy lần lượt' })) : null));
+    }
+    const adv = rest.map((t) => [t, adviceOf(M, t)]).filter((x) => x[1]);
+    if (adv.length) out.push(h('div', { class: 'ap-adv' },
+      h('div', { class: 'ap-row' }, h('b', { text: `Gợi ý từ số liệu cũ (${adv.length})` }), adv.length > 1 ? h('button', { class: 'btn xs', text: 'Đổi hết', onclick: () => { for (const [t, a] of adv) applyAdvice(p, t, a); save(); render(); } }) : null),
+      adv.slice(0, 6).map(([t, a]) => h('div', { class: 'ap-advr', title: a.text }, h('span', {}, h('b', { text: '#' + taskNo(P, t.id) }), ` ${CG.effortLabel(t.effort)} → `, h('b', { text: a.model ? MN[a.model] : CG.effortLabel(a.effort) }), h('small', { text: a.kind === 'down' ? ` rẻ hơn khoảng ${usd(a.save)}` : ' cho chắc hơn' })),
+        h('button', { class: 'btn xs', text: 'Đổi', title: a.text, onclick: () => { applyAdvice(p, t, a); save(); render(); } }),
+        h('button', { class: 'icon-btn sm', html: svg('x', 11), title: 'Giữ như cũ', onclick: () => { t.advNo = advKey(t); save(); render(); } }))),
+      h('div', { class: 'note', text: 'Chỉ so trong cùng model và cùng độ lớn. Task khó hơn bình thường thì cứ giữ.' })));
+    out.push(h('div', { class: 'note' }, `Theo ${M.n} task đã chạy trên máy này, quy đổi theo giá API. Chưa kể lúc chờ duyệt hoặc chờ giới hạn hồi. `, h('a', { class: 'gp-link', text: 'Xem bảng số liệu', onclick: learnDialog })));
+    return out;
+  }
+  function learnDialog() {
+    const M = learned(), rows = L.table(M);
+    const td = (x, c) => h('td', { class: c || '', text: x });
+    const m = modal('Số liệu từ các task đã chạy', h('div', { class: 'ap-learn' },
+      h('div', { class: 'note', text: 'Số ở giữa (trung vị) của từng nhóm. “Đạt ngay” = xong mà không phải chạy lại, nhờ Arbiter hay xin replan. Claude cũng nhận bảng này khi lập Plan bằng /autopilot. Chỉ lưu số liệu trên máy này, không lưu prompt.' }),
+      h('div', { class: 'ap-ltw' }, h('table', {}, h('thead', {}, h('tr', {}, ['Model · effort', 'Độ lớn', 'Số task', 'Tiền', 'Thời gian', 'Đạt ngay'].map((x) => h('th', { text: x })))),
+        h('tbody', {}, rows.map((r) => h('tr', { class: r.n < 4 ? 'few' : '' }, h('td', {}, h('span', { class: 'ap-m m-' + r.m, text: MN[r.m] || r.m }), ' ' + r.e), td(String(r.s)), td(String(r.n)), td(usd(r.cost)), td(r.min >= 1 ? dur(r.min) : '—'), td(Math.round(r.ok * 100) + '%', r.ok < 0.75 && r.n >= 4 ? 'bad' : ''))))))),
+    [h('button', { class: 'btn', text: 'Đóng', onclick: () => m.close() })], { cls: 'm-wide' });
+  }
+  // nhãn tiền · thời gian ở đầu mỗi task: xong rồi thì số thật, chưa chạy thì số đoán
+  function estTag(t) {
+    if (t.st === 'done') return t.cost && !t.cont ? h('span', { class: 'ap-est', title: 'Đã dùng (quy đổi theo giá API)', text: usd(t.cost) + (ranMs(t) > 60e3 ? ' · ' + dur(ranMs(t) / 60e3) : '') }) : null;
+    if (t.st === 'skip') return null;
+    const M = learned(), e = M && L.estimate(M, t);
+    return e ? h('span', { class: 'ap-est dim', title: `Ước theo ${e.n >= 3 ? e.n + ' task giống vậy' : 'các task gần giống'} đã chạy: thường ${usd(e.lo)} – ${usd(e.hi)}`, text: '≈ ' + usd(e.cost) + (e.min >= 1 ? ' · ' + dur(e.min) : '') }) : null;
+  }
+
   function side(p) {
     const P = p.proj;
     const box = (title, ...kids) => h('div', { class: 'ap-box' }, h('h4', { text: title }), ...kids);
@@ -1588,13 +1643,15 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
     el.append(box('Mục tiêu', h('div', { class: 'ap-goal', text: P.goal || '(không ghi)' }),
       h('div', { class: 'ap-path', title: P.dir }, icon('folder', 12), h('span', { class: 'ellipsis', text: P.dir })),
       h('div', { class: 'ap-path', title: P.run }, icon('file', 12), h('a', { class: 'gp-link', text: 'context.md', onclick: () => CG.viewer && CG.viewer.openFile(join(P.run, 'context.md')) }), ' · ', h('a', { class: 'gp-link', text: 'plan.md', onclick: () => CG.viewer && CG.viewer.openFile(join(P.run, 'plan.md')) }))));
-    el.append(box('Chi phí ước tính (tương đối)',
+    el.append(box('Ước tính',
+      L ? learnRows(p, live) : null,
+      real ? h('div', { class: 'ap-row' }, h('span', { text: 'Đã dùng (theo CLI)' }), h('b', { text: '$' + real.toFixed(2) })) : null));
+    el.append(box('So với chạy hết bằng Opus',
       h('div', { class: 'ap-row' }, h('span', { text: 'Theo đề xuất' }), h('b', { text: fmtU(c) + ' đơn vị' })),
       h('div', { class: 'ap-cbar' }, ['haiku', 'sonnet', 'opus', 'fable'].map((m) => (by[m] ? h('i', { class: 'm-' + m, style: `width:${Math.max(0.6, by[m] / o * 100).toFixed(1)}%`, title: `${MN[m]}: ${fmtU(by[m])}` }) : null))),
       h('div', { class: 'ap-row' }, h('span', { text: 'Nếu chạy hết bằng Opus · high' }), h('b', { text: fmtU(o) + ' đơn vị' })),
       h('div', { class: 'ap-row ok' }, h('span', { text: 'Tiết kiệm khoảng' }), h('b', { text: Math.max(0, Math.round((1 - c / o) * 100)) + '%' })),
       h('div', { class: 'ap-legend' }, MODELS.map(([m, n]) => { const k = live.filter((t) => t.model === m).length; return k ? h('span', { class: 'm-' + m, text: `${n} ×${k}` }) : null; })),
-      real ? h('div', { class: 'ap-row' }, h('span', { text: 'Đã dùng (theo CLI)' }), h('b', { text: '$' + real.toFixed(2) })) : null,
       h('div', { class: 'note', text: 'Giá tương đối của model (Haiku 1 · Sonnet 20 · Opus 40 · Fable 100, theo giá output) × hệ số effort × độ lớn task. Chỉ để so sánh.' })));
     // khi nào chạy
     const trigSel = h('select', { class: 'gp-sel' }, [['now', 'Ngay khi duyệt / bấm chạy'], ['reset5', 'Khi 5-hour limit hồi'], ['at', 'Vào lúc…']].map(([v, t]) => h('option', { value: v, text: t, selected: p.trig.type === v })));
@@ -1737,6 +1794,7 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
       h('span', { class: 'ap-dep', text: t.deps.length ? 'sau ' + t.deps.map((d) => '#' + taskNo(P, d)).join(', ') : 'bắt đầu ngay' }),
       sel(MODELS, t.model, (v) => { t.model = v; }, 'm-' + t.model),
       sel(EFFORTS.map((e) => [e.v, 'effort ' + e.label.toLowerCase()]), t.effort, (v) => { t.effort = v; }),
+      estTag(t),
       t.cp ? h('span', { class: 'ap-cp', title: 'Dừng chờ duyệt sau task này', text: '⏸' }) : null);
     head.onclick = () => { open ? UI.open.delete(t.id) : UI.open.add(t.id); render(); };
     const el = h('div', { class: 'ap-task' + (open ? ' open' : '') + ' s-' + t.st }, head);
@@ -1909,6 +1967,14 @@ ${sj.gdd && sj.gdd.sha ? `- Tài liệu thiết kế: gọi công cụ get_chang
 
   // /autopilot <việc>: một lệnh rõ ràng, Claude nhận đúng cùng một chỉ dẫn mỗi lần — không phải mô tả lại Autopilot là gì.
   // Trả '' = chưa gửi được (đã báo lý do).
+  // bảng số liệu cũ cho Orchestrator: chọn model / effort / size theo việc đã xảy ra, không đoán chay
+  function learnText() {
+    const M = L && learned(), b = M ? L.brief(M) : '';
+    return b ? `
+
+Số liệu ${M.n} task đã chạy bằng Autopilot trên máy này (trung vị mỗi task, tiền quy đổi theo giá API; "đạt ngay" = xong không phải làm lại hay gỡ rối). Dùng để chọn effort và ước size cho sát; nhóm dưới 5 task thì chỉ tham khảo. Việc khó, rủi ro cao vẫn giao model mạnh dù bảng cho thấy model rẻ đạt cao, vì các task đó vốn dễ hơn:
+${b}` : '';
+  }
   function commandText(c, args, tag, hasAtts) {
     if (!args && !hasAtts && !(c && c.started)) { toast('Gõ việc cần làm sau lệnh, vd: /autopilot làm màn Shop theo design Figma…'); return ''; }
     if (c && c.mode === 'plan') { toast('Session đang ở Plan mode nên Claude không ghi được Plan. Đổi sang Accept edits rồi gửi lại.', true); return ''; }
@@ -1921,7 +1987,7 @@ Autopilot là trình chạy nhiều task có sẵn trong Claude GUI (không ph�
 2. Thư mục dự án: ${(c && c.cwd) || '(thư mục hiện tại)'} — đổi nếu việc nằm ở repo khác.
 3. Chỉ hỏi lại (AskUserQuestion) khi có chỗ mơ hồ làm đổi cách chia task.
 4. Ghi RUN/plan.md, RUN/context.md, RUN/plan.json, rồi gọi công cụ submit_plan (mcp__claude-gui__submit_plan, run = đường dẫn tuyệt đối của RUN). Bị báo lỗi thì sửa và gọi lại. Chỉ nói đã xong khi submit_plan trả về số task đã nhận.
-5. Nếu không có công cụ submit_plan thì cứ ghi plan.json, GUI tự nhận sau vài giây.
+5. Nếu không có công cụ submit_plan thì cứ ghi plan.json, GUI tự nhận sau vài giây.${learnText()}
 </cg-autopilot>`;
   }
   // mục "Lập Plan với Autopilot" ở menu ▴ = gõ /autopilot

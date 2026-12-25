@@ -42,6 +42,7 @@ Mỗi task phải **tự đứng được**: một session mới chỉ đọc pr
   - `sonnet` · medium/high — triển khai tính năng, nối API, UI theo design, sửa lỗi thường.
   - `opus` · high — kiến trúc, mô hình dữ liệu, thay đổi rủi ro (tiền tệ, bảo mật, migrate dữ liệu), lỗi khó, rà soát tổng.
   - `fable` chỉ khi thật sự cần (đắt nhất).
+- Lệnh `/autopilot` có kèm **số liệu các task đã chạy trên máy này** thì dựa vào đó: chọn effort thấp hơn khi nhóm đó đã đạt ngay ≥ 90% với ≥ 5 task cùng độ lớn; tránh nhóm hay phải làm lại; đặt `size` theo thời gian thật. Ghi lý do vào `why`.
 - `checkpoint: true` sau task / phase rủi ro. Người dùng chọn "dừng sau mỗi phase" thì đặt ở task cuối mỗi phase. Người dùng muốn **chạy thông đêm** thì đừng đặt Checkpoint: nó dừng Plan ở mọi Arbiter mode.
 - `continue: true` chỉ khi task gắn chặt với task ngay trước và cần nguyên context của session đó (hiếm; task như vậy luôn chạy lần lượt).
 - Nên có một task rà soát tổng ở cuối (chạy test, đọc diff, so với design).

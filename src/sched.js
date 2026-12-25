@@ -38,6 +38,7 @@
     D.plans = (r && Array.isArray(r.plans) ? r.plans : []).filter((p) => p && p.id);
     D.gone = r && Array.isArray(r.gone) ? r.gone : [];
     D.scan0 = D.scanT = (r && +r.scanT) || Date.now();
+    D.learn = r && Array.isArray(r.learn) ? r.learn : [];
     // app tắt giữa lúc đang chạy → không chạy tiếp ngầm được (phiên CLI đã đóng): tạm dừng, người dùng bấm "Chạy tiếp"
     for (const p of D.plans) {
       p.run = p.run || { state: 'idle', st: [], sids: [] };
@@ -76,7 +77,7 @@
   function pushSids() { const m = schedSids(), k = JSON.stringify(m); if (k !== lastSids && api.rsSchedSids) { lastSids = k; api.rsSchedSids(m); } }
   function save(now) {
     clearTimeout(saveT);
-    const go = () => { pushSids(); api.schedSave({ plans: D.plans.filter((p) => !p.demo), gone: D.gone, scanT: D.scanT }).then((ok) => { if (ok === false && !save.warned) { save.warned = true; toast('Không lưu được Plan (schedules.json) — kiểm tra quyền ghi thư mục dữ liệu.', true); } }).catch(() => {}); api.schedPending(pendingCount()); };
+    const go = () => { pushSids(); if (window.APLearn) D.learn = window.APLearn.merge(D.learn, D.plans); api.schedSave({ plans: D.plans.filter((p) => !p.demo), gone: D.gone, scanT: D.scanT, learn: D.learn }).then((ok) => { if (ok === false && !save.warned) { save.warned = true; toast('Không lưu được Plan (schedules.json) — kiểm tra quyền ghi thư mục dữ liệu.', true); } }).catch(() => {}); api.schedPending(pendingCount()); };
     if (now) go(); else saveT = setTimeout(go, 300);
   }
   const pendingCount = () => D.plans.filter((p) => !p.demo && p.on && (p.run.state === 'running' || p.run.state === 'waiting' || p.run.state === 'paused' || nextFire(p) != null || p.trig.type === 'after' || p.trig.type.startsWith('reset'))).length;
