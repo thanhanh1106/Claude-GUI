@@ -302,12 +302,12 @@
   // Menu tệp (nút ⋯ hoặc chuột phải tab): đính vào chat, mở bằng trình sửa khác, hiện trong thư mục, sao chép đường dẫn
   async function fileMenu(t, anchor) {
     if (t.rs) return menu(anchor, [
-      { label: 'Đính vào chat (làm ngữ cảnh)', icon: 'paperclip', onClick: () => attachToChat(t) },
+      { label: 'Đính vào chat (làm context)', icon: 'paperclip', onClick: () => attachToChat(t) },
       { label: 'Sao chép đường dẫn (ở máy ' + rsNameOf(t.rs) + ')', icon: 'copy', onClick: () => { navigator.clipboard.writeText(t.path); toast('Đã sao chép đường dẫn'); } },
     ]);
     const eds = await api.listEditors().catch(() => []);
     menu(anchor, [
-      { label: 'Đính vào chat (làm ngữ cảnh)', icon: 'paperclip', onClick: () => attachToChat(t) },
+      { label: 'Đính vào chat (làm context)', icon: 'paperclip', onClick: () => attachToChat(t) },
       ...eds.map((e) => ({ label: 'Mở bằng ' + e.name, icon: 'external', onClick: () => api.openWith(e.id, t.path, t.markLine || 0) })),
       { label: 'Mở bằng ứng dụng mặc định', icon: 'external', onClick: () => api.openPath(t.path) },
       { label: 'Hiện trong thư mục', icon: 'folderOpen', onClick: () => api.showItem(t.path) },
@@ -340,7 +340,7 @@
   const LAUNCH_HELP = 'Hãy tạo tệp .claude/launch.json ở thư mục gốc dự án này để Claude GUI bật được dev server. Đọc package.json / cấu hình dự án để biết lệnh chạy, rồi ghi theo định dạng:\n{\n  "configurations": [\n    { "name": "web", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173, "autoPort": true },\n    { "name": "docs", "url": "http://localhost:8000" }\n  ]\n}\nCác trường: name, runtimeExecutable, runtimeArgs, cwd (tương đối), env, port, autoPort, url. Chỉ ghi các server thật sự có trong dự án.';
   function serversMenu(anchor) {
     const c = S().active;
-    if (c && c.rs) return toast(`Dev server của phiên này chạy ở máy ${c.rs.name} — chưa xem được từ máy này.`, true);
+    if (c && c.rs) return toast(`Dev server của session này chạy ở máy ${c.rs.name} — chưa xem được từ máy này.`, true);
     const root = c && c.cwd;
     if (!root) return toast('Chưa chọn thư mục dự án.', true);
     popover(anchor, (el, close) => {
@@ -666,14 +666,14 @@
     const dir = dirname(t.path);
     const go = () => { t.webOk = true; renderFile(t); };
     const bar = h('div', { class: 'vw-gate' },
-      h('div', { class: 'vw-gate-t' }, icon('shield', 14), h('span', {}, h('b', { text: 'Đang xem tĩnh' }), ` · ${bits.join(', ')} — tạm chặn vì trang nằm ngoài thư mục của phiên.`)),
+      h('div', { class: 'vw-gate-t' }, icon('shield', 14), h('span', {}, h('b', { text: 'Đang xem tĩnh' }), ` · ${bits.join(', ')} — tạm chặn vì trang nằm ngoài thư mục của session.`)),
       h('a', { class: 'sg-link', text: 'Chi tiết', onclick: () => det.classList.toggle('hidden') }),
       h('span', { class: 'spacer' }),
       h('button', { class: 'btn xs primary', text: 'Tải nội dung web', title: 'Chạy trang này đầy đủ (chỉ tab này, lần này)', onclick: go }),
       h('button', { class: 'btn xs', text: 'Luôn tin thư mục này', title: dir, onclick: async () => {
         const L = ((S().settings || {}).trustedPreviewDirs || []).filter((d) => !under(dir, d));
         await CG.saveSettings({ trustedPreviewDirs: [...L, dir].slice(-50) });
-        toast('Đã tin thư mục ' + dir + ' — bỏ ở Cài đặt → Khung xem.');
+        toast('Đã tin thư mục ' + dir + ' — bỏ ở Cài đặt → Preview.');
         go();
       } }));
     return h('div', { class: 'vw-gate-box' }, bar, det);
@@ -714,11 +714,11 @@
   }
   async function relaunch() {
     const busy = [...(S().convs || new Map()).values()].filter((c) => c.busy && !c.rs).length;
-    if (busy && !(await CG.confirmDialog('Khởi động lại Claude GUI?', `${busy} phiên đang chạy sẽ bị dừng (lịch sử vẫn còn, mở lại phiên là làm tiếp được).`, 'Khởi động lại', true))) return;
+    if (busy && !(await CG.confirmDialog('Khởi động lại Claude GUI?', `${busy} session đang chạy sẽ bị dừng (lịch sử vẫn còn, mở lại session là làm tiếp được).`, 'Khởi động lại', true))) return;
     api.appRelaunch();
   }
   if (api.onAppDamaged) api.onAppDamaged((bad) => {
-    toast('Thư mục chạy của Claude GUI bị xoá mất tệp — trang xem trước sẽ lỗi. Mở khung xem để khởi động lại app.', true);
+    toast('Thư mục chạy của Claude GUI bị xoá mất tệp — trang xem trước sẽ lỗi. Mở Preview để khởi động lại app.', true);
     for (const st of new Set([...SETS.values(), CUR])) for (const t of st.tabs) { const wv = t.wv || t.previewWv; if (wv && wv.parentElement && !wv.parentElement.querySelector('.vw-crash')) wv.parentElement.append(damagedMsg(bad)); }
   });
   // ép webview của tab đang xem vẽ lại (sau khi đổi tab / cửa sổ hiện lại / GPU khởi động lại)
@@ -807,7 +807,7 @@
     const s = S();
     const cwd = s.active && s.active.cwd;
     if (!cwd) return toast('Chưa chọn thư mục dự án.', true);
-    if (s.active.rs) return toast(`Mở nhanh chưa dùng được với phiên ở máy ${s.active.rs.name} — bấm vào tên tệp trong chat để xem.`, true);
+    if (s.active.rs) return toast(`Mở nhanh chưa dùng được với session ở máy ${s.active.rs.name} — bấm vào tên tệp trong chat để xem.`, true);
     setOpen(true);
     let files = [];
     popover(anchor || $('#vw-open'), (el, close) => {

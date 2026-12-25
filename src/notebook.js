@@ -98,7 +98,7 @@
       '4. Không có trong nguồn → câu đầu tiên đúng là "Không có trong tài liệu." rồi gợi ý tài liệu nào có thể có. Có một phần → trả lời phần có và ghi rõ phần nào không có trong tài liệu.',
       '5. Các nguồn mâu thuẫn nhau → bắt đầu bằng "⚠ Mâu thuẫn:" và nêu từng bên kèm trích dẫn; không tự chọn bên nào.',
       '6. gdd báo tài liệu đã đổi (khối stale) → thêm dòng đầu "⚠ Tài liệu đã đổi: <trang>" rồi dùng bản mới.',
-      '7. Khối [Phiên chính đang làm] chỉ là ngữ cảnh để hiểu câu hỏi, không phải nguồn.',
+      '7. Khối [Session chính đang làm] chỉ là context để hiểu câu hỏi, không phải nguồn.',
       '8. Ngắn gọn, đi thẳng vào câu hỏi, cùng ngôn ngữ với câu hỏi. Không sửa tệp, không chạy lệnh.',
       '9. Khi được nhờ [Tìm tài liệu]: chỉ xác định nguồn (trang/tệp/frame cụ thể), không đọc toàn văn, và kết thúc bằng khối ```nb-sources như yêu cầu.',
     ].join('\n');
@@ -151,7 +151,7 @@
       if (c) { mark(c, parentSid); c.model = S.settings.nbModel || 'haiku'; c.effort = S.settings.nbEffort || 'low'; tidyAll(c); return c; }
     }
     if (!p) return null;
-    c = await CG.app.createConv({ cwd: p.cwd, model: S.settings.nbModel || 'haiku', effort: S.settings.nbEffort || 'low', mode: 'default', title: '📚 Sổ · ' + (p.title || 'phiên') });
+    c = await CG.app.createConv({ cwd: p.cwd, model: S.settings.nbModel || 'haiku', effort: S.settings.nbEffort || 'low', mode: 'default', title: '📚 Sổ · ' + (p.title || 'session') });
     mark(c, parentSid);
     e.sid = c.sid; e.cwd = c.cwd; e.ok = false;
     save();
@@ -178,7 +178,7 @@
     if (!p || S.settings.nbMainCtx === false) return '';
     const b = [...p.root.querySelectorAll('.msg-user .bubble')].pop();
     const last = b ? b.textContent.replace(/\s+/g, ' ').slice(0, 400) : '';
-    return `[Phiên chính đang làm] ${p.title || ''}${last ? `\nTin nhắn gần nhất: ${last}` : ''}`;
+    return `[Session chính đang làm] ${p.title || ''}${last ? `\nTin nhắn gần nhất: ${last}` : ''}`;
   }
   const topicsSig = (e) => JSON.stringify(topicsOf(e).map((t) => [t.id, (t.sources || []).length, (t.notes || []).length, t.updated || 0]));
   async function ask(q, o = {}) {
@@ -187,7 +187,7 @@
     if (!q) return;
     if (!topicsOf(e).length && !o.search) { e.open = true; e.view = 'docs'; render(); return find(q); }
     const c = await ensureConv(e, sid);
-    if (!c) return toast('Chưa mở phiên nào.');
+    if (!c) return toast('Chưa mở session nào.');
     const ctx = [];
     const sig = topicsSig(e);
     if (topicsOf(e).length && (e.sent !== sig || !c.started || o.resend)) { ctx.push(sourceBlock(e)); e.sent = sig; }
@@ -407,10 +407,10 @@
     turn.classList.toggle('nb-conflict', conflict);
     const e = ent(conv.nbParent);
     const bar = h('div', { class: 'nb-acts' },
-      h('button', { class: 'btn sm', title: 'Đưa câu trả lời + nguồn vào ô nhập của phiên chính', onclick: () => insertToMain(q, raw) }, '↩ Chèn vào chat'),
-      none ? null : h('button', { class: 'btn sm', title: 'Lưu vào ghi chú của tài liệu — phiên sau hỏi lại không tốn lượt', onclick: (ev) => pin(e, q, raw, ev.currentTarget) }, '📌 Ghim'),
+      h('button', { class: 'btn sm', title: 'Đưa câu trả lời + nguồn vào ô nhập của session chính', onclick: () => insertToMain(q, raw) }, '↩ Chèn vào chat'),
+      none ? null : h('button', { class: 'btn sm', title: 'Lưu vào ghi chú của tài liệu — session sau hỏi lại không tốn turn', onclick: (ev) => pin(e, q, raw, ev.currentTarget) }, '📌 Ghim'),
       h('button', { class: 'btn sm' + (none || conflict ? ' nb-hot' : ''), title: 'Ghi thành câu hỏi cần designer / người viết tài liệu trả lời', onclick: (ev) => addQuestion(e, q, raw, none ? 'none' : conflict ? 'conflict' : 'ask', ev.currentTarget) }, '❓ Câu hỏi mở'),
-      conv.model === 'sonnet' || turn._nbAlt ? null : h('button', { class: 'btn sm', title: 'Hỏi lại câu này bằng Sonnet trong một phiên riêng chỉ mang tài liệu + câu hỏi (không kéo theo lịch sử sổ nên rẻ hơn)', onclick: () => reask(conv, q, 'sonnet') }, '↻ Sonnet'),
+      conv.model === 'sonnet' || turn._nbAlt ? null : h('button', { class: 'btn sm', title: 'Hỏi lại câu này bằng Sonnet trong một session riêng chỉ mang tài liệu + câu hỏi (không kéo theo lịch sử sổ nên rẻ hơn)', onclick: () => reask(conv, q, 'sonnet') }, '↻ Sonnet'),
       none ? h('button', { class: 'btn sm', title: 'Thêm tài liệu cho phần còn thiếu', onclick: (ev) => menu(ev.currentTarget, addMenuItems(null)) }, '+ Tài liệu') : null);
     turn.append(bar);
     if (changed) turn.classList.add('nb-changed');
@@ -426,7 +426,7 @@
     applySpawn(c, e, false);
     const label = model[0].toUpperCase() + model.slice(1);
     nbc.renderUser(`${q}  · ↻ ${label}`);
-    const turn = h('div', { class: 'turn' }, h('div', { class: 'note', text: `${label} đang tra lại trong phiên riêng…` }));
+    const turn = h('div', { class: 'turn' }, h('div', { class: 'note', text: `${label} đang tra lại trong session riêng…` }));
     nbc.append(turn);
     c.nbAlt = { nbc, turn, q, label };
     save();
@@ -445,7 +445,7 @@
   function insertToMain(q, raw) {
     if (!parentConv()) return;
     CG.app.insertText(`\n[Theo sổ tài liệu] ${q}\n${raw.trim()}\n`);
-    toast('Đã chèn vào ô nhập của phiên chính.');
+    toast('Đã chèn vào ô nhập của session chính.');
   }
   function chooseTopic(e, anchor, cb) {
     const tps = topicsOf(e);
@@ -618,12 +618,12 @@
     const c = convOf(e);
     menu(anchor, [
       { label: 'Máy chủ MCP dùng để tìm…', desc: docServers().join(', ') || 'chưa chọn', icon: 'layers', onClick: serversDialog },
-      { label: 'Biết phiên chính đang làm gì', desc: 'gửi kèm tên phiên + tin nhắn gần nhất (~100 token)', checked: S.settings.nbMainCtx !== false, onClick: () => { S.settings.nbMainCtx = S.settings.nbMainCtx === false; CG.saveSettings({ nbMainCtx: S.settings.nbMainCtx }); } },
+      { label: 'Biết session chính đang làm gì', desc: 'gửi kèm tên session + tin nhắn gần nhất (~100 token)', checked: S.settings.nbMainCtx !== false, onClick: () => { S.settings.nbMainCtx = S.settings.nbMainCtx === false; CG.saveSettings({ nbMainCtx: S.settings.nbMainCtx }); } },
       '-',
-      { label: 'Làm mới hội thoại sổ', desc: 'giữ tài liệu & ghi chú, bắt đầu phiên sổ mới', icon: 'refresh', disabled: !e.sid || (c && c.busy), onClick: () => { e.sid = ''; e.ok = false; e.sent = ''; save(); render(); } },
+      { label: 'Làm mới hội thoại sổ', desc: 'giữ tài liệu & ghi chú, bắt đầu session sổ mới', icon: 'refresh', disabled: !e.sid || (c && c.busy), onClick: () => { e.sid = ''; e.ok = false; e.sent = ''; save(); render(); } },
       { label: 'Gửi lại danh sách nguồn ở câu sau', icon: 'list', disabled: !e.sid, onClick: () => { e.sent = ''; save(); } },
       '-',
-      { label: 'Bỏ hết tài liệu khỏi phiên này', icon: 'x', disabled: !e.topics.length, onClick: () => { e.topics = []; save(); render(); } },
+      { label: 'Bỏ hết tài liệu khỏi session này', icon: 'x', disabled: !e.topics.length, onClick: () => { e.topics = []; save(); render(); } },
     ], { checks: true });
   }
   async function serversDialog() {
@@ -635,7 +635,7 @@
       return { s, cb, el: h('label', { class: 'nb-check' }, cb, h('b', { text: s.name }), h('span', { class: 'nb-muted', text: `${s.type}${s.url ? ' · ' + s.url.replace(/^https?:\/\//, '').slice(0, 40) : ''}` })) };
     });
     const m = modal('Máy chủ MCP dùng để tìm tài liệu', h('div', { class: 'nb-form' },
-      h('div', { class: 'nb-muted' }, 'Chỉ dùng khi bạn bấm "Nhờ tìm trên MCP". Khi hỏi, sổ chỉ nạp MCP mà tài liệu đã gắn cần tới — càng ít MCP càng rẻ (mô tả công cụ của mỗi MCP tốn hàng nghìn token mỗi lượt).'),
+      h('div', { class: 'nb-muted' }, 'Chỉ dùng khi bạn bấm "Nhờ tìm trên MCP". Khi hỏi, sổ chỉ nạp MCP mà tài liệu đã gắn cần tới — càng ít MCP càng rẻ (mô tả công cụ của mỗi MCP tốn hàng nghìn token mỗi turn).'),
       rows.length ? rows.map((r) => r.el) : h('div', { class: 'nb-muted', text: 'Chưa cấu hình MCP nào (claude mcp add …).' })), [
       h('button', { class: 'btn', text: 'Huỷ', onclick: () => m.close() }),
       h('button', { class: 'btn primary', text: 'Lưu', onclick: () => { const v = rows.filter((r) => r.cb.checked).map((r) => r.s.name); S.settings.nbServers = v; CG.saveSettings({ nbServers: v }); m.close(); render(); } }),
@@ -645,12 +645,12 @@
     const box = $('#nb-topics');
     box.innerHTML = '';
     const tps = topicsOf(e);
-    if (!tps.length) box.append(h('span', { class: 'nb-muted', text: 'Chưa gắn tài liệu nào cho phiên này' }));
+    if (!tps.length) box.append(h('span', { class: 'nb-muted', text: 'Chưa gắn tài liệu nào cho session này' }));
     for (const t of tps) {
       box.append(h('span', { class: 'nb-chip' + (t.stale ? ' stale' : ''), title: (t.sources || []).map((s) => SRC_IC[s.type] + ' ' + srcLabel(s)).join('\n') + (t.stale ? '\n⚠ Tài liệu đã đổi' : '') },
         h('span', { class: 'nb-chip-n', text: t.name, onclick: () => { e.view = 'docs'; render(); } }),
         h('span', { class: 'nb-chip-c', text: (t.sources || []).length }),
-        h('button', { class: 'nb-chip-x', title: 'Bỏ khỏi phiên này (vẫn còn trong thư viện)', html: svg('x', 11), onclick: () => detach(t) })));
+        h('button', { class: 'nb-chip-x', title: 'Bỏ khỏi session này (vẫn còn trong thư viện)', html: svg('x', 11), onclick: () => detach(t) })));
     }
     box.append(h('button', { class: 'nb-chip add', onclick: () => { e.view = 'docs'; render(); setTimeout(() => $('#nb-find') && $('#nb-find').focus(), 30); } }, '+ Tài liệu'));
   }
@@ -686,7 +686,7 @@
       const c = convOf(e);
       if (!c || !c.count) {
         const tps = topicsOf(e);
-        if (!tps.length) pane.append(h('div', { class: 'nb-empty' }, h('div', { class: 'nb-big', text: '📚' }), h('div', {}, 'Gõ tên tính năng / tài liệu cần tra vào ô dưới (vd: ', h('i', {}, 'Loạn chiến cửu châu'), ') — sổ tìm trong thư viện và các tệp .md của dự án trước, không tốn lượt.')));
+        if (!tps.length) pane.append(h('div', { class: 'nb-empty' }, h('div', { class: 'nb-big', text: '📚' }), h('div', {}, 'Gõ tên tính năng / tài liệu cần tra vào ô dưới (vd: ', h('i', {}, 'Loạn chiến cửu châu'), ') — sổ tìm trong thư viện và các tệp .md của dự án trước, không tốn turn.')));
         else pane.append(h('div', { class: 'nb-empty' }, h('div', {}, 'Hỏi bất cứ điều gì về ', h('b', {}, tps.map((t) => t.name).join(', ')), '. Sổ chỉ trả lời trong phạm vi tài liệu, kèm trích dẫn.'),
           h('div', { class: 'nb-sugg' }, ['Tóm tắt tài liệu này trong 5 ý chính', 'Liệt kê các quy tắc / con số quan trọng', 'Có điểm nào chưa rõ hoặc mâu thuẫn không?'].map((q) => h('button', { class: 'btn sm', text: q, onclick: () => ask(q) })))));
       }
@@ -736,7 +736,7 @@
         pane.append(h('div', { class: 'nb-row wrap' },
           h('span', { class: 'nb-muted', text: r.lib.length || r.files.length ? 'Không đúng? Thêm nguồn:' : '' }),
           addMenuItems(null).map((it) => h('button', { class: 'btn sm', onclick: it.onClick }, icon(it.icon, 13), ' ' + it.label.replace('…', '')))),
-        h('div', { class: 'nb-row wrap' }, h('button', { class: 'btn sm', title: 'Nhờ model của sổ tìm trên ' + (docServers().join(', ') || 'MCP') + ' — tốn một lượt nhỏ', onclick: () => searchMcp(r.q) }, '🔍 Nhờ tìm trên MCP (' + (docServers().join(', ') || 'chưa chọn') + ')')));
+        h('div', { class: 'nb-row wrap' }, h('button', { class: 'btn sm', title: 'Nhờ model của sổ tìm trên ' + (docServers().join(', ') || 'MCP') + ' — tốn một turn nhỏ', onclick: () => searchMcp(r.q) }, '🔍 Nhờ tìm trên MCP (' + (docServers().join(', ') || 'chưa chọn') + ')')));
       }
     }
     const cd = NB.cands;
@@ -763,7 +763,7 @@
     }
     const tps = topicsOf(e);
     if (tps.length) {
-      pane.append(h('div', { class: 'nb-sec', text: 'Đang gắn với phiên này' }));
+      pane.append(h('div', { class: 'nb-sec', text: 'Đang gắn với session này' }));
       for (const t of tps) pane.append(topicCard(e, t, true));
     }
     const others = NB.lib.topics.filter((t) => !e.topics.includes(t.id) && !(r && r.lib.includes(t)));
@@ -785,8 +785,8 @@
         : h('button', { class: 'btn sm primary', text: 'Gắn', onclick: () => attach(t) }),
       h('button', { class: 'icon-btn sm', html: svg('moreH', 14), onclick: (ev) => menu(ev.currentTarget, [
         { label: 'Đổi tên…', icon: 'edit', onClick: async () => { const v = await promptDialog('Tên tài liệu', t.name); if (v) { t.name = v; t.updated = Date.now(); saveLib(); render(); } } },
-        { label: 'Tên gọi khác…', desc: (t.aliases || []).join(', ') || 'giúp phiên khác tìm ra', icon: 'edit', onClick: async () => { const v = await promptDialog('Tên gọi khác (phân cách bằng dấu phẩy)', (t.aliases || []).join(', '), 'vd: LCCC, battle royale'); if (v != null) { t.aliases = v.split(',').map((x) => x.trim()).filter(Boolean); saveLib(); render(); } } },
-        attached ? { label: 'Bỏ khỏi phiên này', icon: 'x', onClick: () => detach(t) } : null,
+        { label: 'Tên gọi khác…', desc: (t.aliases || []).join(', ') || 'giúp session khác tìm ra', icon: 'edit', onClick: async () => { const v = await promptDialog('Tên gọi khác (phân cách bằng dấu phẩy)', (t.aliases || []).join(', '), 'vd: LCCC, battle royale'); if (v != null) { t.aliases = v.split(',').map((x) => x.trim()).filter(Boolean); saveLib(); render(); } } },
+        attached ? { label: 'Bỏ khỏi session này', icon: 'x', onClick: () => detach(t) } : null,
         '-',
         { label: 'Xoá khỏi thư viện', icon: 'trash', danger: true, onClick: async () => {
           if (!(await confirmDialog('Xoá tài liệu?', `Xoá “${t.name}” khỏi thư viện (kể cả ${nN} ghi chú ghim). Tệp gốc không bị đụng tới.`, 'Xoá', true))) return;
@@ -836,7 +836,7 @@
         pane.append(card);
       }
     }
-    if (!any) pane.append(h('div', { class: 'nb-empty' }, 'Chưa ghim gì. Bấm 📌 Ghim dưới câu trả lời hay — ghi chú gắn với tài liệu nên phiên khác dùng lại được, và sổ đọc ghi chú trước khi tra lại.'));
+    if (!any) pane.append(h('div', { class: 'nb-empty' }, 'Chưa ghim gì. Bấm 📌 Ghim dưới câu trả lời hay — ghi chú gắn với tài liệu nên session khác dùng lại được, và sổ đọc ghi chú trước khi tra lại.'));
   }
   function renderQs(e, pane) {
     const tps = topicsOf(e);
@@ -893,9 +893,9 @@
     const box = $('#nb-foot');
     const c = convOf(e);
     box.innerHTML = '';
-    box.append(h('span', { title: 'Chi phí thực tế mà CLI báo cho phiên sổ này' }, `💰 ${(e.cost || 0) < 0.01 ? '$' + (e.cost || 0).toFixed(4) : '$' + (e.cost || 0).toFixed(3)} · ${e.n || 0} câu`),
+    box.append(h('span', { title: 'Chi phí thực tế mà CLI báo cho session sổ này' }, `💰 ${(e.cost || 0) < 0.01 ? '$' + (e.cost || 0).toFixed(4) : '$' + (e.cost || 0).toFixed(3)} · ${e.n || 0} câu`),
       h('span', { class: 'spacer' }),
-      c && c.nbServers && c.nbServers.length ? h('span', { class: 'nb-muted', title: 'MCP đang nạp trong phiên sổ', text: 'MCP: ' + c.nbServers.join(', ') }) : h('span', { class: 'nb-muted', text: 'chỉ đọc' }));
+      c && c.nbServers && c.nbServers.length ? h('span', { class: 'nb-muted', title: 'MCP đang nạp trong session sổ', text: 'MCP: ' + c.nbServers.join(', ') }) : h('span', { class: 'nb-muted', text: 'chỉ đọc' }));
   }
   function updateComposer() {
     const e = ent(NB.cur);
@@ -921,7 +921,7 @@
     hits.sort((a, b) => b.k - a.k);
     if (!hits.length) return box.classList.add('hidden');
     box.classList.remove('hidden');
-    box.append(h('span', { class: 'nb-muted', text: '📌 Đã ghim:' }), ...hits.slice(0, 2).map(({ n }) => h('button', { class: 'nb-hint-b', title: 'Xem ghi chú (không tốn lượt)', text: n.q, onclick: () => { e.view = 'notes'; render(); } })));
+    box.append(h('span', { class: 'nb-muted', text: '📌 Đã ghim:' }), ...hits.slice(0, 2).map(({ n }) => h('button', { class: 'nb-hint-b', title: 'Xem ghi chú (không tốn turn)', text: n.q, onclick: () => { e.view = 'notes'; render(); } })));
   }
   function sendInput() {
     const e = ent(NB.cur, true), c = convOf(e), inp = $('#nb-input');

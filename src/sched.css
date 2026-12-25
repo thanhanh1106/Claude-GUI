@@ -5,6 +5,7 @@
 .nav-sched .nav-new { font-size: 10px; font-weight: 700; background: #3ff2ff; color: #06222a; border-radius: 5px; padding: 0 5px; }
 .nav-sched .nav-count { margin-left: auto; font-size: 11.5px; color: var(--faint); font-weight: 600; }
 .nav-sched .nav-count.run { color: var(--ok); }
+.nav-sched .nav-count.wait { color: var(--warn); }
 
 .sched { position: absolute; inset: 0; z-index: 40; background: var(--bg); display: flex; flex-direction: column; animation: fadein .15s; }
 body.has-bg .sched { background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(10px); }

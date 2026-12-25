@@ -14,7 +14,7 @@
   // mức 2 = đụng tới máy / mạng / nội dung làm việc; 1 = nên biết; 0 = chỉ hiển thị
   const CALLS = [
     [/^process\./, 2, 'Chạy chương trình trên máy bạn'], [/^fs\.(write|append|remove|delete|rm|move|copy|mkdir|edit)/, 2, 'Ghi hoặc xoá tệp trên máy'], [/^fs\./, 2, 'Đọc tệp trên máy'], [/^(net|http|fetch|web)\b/, 2, 'Kết nối mạng'], [/^mcp\./, 2, 'Gọi công cụ MCP'],
-    [/^(session\.(send|prompt|submit)|prompt\.)/, 2, 'Tự gửi câu lệnh vào phiên'], [/^model\./, 2, 'Tự gọi model Claude (tốn hạn mức của bạn)'], [/^agent\./, 1, 'Đăng ký tác tử phụ'], [/^tool\./, 1, 'Thêm công cụ cho Claude dùng'], [/^(session|transcript|messages?|git)\./, 1, 'Đọc thông tin phiên làm việc'],
+    [/^(session\.(send|prompt|submit)|prompt\.)/, 2, 'Tự gửi câu lệnh vào session'], [/^model\./, 2, 'Tự gọi model Claude (tốn hạn mức của bạn)'], [/^agent\./, 1, 'Đăng ký subagent'], [/^tool\./, 1, 'Thêm công cụ cho Claude dùng'], [/^(session|transcript|messages?|git)\./, 1, 'Đọc thông tin session làm việc'],
     [/^env\./, 1, 'Đọc biến môi trường'], [/^audio\./, 1, 'Phát âm thanh'], [/^command\./, 0, 'Thêm lệnh /'], [/^theme\./, 0, 'Đặt màu và cảnh nền'], [/^ui\./, 0, 'Vẽ thêm lên giao diện'], [/^(state|store|clock|config|options?|log|random|crypto)\./, 0, 'Lưu ghi nhớ riêng, hẹn giờ'],
   ];
   const EVENTS = [[/^prompt\.submit/, 2, 'Đọc và có thể sửa câu bạn gửi'], [/^prompt\.compose/, 2, 'Sửa chỉ dẫn hệ thống của Claude'], [/^tool\.(call|result)/, 2, 'Xem, chặn hoặc sửa các công cụ Claude gọi'], [/^permission/, 2, 'Can thiệp vào phần xin quyền'], [/^(model|api|message|assistant|stream)/, 1, 'Đọc câu trả lời của Claude'], [/^(session|turn|command|ui|config|theme|clock)/, 0, '']];
@@ -26,7 +26,7 @@
     for (const x of r.shell) put(2, 'Chạy lệnh trên máy khi có sự kiện', x.on + ': ' + x.cmd); for (const x of r.mcp) put(2, 'Chạy hoặc nối tới máy chủ MCP', x.name + ': ' + x.cmd);
     for (const x of r.lsp || []) put(2, 'Chạy máy chủ ngôn ngữ (LSP) khi mở tệp mã', x.name + ': ' + x.cmd);
     if (r.bins.length) put(2, 'Có kèm tệp chạy được', r.bins.join(', '));
-    const T = { skill: 'Thêm skill (chỉ dẫn cho Claude)', 'lệnh': 'Thêm lệnh /', 'tác tử': 'Thêm tác tử phụ' }; for (const t of r.tags) if (T[t]) put(t === 'skill' || t === 'tác tử' ? 1 : 0, T[t], '');
+    const T = { skill: 'Thêm skill (chỉ dẫn cho Claude)', 'lệnh': 'Thêm lệnh /', 'agent': 'Thêm subagent' }; for (const t of r.tags) if (T[t]) put(t === 'skill' || t === 'agent' ? 1 : 0, T[t], '');
     return [...out.values()].map((x) => ({ ...x, d: [...x.d] })).sort((a, b) => b.lv - a.lv);
   }
 
@@ -98,7 +98,7 @@
       go.onclick = async () => {
         wait(r.installed ? 'Đang cập nhật…' : 'Đang cài…'); foot.replaceChildren();
         try { await call('install', at, n, { version: r.version, uses: r.uses, shell: r.shell, tags: r.tags, desc: r.desc }); } catch (e) { return bad(e, () => look(n, back)); }
-        S().settings = await api.getSettings(); toast(`Đã cài “${n}”. Phiên đang mở nạp plugin ở lượt nhắn kế tiếp.`); redraw();
+        S().settings = await api.getSettings(); toast(`Đã cài “${n}”. Session đang mở nạp plugin ở turn nhắn kế tiếp.`); redraw();
         if (back && live()) { if (cur && cur.pick) cur.pick.installed = true; back(); } else end();
       };
       foot.replaceChildren(...[h('button', { class: 'btn', text: 'Xem mã nguồn', title: r.dir, onclick: () => api.openPath(r.dir) }), h('span', { style: 'flex:1' }), back ? h('button', { class: 'btn', text: 'Quay lại', onclick: back }) : null, h('button', { class: 'btn', text: 'Hủy', onclick: end }), go].filter(Boolean));
@@ -117,7 +117,7 @@
       mine.replaceChildren(...L.map((x) => h('div', { class: 'list-row' }, h('div', { class: 'lr-body' }, h('div', { class: 'lr-title' }, x.name, ' ', x.tags.map((t) => h('span', { class: 'md-tag', text: t })), upd[x.name] === 'co-ban-moi' ? h('span', { class: 'md-tag on', text: 'có bản mới' }) : null), h('div', { class: 'lr-desc', text: x.desc }), h('div', { class: 'lr-desc', text: x.errors.length ? 'Lỗi: ' + x.errors.join(' · ') : x.mine ? shortUrl(x.from) + (x.path ? '/' + x.path : '') + (x.commit ? ' @ ' + x.commit.slice(0, 7) : '') : `Cài ngoài Claude GUI (${x.market}${x.scope && x.scope !== 'user' ? ', ' + x.scope : ''})` })),
         x.mine ? h('button', { class: 'btn sm', text: upd[x.name] === 'co-ban-moi' ? 'Xem bản mới' : 'Xem lại', onclick: () => openRepo(x.again || x.from, x.name) }) : null,
         x.mine ? h('button', { class: 'icon-btn sm', title: 'Gỡ plugin', onclick: async () => { const own = Object.values(S().settings.modThemes || {}).filter((t) => t.by === 'mod ' + x.name); if (!(await confirmDialog('Gỡ plugin?', `Gỡ “${x.name}” khỏi Claude Code của máy này${own.length ? ', cùng theme của nó trong Kho theme' : ''}.`, 'Gỡ', true))) return; try { await call('remove', x.id); CG.themes.dropMod(own.map((t) => t.id)); toast('Đã gỡ ' + x.name + '.'); } catch (e) { toast(e.message, true); } redraw(); } }, icon('trash', 14)) : null,
-        toggle(x.enabled, async (v) => { try { await call('toggle', x.id, v, x.scope); toast(v ? 'Đã bật. Phiên đang mở nạp ở lượt nhắn kế tiếp.' : 'Đã tắt. Phiên đang mở bỏ plugin ở lượt nhắn kế tiếp.'); } catch (e) { toast(e.message, true); } redraw(); }))));
+        toggle(x.enabled, async (v) => { try { await call('toggle', x.id, v, x.scope); toast(v ? 'Đã bật. Session đang mở nạp ở turn nhắn kế tiếp.' : 'Đã tắt. Session đang mở bỏ plugin ở turn nhắn kế tiếp.'); } catch (e) { toast(e.message, true); } redraw(); }))));
     };
     const src = h('input', { type: 'text', class: 'text-input', placeholder: 'Dán link kho GitHub, link trang plugin, hoặc cả lệnh /plugin install…', spellcheck: 'false' }), open = () => { if (src.value.trim()) openRepo(src.value.trim()); }; src.onkeydown = (e) => { if (e.key === 'Enter') open(); };
     const q = h('input', { type: 'search', class: 'text-input', placeholder: 'Tìm trên buildwithclaude.com, ví dụ: status line, music, christmas', spellcheck: 'false' }); q.value = F.q; const res = h('div', { class: 'md-list' });
@@ -126,9 +126,9 @@
       F.busy ? h('div', { class: 'list-row muted' }, h('span', { class: 'spinner' }), ' Đang tìm…') : null, F.more && !F.busy ? h('div', { class: 'list-row' }, btn('Xem thêm', () => find(true))) : null].filter(Boolean));
     const find = async (more) => { const t = q.value.trim(); if (!t) return; if (!more) Object.assign(F, { q: t, hits: [], more: false }); F.busy = true; F.err = ''; F.off = more ? (F.off || 0) + 20 : 0; paint(); try { const r = await call('search', F.q, F.off), have = new Set(F.hits.map((x) => x.url + x.name)); F.hits.push(...r.hits.filter((x) => !have.has(x.url + x.name))); F.more = r.more; F.total = r.total; } catch (e) { F.err = e.message; } F.busy = false; paint(); };
     q.onkeydown = (e) => { if (e.key === 'Enter') find(false); };
-    const act = S().active, st = act && act.mod, live = !s.modSocket ? '' : !st ? 'Phiên đang xem chưa chạy CLI; nhắn một câu là nối.' : st.on ? 'Phiên đang xem đã nối.' : st.err ? 'Phiên đang xem chưa nối được: ' + st.err : 'Phiên đang xem đang nối…';
+    const act = S().active, st = act && act.mod, live = !s.modSocket ? '' : !st ? 'Session đang xem chưa chạy CLI; nhắn một câu là nối.' : st.on ? 'Session đang xem đã nối.' : st.err ? 'Session đang xem chưa nối được: ' + st.err : 'Session đang xem đang nối…';
     el.append(
-      group('Đã cài', 'Plugin thêm khả năng cho Claude Code: skill, lệnh, tác tử, hook, máy chủ MCP, giao diện. Cài ở đây thì terminal cũng dùng chung.', mine, h('div', { class: 'row pad' }, btn('Kiểm tra bản mới', async (e) => { const b = e.currentTarget; b.disabled = true; try { upd = await call('check'); const n = Object.values(upd).filter((v) => v === 'co-ban-moi').length; toast(n ? `${n} plugin có bản mới.` : 'Các plugin đều đang ở bản mới nhất.'); } catch (x) { toast(x.message, true); } b.disabled = false; redraw(); }))),
+      group('Đã cài', 'Plugin thêm khả năng cho Claude Code: skill, lệnh, agent, hook, máy chủ MCP, giao diện. Cài ở đây thì terminal cũng dùng chung.', mine, h('div', { class: 'row pad' }, btn('Kiểm tra bản mới', async (e) => { const b = e.currentTarget; b.disabled = true; try { upd = await call('check'); const n = Object.values(upd).filter((v) => v === 'co-ban-moi').length; toast(n ? `${n} plugin có bản mới.` : 'Các plugin đều đang ở bản mới nhất.'); } catch (x) { toast(x.message, true); } b.disabled = false; redraw(); }))),
       group('Thêm plugin', 'Dán link rồi bấm Quét: app hiện các plugin tìm thấy, bấm Cài để xem nó làm gì và xác nhận. Chưa xác nhận thì chưa có gì chạy.',
         h('div', { class: 'row pad md-add' }, src, btn('Quét', open, 'primary'), btn('Thư mục…', async () => { try { const d = await call('pickDir'); if (d) openRepo(d); } catch (e) { toast(e.message, true); } })),
         h('div', { class: 'row pad md-sites' }, h('span', { class: 'muted', text: 'Xem nhanh:' }), SITES.map(([t, u, tip]) => h('button', { class: 'btn sm', title: tip + '\n' + u, text: t, onclick: () => openRepo(u) }))),

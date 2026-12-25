@@ -146,8 +146,8 @@
   const hint = (t) => h('p', { class: 'lv-hint', text: t });
   const appCtx = {
     src: (v) => { (M().o.terrain = M().o.terrain || {}).src = v; saveSoon(); },
-    city: (c) => { const o = opt('city'); return [{ t: 'hint', l: `${o.dir ? 'Thư mục đã chọn' : 'Theo phiên đang mở'}: ${c.name} · ${c.files.toLocaleString('vi')} tệp · khoảng ${c.lines.toLocaleString('vi')} dòng.${window.CG_CITY && c.name === window.CG_CITY.name && !/claude/i.test(cityDir()) ? ' Phiên này chưa có tệp mã nào nên đang dùng thành phố mẫu.' : ''}` },
-      { t: 'buttons', l: 'Dự án', list: [['Chọn thư mục…', async () => { const d = await api.pickDir(cityDir()); if (!d) return; set('dir', d); reCity(true); }], ...(o.dir ? [['Theo phiên đang mở', () => { set('dir', ''); reCity(); }]] : [])] }]; },
+    city: (c) => { const o = opt('city'); return [{ t: 'hint', l: `${o.dir ? 'Thư mục đã chọn' : 'Theo session đang mở'}: ${c.name} · ${c.files.toLocaleString('vi')} tệp · khoảng ${c.lines.toLocaleString('vi')} dòng.${window.CG_CITY && c.name === window.CG_CITY.name && !/claude/i.test(cityDir()) ? ' Session này chưa có tệp mã nào nên đang dùng thành phố mẫu.' : ''}` },
+      { t: 'buttons', l: 'Dự án', list: [['Chọn thư mục…', async () => { const d = await api.pickDir(cityDir()); if (!d) return; set('dir', d); reCity(true); }], ...(o.dir ? [['Theo session đang mở', () => { set('dir', ''); reCity(); }]] : [])] }]; },
   };
   function rows(kind) {
     const o = opt(kind), out = [];
@@ -168,7 +168,7 @@
       }
     }
     out.push(row('Tốc độ', rng(.3, 2, .1, o.speed, (v) => set('speed', v), 'Tốc độ')));
-    out.push(h('div', { class: 'lv-sec' }, h('b', { text: 'Phản ứng theo Claude' })), hint('Cảnh đổi theo việc Claude đang làm ở phiên đang mở: suy nghĩ, trả lời, sửa code, chạy lệnh, chờ bạn, lỗi, xong.'),
+    out.push(h('div', { class: 'lv-sec' }, h('b', { text: 'Phản ứng theo Claude' })), hint('Cảnh đổi theo việc Claude đang làm ở session đang mở: suy nghĩ, trả lời, sửa code, chạy lệnh, chờ bạn, lỗi, xong.'),
       row('Đổi theo Claude', sw(M().alive, (v) => { M().alive = v; saveSoon(); }, 'Đổi theo Claude')), row('Hiệu ứng khi gửi tin', sw(M().react, (v) => { M().react = v; cur.inst.set({ react: v }); saveSoon(); }, 'Hiệu ứng khi gửi tin')), row('', btn(tryT.length ? 'Dừng xem thử' : 'Xem thử phản ứng', runTry)),
       row('Tiết kiệm máy', sw(M().eco, (v) => { M().eco = v; cur.inst.set({ eco: v }); saveSoon(); }, 'Tiết kiệm máy')), hint('Bật thì vẽ ít khung hình hơn và nhẹ nét hơn, dùng khi chạy pin hoặc máy yếu.'));
     return out;

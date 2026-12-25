@@ -12,12 +12,12 @@
   // =====================================================================
   // Dữ liệu
   // =====================================================================
-  const D = { plans: [], loaded: false };
+  const D = { plans: [], loaded: false, gone: [], scanT: 0 }; // gone: Plan đã xoá (đừng nhận lại plan.json cũ) · scanT: lần quét plan.json gần nhất
   const uid = () => Math.random().toString(36).slice(2, 10);
   const DAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
-  const TRIGS = { now: 'Chạy khi bấm "Chạy ngay"', at: 'Vào lúc (một lần)', repeat: 'Lặp lại theo giờ', reset5: 'Khi giới hạn 5 giờ hồi', resetW: 'Khi giới hạn tuần hồi', after: 'Sau khi một phiên xong' };
-  const CONDS = { ok: 'khi xong (thành công)', any: 'khi xong (kể cả lỗi)', wait: 'xong rồi chờ thêm vài phút', reset: 'khi giới hạn 5 giờ hồi' };
-  const ST = { wait: ['○', 'chờ', ''], run: ['', 'đang chạy', 'run'], done: ['✓', 'xong', 'done'], err: ['✕', 'lỗi', 'err'], skip: ['–', 'bỏ qua', ''], pause: ['⏸', 'tạm dừng', 'pause'] };
+  const TRIGS = { now: 'Chạy khi bấm "Chạy ngay"', at: 'Vào lúc (một lần)', repeat: 'Lặp lại theo giờ', reset5: 'Khi 5-hour limit hồi', resetW: 'Khi Weekly limit hồi', after: 'Sau khi một session xong' };
+  const CONDS = { ok: 'khi xong (thành công)', any: 'khi xong (kể cả lỗi)', wait: 'xong rồi chờ thêm vài phút', reset: 'khi 5-hour limit hồi' };
+  const ST = { wait: ['○', 'Queued', ''], run: ['', 'Running', 'run'], done: ['✓', 'Done', 'done'], err: ['✕', 'Failed', 'err'], skip: ['–', 'Skipped', ''], pause: ['⏸', 'Paused', 'pause'] };
   const p2 = (n) => String(n).padStart(2, '0');
   const fmtTime = (t) => { const d = new Date(t); return `${p2(d.getHours())}:${p2(d.getMinutes())} ${DAYS[d.getDay()]} ${p2(d.getDate())}/${p2(d.getMonth() + 1)}`; };
   const fmtLeft = (t) => { const m = Math.round((t - Date.now()) / 60000); if (m <= 0) return 'sắp chạy'; if (m < 60) return `còn ${m} phút`; if (m < 1440) return `còn ${Math.floor(m / 60)} giờ ${m % 60 ? (m % 60) + ' phút' : ''}`.trim(); return `còn ${Math.round(m / 1440)} ngày`; };
@@ -28,21 +28,27 @@
   }
   function newPlan(o = {}) {
     const d = new Date(Date.now() + 3600e3); d.setMinutes(0, 0, 0);
-    return { id: uid(), name: 'Kế hoạch mới', on: true, created: Date.now(),
+    return { id: uid(), name: 'Plan mới', on: true, created: Date.now(),
       trig: { type: 'at', date: `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`, time: `${p2(d.getHours())}:00`, days: [1, 2, 3, 4, 5], minLeft: 0, everyReset: false, missed: 'run', sess: null },
       nodes: [newNode('new')], run: { state: 'idle', st: [], sids: [] }, ...o };
   }
   async function load() {
     const r = await api.schedLoad().catch((e) => ({ error: e.message }));
-    if (r && r.error) toast('Không đọc được lịch: ' + r.error, true);
+    if (r && r.error) toast('Không đọc được Plan: ' + r.error, true);
     D.plans = (r && Array.isArray(r.plans) ? r.plans : []).filter((p) => p && p.id);
+    D.gone = r && Array.isArray(r.gone) ? r.gone : [];
+    D.scan0 = D.scanT = (r && +r.scanT) || Date.now();
     // app tắt giữa lúc đang chạy → không chạy tiếp ngầm được (phiên CLI đã đóng): tạm dừng, người dùng bấm "Chạy tiếp"
     for (const p of D.plans) {
       p.run = p.run || { state: 'idle', st: [], sids: [] };
-      if (p.run.state === 'running') { p.run.state = 'paused'; p.run.note = 'App đã tắt khi kế hoạch đang chạy — bấm "Chạy tiếp" để làm nốt.'; p.run.st = (p.run.st || []).map((x) => (x === 'run' ? 'pause' : x)); }
-      if (p.run.state === 'waiting' && !p.run.resumeAt) { p.run.state = 'paused'; p.run.note = 'App đã tắt khi đang chờ bước kế — bấm "Chạy tiếp".'; }
+      if (p.run.state === 'running') { p.run.state = 'paused'; p.run.note = 'App đã tắt khi Plan đang chạy — bấm "Chạy tiếp" để làm nốt.'; p.run.st = (p.run.st || []).map((x) => (x === 'run' ? 'pause' : x)); }
+      if (p.run.state === 'waiting' && !p.run.resumeAt) { p.run.state = 'paused'; p.run.note = 'App đã tắt khi đang chờ step kế — bấm "Chạy tiếp".'; }
       p.run.runId = '';
-      if (p.kind === 'project' && p.proj && p.proj.hold && p.proj.hold.kind === 'check') p.proj.hold = null;
+      if (p.kind === 'project' && p.proj) {
+        if (p.proj.hold && p.proj.hold.kind === 'check') p.proj.hold = null;
+        if (p.proj.hold && p.proj.hold.kind === 'planning') p.proj.hold.sending = false; // yêu cầu dở dang → Autopilot gửi lại / báo bạn
+        p.proj.arbNow = null; p.proj.arbQ = []; // session Arbiter đã đóng cùng app
+      }
     }
     D.loaded = true;
     if (!(r && r.error)) save(true);
@@ -57,10 +63,12 @@
       if (p.demo) continue;
       const add = (sid, label, k) => { if (sid && !out[sid]) out[sid] = { plan: p.name, pid: p.id, label, k }; };
       if (p.kind === 'project' && p.proj) {
-        if (p.proj.plannerSid) add(p.proj.plannerSid, 'Phiên điều phối', 0);
+        if (p.proj.plannerSid) add(p.proj.plannerSid, 'Orchestrator', 0);
+        for (const x of p.proj.arbs || []) add(x.sid, 'Arbiter · ' + x.task, 900);
+        if (p.proj.arbNow) add(p.proj.arbNow.sid, 'Arbiter · ' + p.proj.arbNow.task, 900);
         (p.proj.tasks || []).forEach((t, i) => add(t.sid, `#${i + 1} ${cut(t.title, 60)}`, i + 1));
       }
-      ((p.run && p.run.sids) || []).forEach((sid, i) => add(sid, `Bước ${i + 1}${p.nodes && p.nodes[i] && p.nodes[i].prompt ? ': ' + cut(p.nodes[i].prompt, 50) : ''}`, i + 1));
+      ((p.run && p.run.sids) || []).forEach((sid, i) => add(sid, `Step ${i + 1}${p.nodes && p.nodes[i] && p.nodes[i].prompt ? ': ' + cut(p.nodes[i].prompt, 50) : ''}`, i + 1));
     }
     return out;
   }
@@ -68,7 +76,7 @@
   function pushSids() { const m = schedSids(), k = JSON.stringify(m); if (k !== lastSids && api.rsSchedSids) { lastSids = k; api.rsSchedSids(m); } }
   function save(now) {
     clearTimeout(saveT);
-    const go = () => { pushSids(); api.schedSave({ plans: D.plans.filter((p) => !p.demo) }).then((ok) => { if (ok === false && !save.warned) { save.warned = true; toast('Không lưu được lịch (schedules.json) — kiểm tra quyền ghi thư mục dữ liệu.', true); } }).catch(() => {}); api.schedPending(pendingCount()); };
+    const go = () => { pushSids(); api.schedSave({ plans: D.plans.filter((p) => !p.demo), gone: D.gone, scanT: D.scanT }).then((ok) => { if (ok === false && !save.warned) { save.warned = true; toast('Không lưu được Plan (schedules.json) — kiểm tra quyền ghi thư mục dữ liệu.', true); } }).catch(() => {}); api.schedPending(pendingCount()); };
     if (now) go(); else saveT = setTimeout(go, 300);
   }
   const pendingCount = () => D.plans.filter((p) => !p.demo && p.on && (p.run.state === 'running' || p.run.state === 'waiting' || p.run.state === 'paused' || nextFire(p) != null || p.trig.type === 'after' || p.trig.type.startsWith('reset'))).length;
@@ -119,7 +127,7 @@
     if (t.type === 'at') return `⏰ ${t.time} ngày ${(t.date || '').split('-').reverse().slice(0, 2).join('/')}`;
     if (t.type === 'repeat') return `🔁 ${t.time} ${(t.days || []).slice().sort().map((d) => DAYS[d]).join(', ')} hằng tuần`;
     if (t.type === 'reset5' || t.type === 'resetW') { const L = limits(), x = t.type === 'reset5' ? L.s : L.w; return `♻ Khi giới hạn ${t.type === 'reset5' ? '5 giờ' : 'tuần'} hồi (${x && x.reset ? fmtTime(x.reset) : '?'})${t.minLeft ? ` · chỉ khi đã dùng ≤ ${100 - t.minLeft}%` : ''}`; }
-    if (t.type === 'after') return `⛓ Sau khi phiên “${(t.sess && t.sess.title) || '?'}” xong`;
+    if (t.type === 'after') return `⛓ Sau khi session “${(t.sess && t.sess.title) || '?'}” xong`;
     return '▶ Chạy khi bấm';
   }
   // Nhãn trạng thái ngắn (giống "Last run failed" / "Needs input" của bản desktop) — trang Lịch + thanh bên
@@ -129,15 +137,16 @@
     const sids = Object.entries(schedSids()).filter(([, v]) => v.pid === p.id).map(([sid]) => sid);
     const convs = CG.S && CG.S.convs ? [...CG.S.convs.values()] : [];
     const ask = sids.some((sid) => { const c = convs.find((x) => x.sid === sid && !x.rs); return c && c.perms && c.perms.size; });
-    if (ask) return ['wait', '● Cần trả lời', 'Một phiên của kế hoạch đang hỏi / xin quyền — mở phiên để trả lời'];
+    if (ask) return ['wait', '● Cần trả lời', 'Một session của Plan đang hỏi / xin quyền — mở session để trả lời'];
     const isRun = r.state === 'running' || running.has(p.id);
     if (p.kind === 'project') {
       const P = p.proj || {};
-      if (!P.approved) return ['wait', '● Chờ duyệt', 'Bản nháp kế hoạch dự án chờ bạn duyệt'];
-      if (P.hold && r.state === 'paused') return ['wait', '● Cần bạn xem', CG.autopilot ? CG.autopilot.status(p) : ''];
+      if (!P.approved) return ['wait', '● Draft', 'Draft chờ bạn duyệt'];
+      if ((P.hold && r.state === 'paused' && P.hold.kind !== 'planning') || P.pending || (P.arbAsk || []).length || (P.pauseAsk || []).length) return ['wait', '● Needs review', CG.autopilot ? CG.autopilot.status(p) : ''];
+      if (P.hold && r.state === 'paused') return ['wait2', P.hold.answered ? '● Cần trả lời' : '⏳ Orchestrator', CG.autopilot ? CG.autopilot.status(p) : ''];
       if (isRun) { const tk = P.tasks || []; const i = tk.findIndex((t) => t.st === 'run'); return ['run', i >= 0 ? `▶ ${i + 1}/${tk.length}` : '▶ Đang chạy', CG.autopilot ? CG.autopilot.status(p) : '']; }
-    } else if (isRun) return ['run', `▶ ${(r.idx || 0) + 1}/${p.nodes.length}`, `Đang chạy bước ${(r.idx || 0) + 1}/${p.nodes.length}`];
-    if (!p.on) return ['off', '⏸ Tắt', 'Kế hoạch đang tắt'];
+    } else if (isRun) return ['run', `▶ ${(r.idx || 0) + 1}/${p.nodes.length}`, `Đang chạy step ${(r.idx || 0) + 1}/${p.nodes.length}`];
+    if (!p.on) return ['off', '⏸ Tắt', 'Plan đang tắt'];
     if (r.state === 'error') return ['err', '✗ Lỗi', r.note || 'Lần chạy vừa rồi lỗi'];
     if (r.last && r.last.ok === false) return ['err', '✗ Lần cuối lỗi', `${fmtTime(r.last.at)}: ${r.last.note || 'lỗi'}`];
     if (r.state === 'paused' || r.state === 'waiting') return ['wait2', '⏳ Chờ', statusText(p)];
@@ -150,11 +159,11 @@
     const r = p.run;
     if (p.kind === 'project' && CG.autopilot) return p.on ? CG.autopilot.status(p) : 'Đang tắt';
     if (!p.on) return 'Đang tắt';
-    if (r.state === 'running') return `Đang chạy bước ${(r.idx || 0) + 1}/${p.nodes.length}`;
+    if (r.state === 'running') return `Đang chạy step ${(r.idx || 0) + 1}/${p.nodes.length}`;
     if (r.state === 'paused') return r.resumeAt ? `Tạm dừng · chạy tiếp ${fmtLeft(r.resumeAt)}` : 'Tạm dừng';
-    if (r.state === 'waiting') return r.resumeAt ? `Chờ bước kế · ${fmtLeft(r.resumeAt)}` : 'Đang chờ';
+    if (r.state === 'waiting') return r.resumeAt ? `Chờ step kế · ${fmtLeft(r.resumeAt)}` : 'Đang chờ';
     if (r.state === 'error' && !nextFire(p)) return 'Lỗi — xem chi tiết';
-    if (p.trig.type === 'after') return 'Chờ phiên đó xong';
+    if (p.trig.type === 'after') return 'Chờ session đó xong';
     const n = nextFire(p);
     if (n) return `Lần tới: ${fmtTime(n)} (${fmtLeft(n)})`;
     if (r.state === 'done') return `Đã chạy xong lúc ${fmtTime(r.endAt || r.firedAt)}`;
@@ -193,10 +202,10 @@
       if (late && p.trig.missed === 'ask') {
         // lặp lại: đã có lần mới hơn cũng bị lỡ → bỏ lần cũ, xét lần mới nhất (không để một lần lỡ chặn cả tuần)
         if (p.trig.type === 'repeat') { const keep = r.firedAt; r.firedAt = t; const n2 = nextFire(p); if (n2 != null && n2 <= now) { save(); continue; } r.firedAt = keep; }
-        if (r.missedAt !== t) { r.missedAt = t; r.note = `Bị lỡ lúc ${fmtTime(t)} (app tắt / máy ngủ) — bấm "Chạy bù" hoặc "Bỏ qua".`; save(); render(); notify('Claude GUI · lịch bị lỡ', `${p.name}: lỡ lúc ${fmtTime(t)} — mở Lịch & hàng đợi để chạy bù.`); }
+        if (r.missedAt !== t) { r.missedAt = t; r.note = `Bị lỡ lúc ${fmtTime(t)} (app tắt / máy ngủ) — bấm "Chạy bù" hoặc "Bỏ qua".`; save(); render(); notify('Claude GUI · Plan bị lỡ', `${p.name}: lỡ lúc ${fmtTime(t)} — mở Autopilot để chạy bù.`); }
         continue;
       }
-      if (late) { r.note = `Chạy bù lần lỡ lúc ${fmtTime(t)} (app tắt / máy ngủ).`; notify('Claude GUI · chạy bù lịch', `${p.name}: lỡ lúc ${fmtTime(t)}, đang chạy bù.`); }
+      if (late) { r.note = `Chạy bù lần lỡ lúc ${fmtTime(t)} (app tắt / máy ngủ).`; notify('Claude GUI · chạy bù Plan', `${p.name}: lỡ lúc ${fmtTime(t)}, đang chạy bù.`); }
       if (!planReady(p)) { noteNotReady(p); continue; }
       if (p.trig.type.startsWith('reset') && p.trig.minLeft) {
         // chỉ chạy khi giới hạn sau khi hồi còn đủ: lấy số liệu mới rồi quyết định cho đúng lần hồi này
@@ -223,7 +232,7 @@
       if (soon !== tick.awake) { tick.awake = soon; api.schedAwake(soon); }
     }
   }
-  function noteNotReady(p) { const n = 'Chưa chạy: có bước chưa có prompt — bấm vào bước đó để viết.'; if (p.run.note !== n) { p.run.note = n; save(); render(); } }
+  function noteNotReady(p) { const n = 'Chưa chạy: có step chưa có prompt — bấm vào step đó để viết.'; if (p.run.note !== n) { p.run.note = n; save(); render(); } }
   function markReset(p) { const L = limits(), x = p.trig.type === 'reset5' ? L.s : L.w; if (x) p.run.firedReset = x.reset; }
   function fire(p) {
     p.run.firedAt = Date.now();
@@ -274,7 +283,7 @@
     if (running.has(p.id)) return;
     const r = p.run;
     const bad = p.nodes.findIndex((n, k) => k >= from && !nodeReady(n) && !(resume && k === from && r.resumeNote));
-    if (bad >= 0) { r.state = 'error'; r.note = `Bước ${bad + 1} chưa có prompt — bấm vào bước đó để viết rồi chạy lại.`; save(); render(); return; }
+    if (bad >= 0) { r.state = 'error'; r.note = `Step ${bad + 1} chưa có prompt — bấm vào step đó để viết rồi chạy lại.`; save(); render(); return; }
     // mỗi lần chạy một mã riêng: bấm Dừng / tắt / xoá kế hoạch → vòng cũ tự thoát ở lần chờ kế, không chạy chồng với vòng mới
     const my = uid();
     running.set(p.id, my);
@@ -282,7 +291,7 @@
     if (!resume || !r.st || r.st.length !== p.nodes.length) { r.st = p.nodes.map(() => 'wait'); r.sids = []; }
     r.state = 'running'; r.note = ''; r.idx = from; r.resumeAt = 0;
     save(); render();
-    notify('Claude GUI · bắt đầu kế hoạch', p.name);
+    notify('Claude GUI · bắt đầu Plan', p.name);
     const alive = () => r.runId === my && r.state === 'running' && p.on && D.plans.includes(p);
     const release = () => { if (running.get(p.id) === my) running.delete(p.id); };
     let ok = true;
@@ -299,13 +308,13 @@
         if (c) { /* phiên của bước đang dở */ }
         else if (node.kind === 'new') {
           resumed = false;
-          if (!node.cwd) throw new Error(`Bước ${i + 1}: chưa chọn thư mục dự án`);
+          if (!node.cwd) throw new Error(`Step ${i + 1}: chưa chọn thư mục dự án`);
           const dirs = node.atts.filter((a) => a.kind === 'dir' || (a.kind === 'repo' && /^[a-zA-Z]:[\\/]|^\//.test(a.path))).map((a) => a.path);
           // việc gợi ý lưu vào hàng đợi (quy trình "sửa lỗi ở nhánh riêng"): tạo worktree trên nhánh mới rồi chạy ở đó
           let cwd = node.cwd;
           if (node.branch) {
             const w = await api.gitWorktree({ cwd: node.cwd, branch: node.branch, base: node.base });
-            if (!w || !w.ok) throw new Error(`Bước ${i + 1}: không tạo được nhánh ${node.branch} — ${(w && w.error) || ''}`);
+            if (!w || !w.ok) throw new Error(`Step ${i + 1}: không tạo được branch ${node.branch} — ${(w && w.error) || ''}`);
             cwd = w.path;
           }
           c = await A().createConv({ cwd, model: node.model, effort: node.effort, mode: node.mode, auto: true, agent: node.agent, addDirs: dirs, title: node.title });
@@ -313,9 +322,9 @@
         } else {
           resumed = false;
           const sid = node.target === 'prev' ? (i > 0 ? r.sids[i - 1] : p.trig.sess && p.trig.sess.id) : node.target;
-          if (!sid) throw new Error(`Bước ${i + 1}: không có phiên để nối tiếp`);
+          if (!sid) throw new Error(`Step ${i + 1}: không có session để nối tiếp`);
           c = await A().convFor(sid);
-          if (!c) throw new Error(`Bước ${i + 1}: không tìm thấy phiên để nối tiếp`);
+          if (!c) throw new Error(`Step ${i + 1}: không tìm thấy session để nối tiếp`);
           await waitIdle(c, 0, alive);
           if (!alive()) { ok = false; break; }
           // chỉ khởi động lại CLI khi effort / quyền thật sự khác (khởi động lại làm mất tác tử phụ đang chạy nền)
@@ -342,8 +351,8 @@
         // hết giới hạn giữa chừng → tạm dừng, tự chạy tiếp khi giới hạn hồi
         if (end.kind === 'error' && (end.limit || limitOut())) {
           r.st[i] = 'pause'; r.state = 'paused'; r.resumeAt = resumeTime(end); r.resumeNote = true;
-          r.note = `Hết giới hạn ở bước ${i + 1}. Tự chạy tiếp lúc ${fmtTime(r.resumeAt)}.`;
-          notify('Claude GUI · tạm dừng kế hoạch', `${p.name}: hết giới hạn, sẽ chạy tiếp lúc ${fmtTime(r.resumeAt)}`);
+          r.note = `Hết giới hạn ở step ${i + 1}. Tự chạy tiếp lúc ${fmtTime(r.resumeAt)}.`;
+          notify('Claude GUI · tạm dừng Plan', `${p.name}: hết giới hạn, sẽ chạy tiếp lúc ${fmtTime(r.resumeAt)}`);
           ok = false; break;
         }
         r.st[i] = end.kind === 'done' ? 'done' : end.kind === 'stopped' ? 'skip' : 'err';
@@ -354,8 +363,8 @@
           if (pr && pr.ok) notify('Claude GUI · đã tạo MR', `${p.name}: ${pr.url}`);
         }
         save(); render();
-        if (end.kind === 'stopped') { r.state = 'idle'; r.note = `Bước ${i + 1} đã bị dừng tay — các bước sau không chạy. Bấm "Chạy" để chạy lại từ đầu.`; r.st = r.st.map((x) => (x === 'wait' ? 'skip' : x)); ok = false; break; }
-        if (end.kind !== 'done' && node.cond !== 'any') { r.state = 'error'; r.note = `Bước ${i + 1} gặp lỗi — các bước sau không chạy.`; ok = false; notify('Claude GUI · kế hoạch dừng', `${p.name}: ${r.note}`); break; }
+        if (end.kind === 'stopped') { r.state = 'idle'; r.note = `Step ${i + 1} đã bị dừng tay — các step sau không chạy. Bấm "Chạy" để chạy lại từ đầu.`; r.st = r.st.map((x) => (x === 'wait' ? 'skip' : x)); ok = false; break; }
+        if (end.kind !== 'done' && node.cond !== 'any') { r.state = 'error'; r.note = `Step ${i + 1} gặp lỗi — các step sau không chạy.`; ok = false; notify('Claude GUI · Plan dừng', `${p.name}: ${r.note}`); break; }
         if (i < p.nodes.length - 1 && (node.cond === 'wait' || node.cond === 'reset')) {
           const L = limits();
           r.resumeAt = node.cond === 'wait' ? Date.now() + (+node.waitMin || 10) * 60e3 : (L.s && L.s.reset && L.s.reset > Date.now() ? L.s.reset + 60e3 : Date.now() + 3600e3);
@@ -368,18 +377,18 @@
       if (r.runId === my) {
         r.state = 'error'; r.note = e.message; ok = false;
         if (r.st[r.idx] === 'run') r.st[r.idx] = 'err';
-        notify('Claude GUI · kế hoạch lỗi', `${p.name}: ${e.message}`);
+        notify('Claude GUI · Plan lỗi', `${p.name}: ${e.message}`);
       }
     }
     release();
     if (r.runId !== my) return; // đã bấm Dừng / chạy lại — vòng mới lo phần còn lại
     // tắt kế hoạch giữa chừng → không để kẹt ở "đang chạy"
-    if (!ok && r.state === 'running') { r.state = 'idle'; r.note = p.on ? 'Đã dừng.' : 'Đã tắt kế hoạch giữa chừng — các bước sau không chạy.'; r.st = r.st.map((x) => (x === 'run' || x === 'wait' ? 'skip' : x)); }
+    if (!ok && r.state === 'running') { r.state = 'idle'; r.note = p.on ? 'Đã dừng.' : 'Đã tắt Plan giữa chừng — các step sau không chạy.'; r.st = r.st.map((x) => (x === 'run' || x === 'wait' ? 'skip' : x)); }
     if (ok) {
       r.state = 'done'; r.endAt = Date.now(); r.note = '';
       if (CG.mascot && CG.mascot.addXp) CG.mascot.addXp(20);
       if (api.statsAdd) api.statsAdd({ kind: 'ev', ev: 'task' }).catch(() => {});
-      notify('Claude GUI · xong kế hoạch', p.name);
+      notify('Claude GUI · xong Plan', p.name);
       // lặp lại / mỗi lần giới hạn hồi: sẵn sàng cho lần sau ("Vào lúc" / "Sau khi phiên xong" / hàng đợi: chạy một lần)
       if (p.trig.type === 'repeat' || (p.trig.type.startsWith('reset') && p.trig.everyReset)) r.state = 'idle';
     }
@@ -427,6 +436,7 @@
     if (planId) U.sel = planId;
     if (!U.sel || !D.plans.find((p) => p.id === U.sel)) U.sel = D.plans[0] && D.plans[0].id;
     U.page.classList.remove('hidden');
+    document.querySelectorAll('.toast.act').forEach((t) => t.remove()); // đã mở trang rồi thì thông báo “Mở để duyệt” không cần nữa
     $('#nav-sched') && $('#nav-sched').classList.add('active');
     render();
     if (CG.mascot) CG.mascot.relayout();
@@ -455,24 +465,24 @@
       h('div', {}, `Giới hạn ${n}: `, h('b', { text: x ? Math.round(x.pct) + '%' : '?' }), ' · hồi ', h('b', { text: x && x.reset ? fmtTime(x.reset) : '?' })),
       h('div', { class: 'sc-bar' }, h('i', { style: `width:${Math.min(100, x ? x.pct : 0)}%` })));
     pg.append(h('div', { class: 'sc-hdr' },
-      h('h2', { text: 'Lịch & hàng đợi' }),
+      h('h2', { text: 'Autopilot' }),
       CG.remote && CG.remote.schedSwitch ? CG.remote.schedSwitch(null) : null,
-      h('button', { class: 'btn primary sm', id: 'sc-new', onclick: () => templates() }, icon('plus', 14), 'Kế hoạch mới'),
-      CG.pack ? h('button', { class: 'btn sm', title: 'Nhập kế hoạch / dự án tự động xuất từ Claude GUI ở máy khác (tệp .cgpack)', onclick: () => CG.pack.importPlan() }, icon('download', 13), 'Nhập') : null,
+      h('button', { class: 'btn primary sm', id: 'sc-new', onclick: () => templates() }, icon('plus', 14), 'Plan mới'),
+      CG.pack ? h('button', { class: 'btn sm', title: 'Nhập Plan / Task plan xuất từ Claude GUI ở máy khác (tệp .cgpack)', onclick: () => CG.pack.importPlan() }, icon('download', 13), 'Nhập') : null,
       h('button', { class: 'icon-btn sm', id: 'sc-help', title: 'Xem hướng dẫn', html: '?', onclick: () => tour() }),
       h('div', { class: 'spacer' }),
       h('div', { class: 'sc-lims' }, lim(L.s, '5 giờ'), lim(L.w, 'tuần')),
       h('button', { class: 'icon-btn', title: 'Đóng (Esc)', html: svg('x', 16), onclick: closePage })));
     const body = h('div', { class: 'sc-body' });
     const list = h('div', { class: 'sc-plans' });
-    if (!D.plans.length) list.append(h('div', { class: 'sc-empty' }, h('div', { text: 'Chưa có kế hoạch nào.' }), h('button', { class: 'btn primary sm', text: 'Tạo từ mẫu', onclick: () => templates() })));
+    if (!D.plans.length) list.append(h('div', { class: 'sc-empty' }, h('div', { text: 'Chưa có Plan nào.' }), h('button', { class: 'btn primary sm', text: 'Tạo từ mẫu', onclick: () => templates() })));
     const rank = (p) => { const b = planBadge(p); return b && (b[0] === 'wait' || b[0] === 'err') ? 0 : 1; };
     for (const p of D.plans.slice().sort((a, b) => rank(a) - rank(b))) {
       const tog = h('span', { class: 'sc-tog' + (p.on ? ' on' : ''), title: p.on ? 'Đang bật — bấm để tắt' : 'Đang tắt — bấm để bật' });
       const card = h('div', { class: 'sc-plan' + (p.id === U.sel ? ' on' : '') + (p.run.state === 'running' ? ' running' : '') },
         h('div', { class: 'nm' }, h('span', { class: 'ellipsis', text: (p.demo ? '[Ví dụ] ' : '') + p.name }), tog),
         h('div', { class: 'tr', text: trigText(p) }),
-        h('div', { class: 'meta' }, h('span', { text: p.kind === 'project' ? `🤖 ${p.proj.tasks.length} task` : `${p.nodes.length} bước` }), h('span', { class: 'ellipsis', text: statusText(p) })));
+        h('div', { class: 'meta' }, h('span', { text: p.kind === 'project' ? `🤖 ${p.proj.tasks.length} task` : `${p.nodes.length} step` }), h('span', { class: 'ellipsis', text: statusText(p) })));
       const bd = planBadge(p);
       if (bd) card.querySelector('.nm').insertBefore(h('span', { class: 'sc-badge ' + bd[0], text: bd[1], title: bd[2] || '' }), tog);
       if (bd && (bd[0] === 'err' || bd[0] === 'wait')) card.classList.add('attn');
@@ -502,9 +512,9 @@
     if (r.state === 'running' || r.state === 'waiting' || (r.state === 'paused' && r.resumeAt)) head.append(h('button', { class: 'btn sm', onclick: () => stopPlan(p) }, icon('square', 13), 'Dừng'));
     else head.append(h('button', { class: 'btn sm', id: 'sc-run', onclick: () => { if (!p.demo) runPlan(p, r.state === 'paused' ? r.idx || 0 : 0, r.state === 'paused'); else demoRun(p); } }, icon('play', 13), r.state === 'paused' ? 'Chạy tiếp' : 'Chạy ngay'));
     head.append(h('button', { class: 'btn sm', onclick: () => { const c = JSON.parse(JSON.stringify(p)); Object.assign(c, { id: uid(), name: p.name + ' (bản sao)', demo: false, on: false, run: { state: 'idle', st: [], sids: [] }, created: Date.now(), armedAt: Date.now() }); toast('Đã nhân bản — bản sao đang TẮT, xem lại giờ chạy rồi bật.'); c.nodes.forEach((n) => n.id = uid()); D.plans.unshift(c); U.sel = c.id; save(); render(); } }, 'Nhân bản'));
-    if (CG.pack && !p.demo) head.append(h('button', { class: 'btn sm', title: 'Đóng gói kế hoạch để chạy ở Claude GUI máy khác', onclick: () => CG.pack.exportPlan(p) }, 'Xuất…'));
-    if (CG.lan && !p.demo) head.append(h('button', { class: 'btn sm', title: 'Gửi thẳng qua mạng LAN cho Claude GUI ở máy thợ chạy, theo dõi tiến độ tại đây', onclick: () => CG.lan.sendDialog(p) }, 'Giao máy thợ…'));
-    head.append(h('button', { class: 'btn sm danger-text', onclick: async () => { if (p.demo || await confirmDialog('Xoá kế hoạch?', `“${p.name}” sẽ bị xoá. Các phiên đã chạy vẫn còn trong lịch sử.`, 'Xoá')) { if (busyPlan(p) || running.has(p.id)) stopPlan(p); D.plans = D.plans.filter((x) => x !== p); U.sel = D.plans[0] && D.plans[0].id; U.node = null; save(); render(); } } }, 'Xoá'));
+    if (CG.pack && !p.demo) head.append(h('button', { class: 'btn sm', title: 'Đóng gói Plan để chạy ở Claude GUI máy khác', onclick: () => CG.pack.exportPlan(p) }, 'Xuất…'));
+    if (CG.lan && !p.demo) head.append(h('button', { class: 'btn sm', title: 'Gửi thẳng qua mạng LAN cho Claude GUI ở Worker chạy, theo dõi tiến độ tại đây', onclick: () => CG.lan.sendDialog(p) }, 'Giao cho Worker…'));
+    head.append(h('button', { class: 'btn sm danger-text', onclick: async () => { if (p.demo || await confirmDialog('Xoá Plan?', `“${p.name}” sẽ bị xoá. Các session đã chạy vẫn còn trong lịch sử.`, 'Xoá')) { if (busyPlan(p) || running.has(p.id)) stopPlan(p); D.plans = D.plans.filter((x) => x !== p); U.sel = D.plans[0] && D.plans[0].id; U.node = null; save(); render(); } } }, 'Xoá'));
     flow.append(head);
     if (CG.pack) { const b = CG.pack.banner(p); if (b) flow.append(b); }
     if (r.note) flow.append(h('div', { class: 'sc-note ' + (r.state === 'error' ? 'err' : '') , text: r.note }));
@@ -512,7 +522,7 @@
       h('button', { class: 'btn sm primary', text: 'Chạy bù ngay', onclick: () => { r.missedAt = 0; r.note = 'Chạy bù theo yêu cầu.'; fire(p); render(); } }),
       h('button', { class: 'btn sm', text: 'Bỏ qua lần này', onclick: () => { r.missedAt = 0; r.firedAt = Date.now(); r.note = ''; save(); render(); } })));
     const trig = h('div', { class: 'sc-node trig' + (U.node === 'trig' ? ' sel' : '') },
-      h('div', { class: 'top' }, h('span', { class: 'tag trg', text: 'Kích hoạt' }), h('span', { class: 'st', text: statusText(p) })),
+      h('div', { class: 'top' }, h('span', { class: 'tag trg', text: 'Trigger' }), h('span', { class: 'st', text: statusText(p) })),
       h('div', { class: 'pr', text: trigText(p) + (p.trig.type === 'at' || p.trig.type === 'repeat' ? ` · app đang tắt lúc đó: ${p.trig.missed === 'skip' ? 'bỏ qua' : p.trig.missed === 'ask' ? 'hỏi trước khi chạy bù' : 'chạy bù khi mở lại'}` : '') }));
     trig.onclick = () => { U.node = 'trig'; render(); };
     flow.append(trig);
@@ -522,14 +532,14 @@
       flow.append(nodeCard(p, n, i));
     });
     flow.append(link(p, p.nodes.length, '', false, true));
-    flow.append(h('div', { class: 'sc-end' }, h('button', { class: 'btn sm', onclick: () => addNode(p, p.nodes.length) }, icon('plus', 13), 'Thêm bước')));
+    flow.append(h('div', { class: 'sc-end' }, h('button', { class: 'btn sm', onclick: () => addNode(p, p.nodes.length) }, icon('plus', 13), 'Thêm step')));
   }
   function link(p, i, cond, lit, last) {
-    const add = h('button', { class: 'add', title: 'Chèn bước ở đây', html: svg('plus', 13), onclick: (e) => { e.stopPropagation(); addNode(p, i); } });
+    const add = h('button', { class: 'add', title: 'Chèn step ở đây', html: svg('plus', 13), onclick: (e) => { e.stopPropagation(); addNode(p, i); } });
     return h('div', { class: 'sc-link' + (lit ? ' lit' : '') + (last ? ' last' : '') }, cond ? h('span', { class: 'cond', text: cond }) : null, add);
   }
   function addNode(p, i) {
-    if (busyPlan(p)) return toast('Kế hoạch đang chạy / tạm dừng — bấm Dừng trước khi thêm bước.', true);
+    if (busyPlan(p)) return toast('Plan đang chạy / tạm dừng — bấm Dừng trước khi thêm step.', true);
     p.nodes.splice(i, 0, newNode('cont', i === 0 ? { kind: 'new' } : {}));
     if (p.run.st && p.run.st.length) p.run.st.splice(i, 0, 'wait');
     U.node = i; save(); render();
@@ -538,18 +548,18 @@
     const st = ST[(p.run.st && p.run.st[i]) || 'wait'] || ST.wait;
     const chips = [];
     if (n.kind === 'new') chips.push(['folder', n.cwd ? basename(n.cwd) : '(chưa chọn thư mục)'], ['bot', n.agent || 'agent mặc định'], ['sparkles', n.model ? modelName(n.model) : 'model mặc định']);
-    if (n.branch) chips.push(['branch', `nhánh ${n.branch}${n.base ? ' từ ' + n.base : ''}${n.finish === 'mr' ? ' · push + MR' : ' · commit'}`]);
-    else chips.push(['cornerDownRight', n.target === 'prev' ? (i === 0 ? `phiên “${(p.trig.sess && p.trig.sess.title) || '?'}”` : 'phiên của bước trước') : `phiên “${n.targetTitle || n.target.slice(0, 8)}”`]);
+    if (n.branch) chips.push(['branch', `branch ${n.branch}${n.base ? ' từ ' + n.base : ''}${n.finish === 'mr' ? ' · push + MR' : ' · commit'}`]);
+    else chips.push(['cornerDownRight', n.target === 'prev' ? (i === 0 ? `session “${(p.trig.sess && p.trig.sess.title) || '?'}”` : 'session của step trước') : `session “${n.targetTitle || n.target.slice(0, 8)}”`]);
     chips.push(['zap', modeName(n.mode)], ['gauge', n.effort ? CG.effortLabel(n.effort) : 'effort mặc định']);
     const el = h('div', { class: 'sc-node' + (U.node === i ? ' sel' : '') + (st[2] ? ' ' + st[2] : '') },
-      h('div', { class: 'top' }, h('span', { class: 'tag ' + n.kind, text: n.kind === 'new' ? 'Phiên mới' : 'Nối tiếp phiên' }), h('span', { class: 'idx', text: `Bước ${i + 1}` }),
+      h('div', { class: 'top' }, h('span', { class: 'tag ' + n.kind, text: n.kind === 'new' ? 'Session mới' : 'Nối tiếp session' }), h('span', { class: 'idx', text: `Step ${i + 1}` }),
         h('span', { class: 'st ' + st[2] }, st[2] === 'run' ? h('span', { class: 'spinner' }) : st[0], ' ' + st[1])),
       h('div', { class: 'pr', text: n.prompt || '(chưa có prompt — bấm để sửa)' }),
       h('div', { class: 'chips' }, chips.map(([ic, t]) => h('span', { class: 'chip' }, icon(ic, 12), h('span', { class: 'ellipsis', text: t }))),
         n.atts.map((a) => h('span', { class: 'chip att' }, icon(a.kind === 'image' ? 'image' : a.kind === 'dir' ? 'folder' : a.kind === 'repo' ? 'branch' : 'paperclip', 12), h('span', { class: 'ellipsis', text: basename(a.path) || a.path })))));
     // bước đã chạy: bấm "Mở phiên" để xem
     const sid = p.run.sids && p.run.sids[i];
-    if (sid && !p.demo) el.append(h('button', { class: 'btn xs sc-open', text: 'Mở phiên', onclick: (e) => { e.stopPropagation(); openSess(sid); } }));
+    if (sid && !p.demo) el.append(h('button', { class: 'btn xs sc-open', text: 'Mở session', onclick: (e) => { e.stopPropagation(); openSess(sid); } }));
     el.onclick = () => { U.node = i; render(); };
     return el;
   }
@@ -559,7 +569,7 @@
     if (c) A().activate(c);
   }
   const modelName = (v) => { const m = (A().models() || []).find((x) => x.value === v); return m ? m.displayName || v : v; };
-  const modeName = (v) => (MODES.find((m) => m.v === v) || {}).label || 'Hỏi trước';
+  const modeName = (v) => (MODES.find((m) => m.v === v) || {}).label || 'Ask';
 
   // ----- bảng sửa
   function drawer(p) {
@@ -568,14 +578,14 @@
     const bodyEl = h('div', { class: 'db' });
     let saveFn = () => {};
     const closeD = () => { U.node = null; render(); };
-    box.append(h('div', { class: 'dh' }, h('h3', { text: isTrig ? 'Kích hoạt kế hoạch' : `Sửa bước ${U.node + 1}` }), h('div', { class: 'spacer' }), h('button', { class: 'icon-btn sm', html: svg('x', 15), onclick: closeD })));
+    box.append(h('div', { class: 'dh' }, h('h3', { text: isTrig ? 'Trigger của Plan' : `Sửa step ${U.node + 1}` }), h('div', { class: 'spacer' }), h('button', { class: 'icon-btn sm', html: svg('x', 15), onclick: closeD })));
     box.append(bodyEl);
     const foot = h('div', { class: 'df' }, h('button', { class: 'btn primary', id: 'sc-save', text: 'Lưu', onclick: () => { if (saveFn() !== false) { save(); closeD(); } } }));
     if (!isTrig) {
       const i = U.node;
-      foot.append(h('button', { class: 'btn', text: 'Nhân bản', onclick: () => { if (busyPlan(p)) return toast('Kế hoạch đang chạy / tạm dừng — bấm Dừng trước.', true); const n = JSON.parse(JSON.stringify(p.nodes[i])); n.id = uid(); p.nodes.splice(i + 1, 0, n); if (p.run.st && p.run.st.length) p.run.st.splice(i + 1, 0, 'wait'); save(); closeD(); } }));
+      foot.append(h('button', { class: 'btn', text: 'Nhân bản', onclick: () => { if (busyPlan(p)) return toast('Plan đang chạy / tạm dừng — bấm Dừng trước.', true); const n = JSON.parse(JSON.stringify(p.nodes[i])); n.id = uid(); p.nodes.splice(i + 1, 0, n); if (p.run.st && p.run.st.length) p.run.st.splice(i + 1, 0, 'wait'); save(); closeD(); } }));
       foot.append(h('div', { class: 'spacer' }));
-      foot.append(h('button', { class: 'btn danger-text', text: 'Xoá bước', disabled: p.nodes.length < 2, onclick: () => { if (busyPlan(p)) return toast('Kế hoạch đang chạy / tạm dừng — bấm Dừng trước khi xoá bước.', true); p.nodes.splice(i, 1); if (p.run.st) p.run.st.splice(i, 1); if (p.run.sids) p.run.sids.splice(i, 1); save(); closeD(); } }));
+      foot.append(h('button', { class: 'btn danger-text', text: 'Xoá step', disabled: p.nodes.length < 2, onclick: () => { if (busyPlan(p)) return toast('Plan đang chạy / tạm dừng — bấm Dừng trước khi xoá step.', true); p.nodes.splice(i, 1); if (p.run.st) p.run.st.splice(i, 1); if (p.run.sids) p.run.sids.splice(i, 1); save(); closeD(); } }));
       saveFn = nodeForm(bodyEl, p, p.nodes[i], i);
     } else saveFn = trigForm(bodyEl, p);
     box.append(foot);
@@ -607,14 +617,14 @@
     loadAgents();
     const modelSel = selectEl([['', 'Mặc định'], ...(A().models() || []).filter((m) => m.value !== 'default').map((m) => [m.value, m.displayName || m.value])], n.model);
     const modeSel = selectEl(MODES.map((m) => [m.v, m.label + (m.v === 'bypassPermissions' && !st.allowBypass ? ' (chưa bật trong Cài đặt)' : ''), m.v === 'bypassPermissions' && !st.allowBypass]), n.mode, 'sc-mode');
-    if (A().autoBypassOn()) { modeSel.disabled = true; modeSel.title = 'Đang bật “Việc chạy tự động luôn Bỏ qua quyền” (Cài đặt › Hành vi) — bước này sẽ chạy Bỏ qua quyền, không dừng hỏi quyền.'; }
+    if (A().autoBypassOn()) { modeSel.disabled = true; modeSel.title = 'Đang bật “Việc chạy tự động luôn Bypass permissions” (Cài đặt › Hành vi) — step này sẽ chạy Bypass permissions, không dừng hỏi quyền.'; }
     const effSel = selectEl([['', 'Mặc định'], ...EFFORTS.map((e) => [e.v, e.label])], n.effort);
     const condSel = selectEl(Object.entries(CONDS), n.cond, 'sc-cond');
     const waitIn = h('input', { type: 'number', min: 1, max: 1440, value: n.waitMin || 10, class: 'sc-wait' });
     // nối tiếp vào phiên nào
     const tgt = [];
-    if (i > 0) tgt.push(['prev', `Phiên của bước ${i}`]);
-    else if (p.trig.type === 'after' && p.trig.sess) tgt.push(['prev', `Phiên “${p.trig.sess.title}” (phiên kích hoạt)`]);
+    if (i > 0) tgt.push(['prev', `Session của step ${i}`]);
+    else if (p.trig.type === 'after' && p.trig.sess) tgt.push(['prev', `Session “${p.trig.sess.title}” (session của Trigger)`]);
     for (const s of (S().all || []).filter((x) => !x.child).slice(0, 40)) tgt.push([s.id, (s.title || s.id).slice(0, 70)]);
     if (n.target !== 'prev' && !tgt.some(([v]) => v === n.target)) tgt.push([n.target, n.targetTitle || n.target]);
     const tgtSel = selectEl(tgt, n.target === 'prev' && !tgt.length ? '' : n.target);
@@ -633,22 +643,22 @@
       h('button', { class: 'btn sm', onclick: async () => { const d = await api.pickDir(cwdSel.value); if (d) { atts.push({ kind: 'dir', path: d }); drawAtts(); } } }, icon('folder', 13), 'Thư mục'),
       h('button', { class: 'btn sm', onclick: async () => { const v = await promptDialog('Repo liên quan', '', 'Đường dẫn repo trên máy hoặc địa chỉ git (https://…, git@…)'); if (v && v.trim()) { atts.push({ kind: 'repo', path: v.trim() }); drawAtts(); } } }, icon('branch', 13), 'Repo'));
     const onlyNew = [field('Thư mục dự án', cwdSel), h('div', { class: 'two' }, field('Agent', agentSel), field('Model', modelSel))];
-    const onlyCont = [field('Nối tiếp vào', tgtSel, h('div', { class: 'hint', text: 'Prompt được gửi thẳng vào phiên đó, Claude làm tiếp với toàn bộ ngữ cảnh cũ. Phiên đang bận thì chờ nó xong rồi mới gửi.' }))];
+    const onlyCont = [field('Nối tiếp vào', tgtSel, h('div', { class: 'hint', text: 'Prompt được gửi thẳng vào session đó, Claude làm tiếp với toàn bộ context cũ. Session đang bận thì chờ nó xong rồi mới gửi.' }))];
     const waitRow = field('Chờ (phút)', waitIn);
     const apply = () => { onlyNew.forEach((x) => x.classList.toggle('hidden', kind !== 'new')); onlyCont.forEach((x) => x.classList.toggle('hidden', kind !== 'cont')); waitRow.classList.toggle('hidden', condSel.value !== 'wait'); };
     condSel.onchange = apply;
     el.append(
-      field('Loại bước', seg([['new', '＋ Mở phiên mới'], ['cont', '↪ Nối tiếp phiên']], kind, (v) => { kind = v; apply(); }, 'sc-kind')),
+      field('Loại step', seg([['new', '＋ Mở session mới'], ['cont', '↪ Nối tiếp session']], kind, (v) => { kind = v; apply(); }, 'sc-kind')),
       ...onlyCont,
       field('Prompt', ta, attRow, attBox),
       ...onlyNew,
-      h('div', { class: 'two', id: 'sc-opts' }, field(A().autoBypassOn() ? 'Chế độ quyền · tự động: Bỏ qua quyền' : 'Chế độ quyền', modeSel), field('Effort', effSel)),
-      h('div', { class: 'two', id: 'sc-condbox' }, field('Bước kế tiếp chạy', condSel), waitRow),
-      h('div', { class: 'hint', text: 'Chế độ "Hỏi trước" thì bước sẽ dừng chờ bạn bấm cho phép (có thông báo Windows). Chạy qua đêm không ai trông thì chọn "Tự chấp nhận sửa" hoặc "Tự động". Hết giới hạn giữa chừng: kế hoạch tạm dừng và tự chạy tiếp khi giới hạn hồi.' }));
+      h('div', { class: 'two', id: 'sc-opts' }, field(A().autoBypassOn() ? 'Chế độ quyền · tự động: Bypass permissions' : 'Chế độ quyền', modeSel), field('Effort', effSel)),
+      h('div', { class: 'two', id: 'sc-condbox' }, field('Step kế tiếp chạy', condSel), waitRow),
+      h('div', { class: 'hint', text: 'Chế độ "Ask" thì step sẽ dừng chờ bạn bấm cho phép (có thông báo Windows). Chạy qua đêm không ai trông thì chọn "Accept edits" hoặc "Auto". Hết giới hạn giữa chừng: Plan tạm dừng và tự chạy tiếp khi giới hạn hồi.' }));
     apply();
     setTimeout(() => ta.focus(), 50);
     return () => {
-      if (kind === 'new' && (!cwdSel.value || cwdSel.value === '__pick')) { toast('Chọn thư mục dự án cho bước này.', true); return false; }
+      if (kind === 'new' && (!cwdSel.value || cwdSel.value === '__pick')) { toast('Chọn thư mục dự án cho step này.', true); return false; }
       const tv = tgtSel.value;
       Object.assign(n, { kind, prompt: ta.value, atts, cwd: cwdSel.value, agent: agentSel.value, model: modelSel.value, mode: modeSel.value, effort: effSel.value, cond: condSel.value, waitMin: +waitIn.value || 10,
         target: kind === 'cont' ? tv || 'prev' : 'prev', targetTitle: kind === 'cont' && tv !== 'prev' ? (tgtSel.selectedOptions[0] || {}).text || '' : '' });
@@ -674,9 +684,9 @@
     const blocks = {
       at: field('Thời điểm', h('div', { class: 'two' }, date, time)),
       repeat: h('div', {}, field('Giờ', rtime), field('Các ngày', dayBox)),
-      reset: h('div', {}, h('div', { class: 'hint', text: `Giới hạn 5 giờ hồi lúc ${resetLabel(L.s && L.s.reset)}, giới hạn tuần hồi ${resetLabel(L.w && L.w.reset)}. Giờ hồi cập nhật liên tục, kế hoạch tự dời theo.` }),
+      reset: h('div', {}, h('div', { class: 'hint', text: `5-hour limit hồi lúc ${resetLabel(L.s && L.s.reset)}, Weekly limit hồi ${resetLabel(L.w && L.w.reset)}. Giờ hồi cập nhật liên tục, Plan tự dời theo.` }),
         field('Chỉ chạy nếu sau khi hồi còn ít nhất (% giới hạn, 0 = luôn chạy)', minLeft), h('label', { class: 'chk' }, every, ' Chạy lại mỗi lần giới hạn hồi')),
-      after: field('Phiên cần chờ', sessSel, h('div', { class: 'hint', text: 'Phiên đó xong lượt hiện tại thì bước 1 chạy (bước 1 có thể "Nối tiếp phiên" để gửi tiếp vào chính phiên đó). ● = đang chạy.' })),
+      after: field('Session cần chờ', sessSel, h('div', { class: 'hint', text: 'Session đó xong turn hiện tại thì step 1 chạy (step 1 có thể "Nối tiếp session" để gửi tiếp vào chính session đó). ● = đang chạy.' })),
       missed: field('Nếu app đang tắt đúng lúc đó', missed),
     };
     const apply = () => {
@@ -685,13 +695,13 @@
       blocks.missed.classList.toggle('hidden', type !== 'at' && type !== 'repeat');
     };
     typeSel.onchange = () => { type = typeSel.value; apply(); };
-    el.append(field('Tên kế hoạch', name), field('Kích hoạt', typeSel), blocks.at, blocks.repeat, blocks.reset, blocks.after, blocks.missed,
-      h('div', { class: 'hint', text: 'Có lịch chờ chạy thì khi đóng cửa sổ, app thu xuống khay hệ thống để tới giờ vẫn chạy được (tắt trong Cài đặt).' }));
+    el.append(field('Tên Plan', name), field('Trigger', typeSel), blocks.at, blocks.repeat, blocks.reset, blocks.after, blocks.missed,
+      h('div', { class: 'hint', text: 'Có Plan chờ chạy thì khi đóng cửa sổ, app thu xuống khay hệ thống để tới giờ vẫn chạy được (tắt trong Cài đặt).' }));
     apply();
     return () => {
-      if (type === 'after' && !sessSel.value) { toast('Chưa có phiên nào để chờ. Mở một phiên trước.', true); return false; }
+      if (type === 'after' && !sessSel.value) { toast('Chưa có session nào để chờ. Mở một session trước.', true); return false; }
       if (type === 'repeat' && !days.size) { toast('Chọn ít nhất một ngày.', true); return false; }
-      p.name = name.value.trim() || 'Kế hoạch';
+      p.name = name.value.trim() || 'Plan';
       const prevType = t.type;
       const before = JSON.stringify([t.type, t.date, t.time, (t.days || []).slice().sort(), t.sess && t.sess.id, t.minLeft, t.everyReset]);
       Object.assign(t, { type, date: date.value, time: type === 'repeat' ? rtime.value : time.value, days: [...days].sort(), minLeft: +minLeft.value || 0, everyReset: every.checked, missed: missed.value,
@@ -702,7 +712,7 @@
         p.armedAt = Date.now();
         p.run.firedAt = 0; p.run.firedReset = 0; p.run.missedAt = 0;
         if (p.run.state === 'done' || p.run.state === 'error') { p.run.state = 'idle'; p.run.note = ''; }
-        if (type === 'at') { const v = new Date(`${t.date}T${t.time || '00:00'}`).getTime(); if (v < Date.now() - 60e3) toast('Giờ đã chọn đã qua — kế hoạch sẽ chạy ngay (chạy bù).'); }
+        if (type === 'at') { const v = new Date(`${t.date}T${t.time || '00:00'}`).getTime(); if (v < Date.now() - 60e3) toast('Giờ đã chọn đã qua — Plan sẽ chạy ngay (chạy bù).'); }
       } else if (prevType !== type) p.armedAt = Date.now();
     };
   }
@@ -716,14 +726,18 @@
       const nb = $('#btn-new');
       if (!nb) return;
       nav = h('button', { id: 'nav-sched', class: 'new-session nav-sched', onclick: () => (U.open ? closePage() : openPage()) },
-        icon('clock', 16), h('span', { text: 'Lịch & hàng đợi' }), h('span', { class: 'nav-new hidden', text: 'MỚI' }), h('span', { class: 'nav-count hidden' }));
+        icon('clock', 16), h('span', { text: 'Autopilot' }), h('span', { class: 'nav-new hidden', text: 'MỚI' }), h('span', { class: 'nav-count hidden' }));
       nb.after(nav);
     }
     const n = D.plans.filter((p) => p.on && !p.demo).length, runningN = D.plans.filter((p) => p.run.state === 'running').length;
     const cnt = nav.querySelector('.nav-count');
-    cnt.textContent = runningN ? `${runningN} đang chạy` : n || '';
+    // Plan mới chờ duyệt / đang dừng chờ bạn: hiện ngay ở thanh bên, khỏi phải mở trang mới biết
+    const waitN = D.plans.filter((p) => { if (p.demo || !p.on) return false; const b = planBadge(p); return !!(b && b[0] === 'wait'); }).length;
+    cnt.textContent = waitN ? `${waitN} chờ duyệt` : runningN ? `${runningN} đang chạy` : n || '';
     cnt.classList.toggle('hidden', !n && !runningN);
-    cnt.classList.toggle('run', !!runningN);
+    cnt.classList.toggle('run', !!runningN && !waitN);
+    cnt.classList.toggle('wait', !!waitN);
+    nav.title = waitN ? `${waitN} Plan cần bạn xem / duyệt${runningN ? ` · ${runningN} đang chạy` : ''}` : '';
     nav.querySelector('.nav-new').classList.toggle('hidden', !!S().settings.schedTourDone);
   }
   function sendMoreMenu() {
@@ -739,14 +753,14 @@
       { label: 'Gửi ngay', desc: busy ? 'Claude đang làm: tin được gửi bổ sung giữa chừng' : null, icon: 'arrowUp', kbd: 'Enter', disabled: !has, onClick: () => $('#btn-send').click() },
       busy ? { label: 'Đổi hướng', desc: 'Dừng việc đang làm, rồi làm theo tin này', icon: 'cornerDownRight', disabled: !has, onClick: () => { redirect(c); } } : null,
       '-',
-      { label: 'Xếp sau việc hiện tại', desc: busy ? 'Phiên này xong lượt đang chạy thì tự gửi tin này' : 'Phiên đang rảnh — gửi ngay là được', icon: 'listPlus', disabled: !has || !busy || !c.count, onClick: () => { queueAfter(c, text, nodeAtts()); clear(); } },
-      { label: 'Lên lịch gửi…', desc: 'Gửi vào phiên này theo giờ / khi giới hạn hồi', icon: 'clock', disabled: !has || !c || !c.count, onClick: () => { scheduleSend(c, text, nodeAtts()); clear(); } },
-      S().settings.guiSkills !== false && CG.autopilot ? { label: 'Lên kế hoạch & lập lịch', desc: 'Claude lên kế hoạch chi tiết, hỏi rồi chia thành nhiều task (mỗi task model/effort riêng) để bạn duyệt', icon: 'layers', disabled: !has || busy, onClick: () => CG.autopilot.planFromComposer() } : null,
-      CG.lark ? { label: 'Hỏi qua Lark…', desc: 'Gửi nội dung đang gõ thành câu hỏi cho người thật (designer…) qua bot Lark — câu trả lời quay về phiên này', icon: 'message', disabled: !has, onClick: () => { CG.lark.compose({ question: text }); clear(); } } : null,
-      { label: 'Mở phiên mới sau khi xong…', desc: busy ? 'Phiên này xong thì mở phiên mới với tin này' : 'Lên lịch mở phiên mới với tin này', icon: 'plus', disabled: !has || !c, onClick: () => { newAfter(c, text, nodeAtts(), busy); clear(); } },
-      lostImg ? { header: 'Ảnh dán từ clipboard không đưa vào lịch được — hãy đính kèm bằng tệp' } : null,
+      { label: 'Xếp sau việc hiện tại', desc: busy ? 'Session này xong turn đang chạy thì tự gửi tin này' : 'Session đang rảnh — gửi ngay là được', icon: 'listPlus', disabled: !has || !busy || !c.count, onClick: () => { queueAfter(c, text, nodeAtts()); clear(); } },
+      { label: 'Hẹn giờ gửi…', desc: 'Gửi vào session này theo giờ / khi giới hạn hồi', icon: 'clock', disabled: !has || !c || !c.count, onClick: () => { scheduleSend(c, text, nodeAtts()); clear(); } },
+      S().settings.guiSkills !== false && CG.autopilot ? { label: 'Lập Plan với Autopilot', kbd: '/autopilot', desc: 'Claude lập Plan chi tiết, chia thành nhiều task (mỗi task model/effort riêng) để bạn duyệt', icon: 'layers', disabled: !has || busy, onClick: () => CG.autopilot.planFromComposer() } : null,
+      CG.lark ? { label: 'Hỏi qua Lark…', desc: 'Gửi nội dung đang gõ thành câu hỏi cho người thật (designer…) qua bot Lark — câu trả lời quay về session này', icon: 'message', disabled: !has, onClick: () => { CG.lark.compose({ question: text }); clear(); } } : null,
+      { label: 'Mở session mới sau khi xong…', desc: busy ? 'Session này xong thì mở session mới với tin này' : 'Hẹn giờ mở session mới với tin này', icon: 'plus', disabled: !has || !c, onClick: () => { newAfter(c, text, nodeAtts(), busy); clear(); } },
+      lostImg ? { header: 'Ảnh dán từ clipboard không đưa vào Plan được — hãy đính kèm bằng tệp' } : null,
       '-',
-      { label: 'Mở Lịch & hàng đợi', icon: 'clock', onClick: () => openPage() },
+      { label: 'Mở Autopilot', icon: 'clock', onClick: () => openPage() },
     ], { place: 'top' });
   }
   function redirect(c) {
@@ -762,13 +776,13 @@
     const node = newNode('cont', { prompt: text, atts, target: 'prev', mode: c.mode, cwd: c.cwd, ...(o.display ? { display: o.display } : {}) });
     if (p) { p.nodes.push(node); if (p.run.st && p.run.st.length) p.run.st.push('wait'); }
     else {
-      p = newPlan({ name: `Hàng đợi: ${(c.title || 'phiên').slice(0, 40)}`, queue: true, nodes: [node] });
+      p = newPlan({ name: `Autopilot: ${(c.title || 'session').slice(0, 40)}`, queue: true, nodes: [node] });
       p.trig = { ...p.trig, type: 'after', sess: { id: c.sid, title: c.title || c.sid } };
       p.armedAt = Date.now();
       D.plans.unshift(p);
     }
     save(); render();
-    if (!o.quiet) toast(`Đã xếp vào hàng đợi (bước ${p.nodes.length}). Phiên này xong thì tự gửi.`);
+    if (!o.quiet) toast(`Đã xếp vào Autopilot (step ${p.nodes.length}). Session này xong thì tự gửi.`);
     return p;
   }
   // việc Claude gợi ý (thẻ trong chat) → kế hoạch một bước "Phiên mới", có thể chạy trên nhánh git riêng
@@ -785,12 +799,12 @@
     return p;
   }
   function scheduleSend(c, text, atts) {
-    const p = newPlan({ name: `Gửi hẹn giờ: ${(c.title || 'phiên').slice(0, 40)}`, nodes: [newNode('cont', { prompt: text, atts, target: c.sid, targetTitle: c.title || c.sid, mode: c.mode, cwd: c.cwd })] });
+    const p = newPlan({ name: `Gửi hẹn giờ: ${(c.title || 'session').slice(0, 40)}`, nodes: [newNode('cont', { prompt: text, atts, target: c.sid, targetTitle: c.title || c.sid, mode: c.mode, cwd: c.cwd })] });
     D.plans.unshift(p); save();
     openPage(p.id); U.node = 'trig'; render();
   }
   function newAfter(c, text, atts, busy) {
-    const p = newPlan({ name: `Phiên mới sau: ${(c.title || 'phiên').slice(0, 40)}`, nodes: [newNode('new', { prompt: text, atts, cwd: c.cwd, mode: c.mode, model: c.model === 'default' ? '' : c.model, effort: c.effort })] });
+    const p = newPlan({ name: `Session mới sau: ${(c.title || 'session').slice(0, 40)}`, nodes: [newNode('new', { prompt: text, atts, cwd: c.cwd, mode: c.mode, model: c.model === 'default' ? '' : c.model, effort: c.effort })] });
     if (busy && c.count) { p.trig = { ...p.trig, type: 'after', sess: { id: c.sid, title: c.title || c.sid } }; p.armedAt = Date.now(); }
     D.plans.unshift(p); save();
     openPage(p.id); U.node = busy ? 0 : 'trig'; render();
@@ -812,31 +826,39 @@
   // Kế hoạch mẫu
   // =====================================================================
   const TPL = [
-    { n: '🌙 Chạy qua đêm', d: 'Hẹn 23:00: mở phiên làm việc lớn, rồi nối tiếp viết test và tóm tắt thay đổi.', make: () => { const p = newPlan({ name: 'Chạy qua đêm' }); const d = new Date(); if (d.getHours() >= 23) d.setDate(d.getDate() + 1);
+    { n: '🌙 Chạy qua đêm', d: 'Hẹn 23:00: mở session làm việc lớn, rồi nối tiếp viết test và tóm tắt thay đổi.', make: () => { const p = newPlan({ name: 'Chạy qua đêm' }); const d = new Date(); if (d.getHours() >= 23) d.setDate(d.getDate() + 1);
       p.trig = { ...p.trig, type: 'at', date: `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`, time: '23:00' };
       p.nodes = [newNode('new', { prompt: '' }), newNode('cont', { prompt: 'Viết test cho phần vừa làm, chạy và sửa đến khi pass.' }), newNode('cont', { prompt: 'Tóm tắt các thay đổi vào CHANGELOG.md (không commit, không push).', cond: 'any' })]; return p; } },
-    { n: '♻ Khi giới hạn hồi', d: 'Tự chạy ngay khi giới hạn 5 giờ hồi, để không phí lượt dùng.', make: () => { const p = newPlan({ name: 'Khi giới hạn hồi' }); p.trig = { ...p.trig, type: 'reset5' }; return p; } },
+    { n: '♻ Khi giới hạn hồi', d: 'Tự chạy ngay khi 5-hour limit hồi, để không phí lượt dùng.', make: () => { const p = newPlan({ name: 'Khi giới hạn hồi' }); p.trig = { ...p.trig, type: 'reset5' }; return p; } },
     { n: '🔁 Việc định kỳ', d: 'Ví dụ 8:30 sáng thứ 2: tổng hợp commit tuần trước thành báo cáo.', make: () => { const p = newPlan({ name: 'Báo cáo định kỳ' }); p.trig = { ...p.trig, type: 'repeat', time: '08:30', days: [1] }; p.nodes = [newNode('new', { prompt: 'Tổng hợp các commit tuần trước thành báo cáo ngắn (theo người, theo tính năng).', mode: 'default' })]; return p; } },
-    { n: '⛓ Nối đuôi phiên đang chạy', d: 'Phiên đang chạy xong thì gửi tiếp prompt vào chính phiên đó.', make: () => { const p = newPlan({ name: 'Nối đuôi phiên' }); const c = S().active; p.trig = { ...p.trig, type: 'after', sess: c && c.count ? { id: c.sid, title: c.title || c.sid } : null }; p.nodes = [newNode('cont', { prompt: '' })]; return p; } },
+    { n: '⛓ Nối đuôi session đang chạy', d: 'Session đang chạy xong thì gửi tiếp prompt vào chính session đó.', make: () => { const p = newPlan({ name: 'Nối đuôi session' }); const c = S().active; p.trig = { ...p.trig, type: 'after', sess: c && c.count ? { id: c.sid, title: c.title || c.sid } : null }; p.nodes = [newNode('cont', { prompt: '' })]; return p; } },
   ];
   function templates() {
     let m = null;
     const close = () => m && m.close();
     const body = h('div', { class: 'tpl' }, TPL.map((t) => h('div', { onclick: () => { close(); const p = t.make(); p.armedAt = Date.now(); D.plans.unshift(p); save(); openPage(p.id); U.node = 'trig'; render(); } }, h('b', { text: t.n }), h('span', { text: t.d }))));
-    m = modal('Tạo kế hoạch', h('div', {}, h('div', { class: 'hint', style: 'margin-bottom:8px', text: 'Chọn một mẫu rồi sửa lại theo ý, hoặc tạo kế hoạch trống.' }), body),
-      [h('button', { class: 'btn', text: 'Đóng', onclick: () => close() }), h('button', { class: 'btn primary', text: 'Kế hoạch trống', onclick: () => { close(); const p = newPlan(); p.armedAt = Date.now(); D.plans.unshift(p); save(); openPage(p.id); U.node = 'trig'; render(); } })], { cls: 'sc-tpl-modal' });
+    m = modal('Tạo Plan', h('div', {}, h('div', { class: 'hint', style: 'margin-bottom:8px', text: 'Chọn một mẫu rồi sửa lại theo ý, hoặc tạo Plan trống.' }), body),
+      [h('button', { class: 'btn', text: 'Đóng', onclick: () => close() }), h('button', { class: 'btn primary', text: 'Plan trống', onclick: () => { close(); const p = newPlan(); p.armedAt = Date.now(); D.plans.unshift(p); save(); openPage(p.id); U.node = 'trig'; render(); } })], { cls: 'sc-tpl-modal' });
   }
 
   // =====================================================================
   // Có gì mới + hướng dẫn (8 bước, robot dẫn đường)
   // =====================================================================
   const NEWS = {
+    '2.0.0': [
+      ['terminal', 'Lệnh /autopilot', 'Gõ /autopilot <việc cần làm> là Claude lập Plan nhiều task và nộp cho bạn duyệt, không phải mô tả lại. Để trống = lập từ điều vừa bàn.', true],
+      ['clock', 'Plan luôn hiện', 'Claude ghi Plan bằng cách nào cũng nhận được. Có thông báo kèm nút “Mở để duyệt” và số Plan chờ duyệt ở sidebar. Draft bạn đã sửa tay không bị đè.'],
+      ['shield', 'Arbiter: task tắc có người gỡ', 'Task đỏ hoài hoặc sửa mãi một lỗi thì GUI gọi Arbiter tìm nguyên nhân gốc. Chọn quyền cho từng Plan: Ask · Safe · Full (chạy qua đêm, sáng đọc báo cáo).', true],
+      ['check', 'Build / test không giẫm nhau', 'Mỗi task build trong bản sao git riêng, không dính code đang viết dở của task khác; các lượt build xếp hàng chung.'],
+      ['layers', 'Plugin: dán link là quét', 'Cài đặt › Plugin: dán link, xem danh sách plugin có trong đó rồi chọn cài; từng mod có công tắc riêng.'],
+      ['book', 'Tên gọi mới', 'Lịch & hàng đợi → Autopilot · Kế hoạch → Plan · Giai đoạn → Phase · Phiên → Session · Phiên điều phối → Orchestrator · Bàn giao → Handoff · Vùng sửa → Scope · Tiêu chí xong → Acceptance · Dừng chờ duyệt → Checkpoint · Bản sửa lịch → Revision'],
+    ],
     '1.7.0': [
-      ['clock', 'Lịch & hàng đợi', 'Hẹn giờ cho Claude chạy, xếp nhiều prompt nối đuôi, tự chạy khi giới hạn hồi.', true],
+      ['clock', 'Autopilot', 'Hẹn giờ cho Claude chạy, xếp nhiều prompt nối đuôi, tự chạy khi giới hạn hồi.', true],
       ['bot', 'Linh vật robot mới', 'Mắt LED biểu cảm theo việc Claude đang làm, đeo tai nghe khi bạn mở nhạc. Kéo để đổi chỗ.', true],
-      ['eye', 'Tự mở khung xem', 'Claude tạo trang web, md, pdf hay chạy localhost → hiện luôn bên cạnh.', false],
+      ['eye', 'Tự mở Preview', 'Claude tạo trang web, md, pdf hay chạy localhost → hiện luôn bên cạnh.', false],
       ['message', 'Nhắn bổ sung giữa chừng', 'Claude tiếp thu rồi làm tiếp việc đang dở, không bỏ ngang.', false],
-      ['sparkles', 'Hiệu ứng chuyển phiên', 'Chuyển phiên, gửi tin, mở bảng đều mượt hơn.', false],
+      ['sparkles', 'Hiệu ứng chuyển session', 'Chuyển session, gửi tin, mở bảng đều mượt hơn.', false],
     ],
   };
   async function whatsNew(force) {
@@ -855,7 +877,7 @@
     const close = () => m && m.close();
     m = modal(null, body, [
       h('button', { class: 'btn', text: 'Để sau', onclick: () => { close(); renderNav(); } }),
-      h('button', { class: 'btn primary', text: 'Xem hướng dẫn Lịch & hàng đợi (1 phút)', onclick: () => { close(); openPage(); setTimeout(tour, 250); } }),
+      h('button', { class: 'btn primary', text: 'Xem hướng dẫn Autopilot (1 phút)', onclick: () => { close(); openPage(); setTimeout(tour, 250); } }),
     ], { cls: 'wn-modal' });
     if (CG.mascot && CG.mascot.createBot) { const b = CG.mascot.createBot(bot, 96); b.state('love'); setTimeout(() => b.state('done'), 1500); }
   }
@@ -863,26 +885,26 @@
   const T = { on: false };
   const nodesEl = () => [...document.querySelectorAll('#sched-page .sc-node:not(.trig)')];
   const STEPS = [
-    { el: () => $('#nav-sched'), face: 'done', title: 'Mục mới: Lịch & hàng đợi',
-      text: 'Hẹn giờ cho Claude làm việc và <b>xếp nhiều prompt nối đuôi</b>: bước này xong thì bước sau tự chạy, kể cả khi bạn không ngồi máy. Có lịch chờ thì đóng cửa sổ app thu xuống khay để tới giờ vẫn chạy.' },
-    { el: () => $('#sched-page .sc-plans'), face: 'reading', title: 'Danh sách kế hoạch',
-      text: 'Mỗi thẻ ghi cách kích hoạt và lần chạy tới. Gạt công tắc để tạm tắt. Phía trên là <b>giờ hồi giới hạn 5 giờ và tuần</b>: kế hoạch có thể chạy đúng lúc đó để không phí lượt.' },
-    { el: () => $('#sched-page .sc-node.trig'), face: 'thinking', title: 'Kích hoạt: khi nào chạy',
-      text: 'Giờ cụ thể, lặp theo thứ trong tuần, khi giới hạn hồi, hoặc <b>ngay sau khi một phiên đang chạy xong</b>. Bấm vào để đổi bất kỳ lúc nào.' },
-    { el: () => nodesEl()[0], face: 'writing', title: 'Mỗi bước là một prompt',
-      text: '<b class="t-new">Thẻ cam</b> mở phiên mới (thư mục, agent, model, effort). <b class="t-cont">Thẻ xanh</b> nối tiếp phiên trước, giữ nguyên ngữ cảnh. Chạy xong, bấm "Mở phiên" trên thẻ để xem.' },
+    { el: () => $('#nav-sched'), face: 'done', title: 'Autopilot',
+      text: 'Hẹn giờ cho Claude làm việc và <b>xếp nhiều prompt nối đuôi</b>: step này xong thì step sau tự chạy, kể cả khi bạn không ngồi máy. Có Plan chờ thì đóng cửa sổ app thu xuống khay để tới giờ vẫn chạy.' },
+    { el: () => $('#sched-page .sc-plans'), face: 'reading', title: 'Danh sách Plan',
+      text: 'Mỗi thẻ ghi Trigger và lần chạy tới. Gạt công tắc để tạm tắt. Phía trên là <b>giờ hồi của 5-hour / Weekly limit</b>: Plan có thể chạy đúng lúc đó để không phí lượt.' },
+    { el: () => $('#sched-page .sc-node.trig'), face: 'thinking', title: 'Trigger: khi nào chạy',
+      text: 'Giờ cụ thể, lặp theo thứ trong tuần, khi giới hạn hồi, hoặc <b>ngay sau khi một session đang chạy xong</b>. Bấm vào để đổi bất kỳ lúc nào.' },
+    { el: () => nodesEl()[0], face: 'writing', title: 'Mỗi step là một prompt',
+      text: '<b class="t-new">Thẻ cam</b> mở session mới (thư mục, agent, model, effort). <b class="t-cont">Thẻ xanh</b> nối tiếp session trước, giữ nguyên context. Chạy xong, bấm "Mở session" trên thẻ để xem.' },
     { el: () => nodesEl()[1], face: 'permission', wait: 'click', title: 'Thử nào!',
-      text: '<span class="t-act">Bấm vào bước 2</span> để mở bảng sửa. Lịch đã lên rồi vẫn sửa được.' },
-    { el: () => $('#sched-page .sc-drawer .db'), face: 'idle', title: 'Sửa một bước',
-      text: 'Đổi <b>loại bước</b>, viết prompt, <b>đính kèm</b> tệp / ảnh / video / thư mục / repo, chọn <b>chế độ quyền, effort</b> và <b>khi nào sang bước sau</b>. Chạy qua đêm thì chọn "Tự chấp nhận sửa" để Claude không dừng chờ bạn.' },
-    { el: () => document.querySelectorAll('#sched-page .sc-link')[2], face: 'permission', wait: 'add', pre: () => { U.node = null; render(); U.page.classList.add('tour-show'); }, title: 'Chèn thêm bước',
-      text: 'Rê chuột lên đường nối giữa hai bước sẽ hiện nút ＋. <span class="t-act">Bấm ＋ để chèn một bước</span>.' },
+      text: '<span class="t-act">Bấm vào step 2</span> để mở bảng sửa. Plan đã lên rồi vẫn sửa được.' },
+    { el: () => $('#sched-page .sc-drawer .db'), face: 'idle', title: 'Sửa một step',
+      text: 'Đổi <b>loại step</b>, viết prompt, <b>đính kèm</b> tệp / ảnh / video / thư mục / repo, chọn <b>chế độ quyền, effort</b> và <b>khi nào sang step sau</b>. Chạy qua đêm thì chọn "Accept edits" để Claude không dừng chờ bạn.' },
+    { el: () => document.querySelectorAll('#sched-page .sc-link')[2], face: 'permission', wait: 'add', pre: () => { U.node = null; render(); U.page.classList.add('tour-show'); }, title: 'Chèn thêm step',
+      text: 'Rê chuột lên đường nối giữa hai step sẽ hiện nút ＋. <span class="t-act">Bấm ＋ để chèn một step</span>.' },
     { el: () => $('#btn-send-more'), face: 'celebrate', last: true, pre: () => { U.page.classList.remove('tour-show'); U.node = null; closePage(); }, title: 'Từ ô chat cũng được 🎉',
-      text: 'Đang chat mà muốn xếp việc tiếp theo thì bấm <b>▴</b> cạnh nút gửi (<kbd>Ctrl+Shift+Enter</kbd>): xếp sau việc hiện tại, hẹn giờ, hoặc mở phiên mới sau khi xong. Xem lại hướng dẫn bằng nút <b>?</b> trên trang Lịch.' },
+      text: 'Đang chat mà muốn xếp việc tiếp theo thì bấm <b>▴</b> cạnh nút gửi (<kbd>Ctrl+Shift+Enter</kbd>): xếp sau việc hiện tại, hẹn giờ, hoặc mở session mới sau khi xong. Xem lại hướng dẫn bằng nút <b>?</b> trên trang Plan.' },
   ];
   function demoPlan() {
     const p = newPlan({ name: 'Đêm nay refactor (ví dụ)', demo: true, on: false });
-    p.nodes = [newNode('new', { prompt: 'Refactor module network/: tách PacketHandler thành từng file theo opcode, giữ nguyên hành vi. Chạy build sau mỗi bước.', effort: 'high' }),
+    p.nodes = [newNode('new', { prompt: 'Refactor module network/: tách PacketHandler thành từng file theo opcode, giữ nguyên hành vi. Chạy build sau mỗi step.', effort: 'high' }),
       newNode('cont', { prompt: 'Viết test cho các handler vừa tách, chạy và sửa đến khi pass.' }),
       newNode('cont', { prompt: 'Tóm tắt thay đổi vào CHANGELOG.md (không push).', cond: 'any', effort: 'low' })];
     p.trig = { ...p.trig, type: 'at', time: '23:00' };
@@ -922,7 +944,7 @@
       T.title.textContent = s.title; T.text.innerHTML = s.text;
       [...T.dots.children].forEach((d, j) => d.classList.toggle('on', j === n));
       T.back.style.visibility = n ? '' : 'hidden';
-      T.next.style.display = s.wait ? 'none' : ''; T.next.textContent = s.last ? 'Xong · chọn kế hoạch mẫu' : 'Tiếp →';
+      T.next.style.display = s.wait ? 'none' : ''; T.next.textContent = s.last ? 'Xong · chọn Plan mẫu' : 'Tiếp →';
       T.hole.classList.toggle('pulse', !!s.wait);
       if (T.bot) T.bot.switchTo(s.face);
       if (s.wait) {
@@ -995,25 +1017,25 @@
 
   // ----- máy đã kết nối xem / điều khiển lịch (remote.js gọi qua rs:req) -----
   function remoteSnapshot() {
-    if (!D.loaded) return { ok: false, error: 'Lịch ở máy kia chưa tải xong' };
+    if (!D.loaded) return { ok: false, error: 'Plan ở máy kia chưa tải xong' };
     const L = limits();
     return { ok: true, limits: L, t: Date.now(), plans: D.plans.filter((p) => !p.demo).map((p) => {
       const r = p.run || {};
       const o = { id: p.id, name: p.name, kind: p.kind || 'plan', on: !!p.on, trig: trigText(p), status: statusText(p), state: r.state || 'idle', note: r.note || '', idx: r.idx || 0, resumeAt: r.resumeAt || 0,
         badge: planBadge(p), busy: busyPlan(p) || running.has(p.id), missed: !!(r.missedAt && p.trig.missed === 'ask' && nextFire(p) === r.missedAt) };
       if (o.kind === 'project' && CG.autopilot && p.proj) o.proj = CG.autopilot.remoteView(p);
-      else o.steps = (p.nodes || []).map((n, i) => ({ kind: n.kind, prompt: String(n.prompt || '').slice(0, 600), st: (r.st && r.st[i]) || 'wait', sid: (r.sids && r.sids[i]) || '', where: n.kind === 'new' ? (n.cwd ? basename(n.cwd) : '') : n.target === 'prev' ? (i ? 'phiên của bước trước' : (p.trig.sess && p.trig.sess.title) || '') : n.targetTitle || '', model: n.model || '', cond: CONDS[n.cond] ? CONDS[n.cond].replace('vài', String(n.waitMin || 10)) : '' }));
+      else o.steps = (p.nodes || []).map((n, i) => ({ kind: n.kind, prompt: String(n.prompt || '').slice(0, 600), st: (r.st && r.st[i]) || 'wait', sid: (r.sids && r.sids[i]) || '', where: n.kind === 'new' ? (n.cwd ? basename(n.cwd) : '') : n.target === 'prev' ? (i ? 'session của step trước' : (p.trig.sess && p.trig.sess.title) || '') : n.targetTitle || '', model: n.model || '', cond: CONDS[n.cond] ? CONDS[n.cond].replace('vài', String(n.waitMin || 10)) : '' }));
       return o;
     }) };
   }
   async function remoteAct(d) {
     const p = D.plans.find((x) => x.id === d.id && !x.demo);
-    if (!p) return { ok: false, error: 'Không còn kế hoạch này' };
+    if (!p) return { ok: false, error: 'Không còn Plan này' };
     const r = p.run;
     if (p.kind === 'project' && CG.autopilot && !['toggle'].includes(d.act)) return CG.autopilot.remoteAct(p, d.act, d.arg || {});
     switch (d.act) {
       case 'toggle': p.on = !p.on; if (p.on) p.armedAt = Date.now(); else if (busyPlan(p) || running.has(p.id)) { if (p.kind === 'project' && CG.autopilot) CG.autopilot.stop(p); else stopPlan(p); p.run.note = 'Đã tắt.'; } save(); render(); break;
-      case 'run': if (busyPlan(p) && r.state !== 'paused') return { ok: false, error: 'Kế hoạch đang chạy' }; runPlan(p, r.state === 'paused' ? r.idx || 0 : 0, r.state === 'paused'); break;
+      case 'run': if (busyPlan(p) && r.state !== 'paused') return { ok: false, error: 'Plan đang chạy' }; runPlan(p, r.state === 'paused' ? r.idx || 0 : 0, r.state === 'paused'); break;
       case 'stop': stopPlan(p); break;
       case 'missedRun': r.missedAt = 0; r.note = 'Chạy bù theo yêu cầu (từ máy khác).'; fire(p); render(); break;
       case 'missedSkip': r.missedAt = 0; r.firedAt = Date.now(); r.note = ''; save(); render(); break;

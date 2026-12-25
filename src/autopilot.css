@@ -142,3 +142,12 @@
 .ap-tl-b.pause { background: repeating-linear-gradient(45deg, #5aa9ff, #5aa9ff 5px, #4a8fd8 5px, #4a8fd8 10px); }
 @keyframes ap-tl-p { to { opacity: .55; } }
 .ap-alert.pask { border-color: #5aa9ff88; }
+.ap-alert.arb { border-color: color-mix(in srgb, #8b6cf0 65%, transparent); background: color-mix(in srgb, #8b6cf0 7%, var(--surface)); }
+.ap-alert.arb blockquote { border-left-color: #8b6cf0; }
+.ap-head > .ap-pill:has(+ .ap-pill) { margin-right: 0; }
+.ap-pill.arb-full { color: #8b6cf0; border-color: color-mix(in srgb, #8b6cf0 55%, transparent); }
+.ap-hint { margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--accent); }
+.ap-tag { margin-left: 6px; padding: 0 6px; border-radius: 6px; font-size: 11px; background: color-mix(in srgb, var(--accent) 13%, transparent); color: var(--text-2); white-space: nowrap; }
+.ap-tag.slow { background: color-mix(in srgb, var(--warn) 20%, transparent); }
+.ap-arbs { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text-2); max-height: 220px; overflow: auto; }
+.ap-arbs small { display: block; color: var(--muted); }

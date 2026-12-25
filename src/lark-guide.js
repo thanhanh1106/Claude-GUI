@@ -122,8 +122,8 @@
     {
       t: 'Danh bạ & thử hỏi',
       d: ['Ở mục Danh bạ: thêm người (tên, vai trò, email tài khoản Lark), bấm Kiểm tra → ✓ là bot tìm thấy.',
-        'Trong một phiên, bảo Claude kiểu “hỏi Hùng qua Lark: …” → hiện thẻ → bấm Gửi qua Lark.',
-        'Người kia nhắn lại (bao nhiêu tin cũng được) → tin hiện ở khung Lark trên ô nhập. Bấm “Phân tích” để Claude đọc cả cụm trong một lượt, hoặc nhắn thẳng lại cho họ ngay trong khung (không tốn token).'],
+        'Trong một session, bảo Claude kiểu “hỏi Hùng qua Lark: …” → hiện thẻ → bấm Gửi qua Lark.',
+        'Người kia nhắn lại (bao nhiêu tin cũng được) → tin hiện ở khung Lark trên ô nhập. Bấm “Phân tích” để Claude đọc cả cụm trong một turn, hoặc nhắn thẳng lại cho họ ngay trong khung (không tốn token).'],
       pic: () => win('', [
         h('div', { class: 'lg-gui' },
           h('div', { class: 'lg-row' }, h('span', { class: 'lg-val', text: 'Hùng' }), h('span', { class: 'lg-val', text: 'Game Designer' }), h('span', { class: 'lg-val mono', text: 'hung@cty.com' }), h('span', { class: 'lg-ok', text: '✓' }), btn('Kiểm tra', true))),

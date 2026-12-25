@@ -307,7 +307,7 @@ function readViewerFile(p) {
 // ---------- Phiên nói chuyện với nhau (giống cross-session messaging của bản desktop) ----------
 // GUI tự làm một MCP server kiểu HTTP ở 127.0.0.1 (không chạy thêm tiến trình): mỗi phiên CLI nhận --mcp-config trỏ tới
 // /mcp/<mã>/<khoá phiên> → biết phiên nào đang gọi. Công cụ: list_sessions, read_session, send_to_session.
-const XS = { port: 0, token: crypto.randomBytes(12).toString('hex'), server: null, waits: new Map(), seq: 0, proj: new Set() };
+const XS = { port: 0, token: crypto.randomBytes(12).toString('hex'), server: null, waits: new Map(), seq: 0, proj: new Set(), arb: new Set() };
 const XS_TOOLS = [
   { name: 'list_sessions', description: 'List the other recent Claude GUI sessions on this machine (id, title, project folder, running or idle). Use it to find a session to read or message.', inputSchema: { type: 'object', properties: { limit: { type: 'number', description: 'Max sessions (default 20)' } } } },
   { name: 'read_session', description: 'Read the recent conversation (user and assistant messages) of another Claude GUI session. `session` = id, 8-char id prefix, or part of its title.', inputSchema: { type: 'object', properties: { session: { type: 'string' }, last_turns: { type: 'number', description: 'How many recent messages (default 16, max 60)' } }, required: ['session'] } },
@@ -351,12 +351,32 @@ const XS_TOOLS = [
     inputSchema: { type: 'object', required: ['task', 'note'], properties: { task: { type: 'string' }, note: { type: 'string' } } } },
   { name: 'wait_for', description: 'Auto-project coordination: wait until another task of this project finishes, or until someone sends you a note or asks you to pause — whichever comes first (at most `minutes`, default 10, max 30). Returns what happened. Use it only when you cannot continue without the other task; do the other parts of your own task first.',
     inputSchema: { type: 'object', required: ['task'], properties: { task: { type: 'string', description: 'Task id to wait for, or "any" (wake on any note / finished task)' }, minutes: { type: 'number' } } } },
+  { name: 'run_check', description: 'Auto-project: run a build / test / lint command for YOUR task. Always use this instead of running builds or tests directly in the shell when other tasks run at the same time. The command runs in a private copy of the repository: HEAD + your changes + changes of finished tasks, WITHOUT the half-written code of tasks still running, so you never see their compile errors. Builds from all tasks share one queue. Returns exit code, output (first errors + tail) and the path of the full log. Paths in the output point to the real files — edit those, never the copy.',
+    inputSchema: { type: 'object', required: ['command'], properties: {
+      command: { type: 'string', description: 'Shell command, e.g. dotnet test tests/A.Tests --filter "Foo"' },
+      cwd: { type: 'string', description: 'Folder to run in, relative to the project folder (default: the project folder)' },
+      with: { type: 'array', items: { type: 'string' }, description: 'Ids of running tasks whose unfinished code you also need (rare: only when you really depend on it — their errors will show up)' },
+      lock: { type: 'string', description: 'Name of a shared resource this command needs alone (e.g. "mysql", "port-8080"). Commands with the same lock never overlap.' },
+      shell: { type: 'string', enum: ['bash', 'powershell', 'cmd'], description: 'Default bash' },
+      isolate: { type: 'boolean', description: 'false = run in the real project folder (needed for tools tied to that folder, e.g. an open Unity Editor). Default true when tasks run in parallel' },
+      timeout_minutes: { type: 'number', description: 'Default 20, max 90' } } } },
+  // ---- nộp Plan cho Autopilot (mọi session)
+  { name: 'submit_plan', description: 'Hand a finished plan to Claude GUI Autopilot. Call it right after writing (or rewriting) RUN/plan.json — however you wrote the file. It validates the plan and shows it to the user for approval, and returns how many tasks were registered or exactly what is wrong. Never tell the user the plan is ready before this tool confirms it.',
+    inputSchema: { type: 'object', required: ['run'], properties: { run: { type: 'string', description: 'Absolute path of the run folder (…/.claude-gui/runs/<runId>) or of its plan.json' } } } },
+  // ---- Arbiter (chỉ có ở session Arbiter)
+  { name: 'arbiter_decide', description: 'Give your decision about the stuck tasks. Call it exactly once. Claude GUI applies the actions the user allows in this plan and shows the others to the user as a proposal.',
+    inputSchema: { type: 'object', required: ['cause', 'actions'], properties: {
+      cause: { type: 'string', description: 'Root cause in 1-3 sentences, in the user\'s language, with file names as evidence' },
+      actions: { type: 'array', minItems: 1, maxItems: 12, items: { type: 'object', required: ['do'], properties: {
+        do: { type: 'string', enum: ['continue', 'note', 'pause_until', 'sequential', 'retry', 'accept', 'rewrite', 'skip', 'leave', 'replan'], description: 'continue = let the task go on (note is sent to it); note = only send a message; pause_until = pause task until another task is done; sequential = run the listed tasks one after another; retry = restart the task in a fresh session; accept = treat a partial task as done; rewrite = replace the prompt and restart; skip = drop the task; leave = leave it for the user, other tasks go on; replan = ask the Orchestrator to change the plan (describe in note)' },
+        task: { type: 'string', description: 'Task id' }, until: { type: 'string', description: 'pause_until: id of the task to wait for' }, tasks: { type: 'array', items: { type: 'string' }, description: 'sequential: ids in the order to run' },
+        note: { type: 'string', description: 'Message for the task / reason / what to replan' }, prompt: { type: 'string', description: 'rewrite: complete new prompt' }, acceptance: { type: 'string', description: 'rewrite: new acceptance criteria' } } } } } } },
 ];
-const XS_PROJ = ['read_board', 'post_note', 'request_pause', 'resume_task', 'wait_for'];
+const XS_PROJ = ['read_board', 'post_note', 'request_pause', 'resume_task', 'wait_for', 'run_check'];
 const XS_CROSS = ['list_sessions', 'read_session', 'send_to_session'];
 const XS_SPAWN = ['start_session'];
 const SUGGEST_RULE = 'While working, if you notice a real problem OUTSIDE the scope of the current task (a bug, security hole, broken behaviour, risky code) that you verified by reading the code, do not fix it in this session and do not only mention it in passing: call the `suggest_task` tool of the claude-gui MCP server (several tasks can go in one call) with a thorough reason, exact evidence (file, line, code excerpt), impact, why it is out of scope, the fix direction, a self-contained prompt for a fresh session and a git branch name. Then continue the current task. Do not suggest style nits or things you have not verified. If a suggestion becomes stale, call `withdraw_task`.';
-function xsTools(key) { return XS_TOOLS.filter((t) => (XS_PROJ.includes(t.name) ? XS.proj.has(key) : XS_CROSS.includes(t.name) ? settings.crossSession !== false : XS_SPAWN.includes(t.name) ? settings.spawnSessions !== false && !XS.proj.has(key) : settings.suggestTasks !== false)); }
+function xsTools(key) { return XS_TOOLS.filter((t) => (XS.arb.has(key) ? t.name === 'arbiter_decide' : t.name === 'arbiter_decide' ? false : t.name === 'submit_plan' ? settings.guiSkills !== false : XS_PROJ.includes(t.name) ? XS.proj.has(key) : XS_CROSS.includes(t.name) ? settings.crossSession !== false : XS_SPAWN.includes(t.name) ? settings.spawnSessions !== false && !XS.proj.has(key) : settings.suggestTasks !== false)); }
 function checkSuggest(a) {
   const tasks = Array.isArray(a && a.tasks) ? a.tasks : [];
   if (!tasks.length) return 'tasks is empty';
@@ -409,16 +429,21 @@ async function xsCall(key, name, a) {
     return `Shown to the user as a card with ${a.tasks.length} suggested task(s) (start in a new session / do it here / save to the queue on its own branch). Do not work on them here unless the user asks; continue the current task.`;
   }
   if (name === 'withdraw_task') return 'Withdrawn (if the user had not acted on it yet).';
+  if (name === 'submit_plan' || name === 'arbiter_decide') {
+    if (name === 'arbiter_decide' && !XS.arb.has(key)) return { error: 'Only the Arbiter session can use this tool.' };
+    const r = await xsAsk(name === 'submit_plan' ? 'plan' : 'arb', { key, a }, 60000);
+    return r.error ? { error: r.error } : r.text;
+  }
   if (XS_PROJ.includes(name)) {
     if (!XS.proj.has(key)) return { error: 'This tool only works inside a task of a Claude GUI auto-project.' };
-    const ms = name === 'wait_for' ? (Math.min(30, Math.max(1, +a.minutes || 10)) + 1) * 60e3 : name === 'request_pause' ? 6 * 60e3 : 30000;
+    const ms = name === 'run_check' ? 6 * 3600e3 : name === 'wait_for' ? (Math.min(30, Math.max(1, +a.minutes || 10)) + 1) * 60e3 : name === 'request_pause' ? 6 * 60e3 : 30000;
     const r = await xsAsk('proj', { key, name, a }, ms);
     return r.error ? { error: r.error } : r.text;
   }
   if (name === 'start_session') {
     if (settings.spawnSessions === false) return { error: 'The user turned off opening new sessions.' };
     const list = (Array.isArray(a.sessions) ? a.sessions : []).filter((s) => s && typeof s.prompt === 'string' && s.prompt.trim())
-      .map((s) => ({ title: String(s.title || '').slice(0, 120) || 'Phiên phụ', prompt: s.prompt.slice(0, 40000), model: s.model, effort: s.effort, cwd: s.cwd }));
+      .map((s) => ({ title: String(s.title || '').slice(0, 120) || 'Session phụ', prompt: s.prompt.slice(0, 40000), model: s.model, effort: s.effort, cwd: s.cwd }));
     if (!list.length) return { error: 'sessions is empty — each item needs a title and a self-contained prompt.' };
     const r = await xsAsk('start', { key, sessions: list.slice(0, 10) }, 15 * 60e3);
     return r.error ? { error: r.error } : r.text;
@@ -430,10 +455,10 @@ async function xsCall(key, name, a) {
   }
   const r = await xsAsk('resolve', { key, session: String(a.session || '') });
   if (r.error) return r.error;
-  if (name === 'read_session') return sessionTailText(r.id, a.last_turns) || 'Không đọc được phiên này.';
+  if (name === 'read_session') return sessionTailText(r.id, a.last_turns) || 'Không đọc được session này.';
   if (name === 'send_to_session') {
     const s = await xsAsk('send', { key, id: r.id, message: String(a.message || '').slice(0, 20000) });
-    return s.error || `Đã chuyển tin nhắn tới phiên "${r.title}". Người dùng sẽ xem và quyết định gửi cho Claude ở phiên đó.`;
+    return s.error || `Đã chuyển tin nhắn tới session "${r.title}". Người dùng sẽ xem và quyết định gửi cho Claude ở session đó.`;
   }
   return 'Không có công cụ ' + name;
 }
@@ -447,6 +472,12 @@ function xsStart() {
     req.on('data', (d) => { body += d; if (body.length > 2e6) req.destroy(); });
     req.on('end', async () => {
       let msg; try { msg = JSON.parse(body); } catch { res.writeHead(400); return res.end(); }
+      // CLI bỏ lời gọi sau 60 giây nếu chưa nhận được đầu trả lời ("The operation timed out") → wait_for / request_pause /
+      // start_session / run_check không bao giờ chờ được lâu hơn. Việc quá 20 giây: chuyển sang trả lời dạng luồng (SSE),
+      // gửi đầu ngay rồi giữ nhịp tới khi có kết quả.
+      let beat = null, sse = false;
+      const slow = () => { if (beat || !/text\/event-stream/.test(req.headers.accept || '')) return; beat = setTimeout(() => { sse = true; res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' }); res.write(': cho\n\n'); beat = setInterval(() => res.write(': cho\n\n'), 15000); }, 20000); };
+      res.on('close', () => { clearTimeout(beat); clearInterval(beat); });
       const one = async (q) => {
         if (!q || q.id == null) return null; // notification
         try {
@@ -454,6 +485,7 @@ function xsStart() {
           if (q.method === 'ping') return { jsonrpc: '2.0', id: q.id, result: {} };
           if (q.method === 'tools/list') return { jsonrpc: '2.0', id: q.id, result: { tools: xsTools(m[2]) } };
           if (q.method === 'tools/call') {
+            slow();
             const t = await xsCall(m[2], q.params && q.params.name, q.params && q.params.arguments);
             const err = t && typeof t === 'object' && t.error;
             return { jsonrpc: '2.0', id: q.id, result: { content: [{ type: 'text', text: String(err || t) }], ...(err ? { isError: true } : {}) } };
@@ -462,16 +494,20 @@ function xsStart() {
         } catch (e) { return { jsonrpc: '2.0', id: q.id, error: { code: -32603, message: e.message } }; }
       };
       const out = Array.isArray(msg) ? (await Promise.all(msg.map(one))).filter(Boolean) : await one(msg);
+      clearTimeout(beat); clearInterval(beat);
+      if (res.destroyed) return;
+      if (sse) { for (const x of Array.isArray(out) ? out : [out]) if (x) res.write('event: message\ndata: ' + JSON.stringify(x) + '\n\n'); return res.end(); }
       if (!out || (Array.isArray(out) && !out.length)) { res.writeHead(202); return res.end(); }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(out));
     });
   });
   XS.server.on('error', () => {});
+  XS.server.requestTimeout = 0; // run_check / wait_for chạy lâu
   XS.server.listen(0, '127.0.0.1', () => { XS.port = XS.server.address().port; });
 }
 function xsConfig(key, proj) {
-  if (!XS.port || (!proj && settings.crossSession === false && settings.suggestTasks === false && settings.spawnSessions === false)) return '';
+  if (!XS.port || (!proj && settings.guiSkills === false && settings.crossSession === false && settings.suggestTasks === false && settings.spawnSessions === false)) return '';
   const d = path.join(app.getPath('userData'), 'xs'); fs.mkdirSync(d, { recursive: true });
   const f = path.join(d, String(key).replace(/[^\w-]/g, '') + '.json');
   fs.writeFileSync(f, JSON.stringify({ mcpServers: { 'claude-gui': { type: 'http', url: `http://127.0.0.1:${XS.port}/mcp/${XS.token}/${key}` } } }), 'utf8');
@@ -546,12 +582,12 @@ async function prInfo(cwd) {
 async function prFixContext(cwd) {
   const R = await repoCtx(cwd);
   if (!R) return { error: 'Không phải repo git' };
-  if (R.kind === 'github') return { prompt: `PR của nhánh ${R.branch} có CI lỗi hoặc góp ý review. Dùng GitHub CLI: \`gh pr checks\`, \`gh run view --log-failed\`, \`gh pr view --comments\` để đọc lỗi CI và các góp ý chưa xử lý, rồi sửa code, chạy lại test liên quan, commit và push lên nhánh ${R.branch}. Trả lời ngắn từng góp ý đã sửa thế nào.` };
+  if (R.kind === 'github') return { prompt: `PR của branch ${R.branch} có CI lỗi hoặc góp ý review. Dùng GitHub CLI: \`gh pr checks\`, \`gh run view --log-failed\`, \`gh pr view --comments\` để đọc lỗi CI và các góp ý chưa xử lý, rồi sửa code, chạy lại test liên quan, commit và push lên branch ${R.branch}. Trả lời ngắn từng góp ý đã sửa thế nào.` };
   if (R.kind !== 'gitlab') return { error: 'Repo không thuộc GitHub hoặc GitLab đã cấu hình' };
   const pid = encodeURIComponent(R.path);
   const info = await prInfo(cwd);
-  if (!info.num) return { error: 'Nhánh chưa có merge request' };
-  let txt = `Merge request !${info.num} (${info.title}) của nhánh ${R.branch} → ${info.target}. Hãy sửa các lỗi CI và góp ý review dưới đây, chạy lại build / test liên quan, commit và push lên nhánh ${R.branch}. Trả lời ngắn từng góp ý đã sửa thế nào.\n`;
+  if (!info.num) return { error: 'Branch chưa có merge request' };
+  let txt = `Merge request !${info.num} (${info.title}) của branch ${R.branch} → ${info.target}. Hãy sửa các lỗi CI và góp ý review dưới đây, chạy lại build / test liên quan, commit và push lên branch ${R.branch}. Trả lời ngắn từng góp ý đã sửa thế nào.\n`;
   if (info.ciId && /fail/i.test(info.ci)) {
     try {
       const jobs = await glApi(`/projects/${pid}/pipelines/${info.ciId}/jobs?scope[]=failed&per_page=20`);
@@ -575,7 +611,7 @@ async function prMergeWhenReady(cwd) {
   if (R.kind === 'github') { const r = await run('gh', ['pr', 'merge', '--auto', '--squash'], { cwd: R.top, timeout: 30000 }); return r.code === 0 ? { ok: true } : { ok: false, error: (r.stderr || r.error || '').trim().slice(0, 300) }; }
   if (R.kind !== 'gitlab') return { ok: false, error: 'Repo không thuộc GitHub hoặc GitLab đã cấu hình' };
   const info = await prInfo(cwd);
-  if (!info.num) return { ok: false, error: 'Nhánh chưa có merge request' };
+  if (!info.num) return { ok: false, error: 'Branch chưa có merge request' };
   const pid = encodeURIComponent(R.path);
   try { await glApi(`/projects/${pid}/merge_requests/${info.num}/merge`, { method: 'PUT', body: { merge_when_pipeline_succeeds: true, auto_merge: true, should_remove_source_branch: false } }); return { ok: true }; }
   catch (e) { return { ok: false, error: e.message }; }
@@ -863,8 +899,11 @@ function startSession(key, o) {
   const allow = (o.allowedTools || []).filter((t) => /^[\w.:*()/ -]+$/.test(t));
   // công cụ nhắn / đọc phiên khác (MCP nội bộ của GUI) — không áp cho phiên gọn (sổ tài liệu, hỏi bên lề)
   if (o.projTask) XS.proj.add(key); else XS.proj.delete(key);
-  const xsf = !o.lean && !o.mcpServers ? xsConfig(key, !!o.projTask) : '';
-  if (xsf) { args.push('--mcp-config', xsf); allow.push(...XS_ALLOW); }
+  if (o.arbiter) XS.arb.add(key); else XS.arb.delete(key);
+  const xsf = !o.lean && !o.mcpServers ? xsConfig(key, !!o.projTask || !!o.arbiter) : '';
+  // run_check chạy lệnh tuỳ ý → chỉ cho phép trước khi session vốn đã Bypass permissions; chế độ khác vẫn hỏi như lệnh Bash
+  if (xsf && o.arbiter && cliHas('--strict-mcp-config')) args.push('--strict-mcp-config'); // Arbiter chỉ đọc: không nạp MCP của người dùng (có thể có công cụ ghi)
+  if (xsf) { args.push('--mcp-config', xsf); allow.push(...XS_ALLOW.filter((t) => o.permissionMode === 'bypassPermissions' || !/__run_check$/.test(t))); }
   if (allow.length) args.push('--allowedTools', allow.join(','));
   // Sổ tài liệu (o.lean): phiên tra cứu gọn cho rẻ — chỉ công cụ đọc (--tools), chỉ nạp MCP cần dùng
   // (--strict-mcp-config), bỏ các tool MCP dạng ghi (--disallowedTools), system prompt riêng, không plugin/gợi ý
@@ -880,7 +919,7 @@ function startSession(key, o) {
   if (pd) args.push('--plugin-dir', pd);
   if (o.systemPrompt) args.push('--system-prompt', o.systemPrompt);
   else {
-    const sp = [systemPromptExtra(), xsf && settings.suggestTasks !== false ? SUGGEST_RULE : '', typeof o.appendPrompt === 'string' ? o.appendPrompt : ''].filter(Boolean).join('\n\n');
+    const sp = [systemPromptExtra(), xsf && !o.arbiter && settings.suggestTasks !== false ? SUGGEST_RULE : '', typeof o.appendPrompt === 'string' ? o.appendPrompt : ''].filter(Boolean).join('\n\n');
     if (sp) args.push('--append-system-prompt', sp);
   }
   // Gợi ý câu nhắn tiếp theo sau mỗi lượt (giống bản desktop): CLI phát message prompt_suggestion
@@ -989,9 +1028,9 @@ function sessionMeta(file, st) {
       const m = /"type":"text","text":"((?:[^"\\]|\\.){1,2000})"/.exec(head);
       if (m) try { const t = JSON.parse('"' + m[1] + '"').trim(); if (!isNoiseText(t)) { meta.firstPrompt = t; meta.userTurns = Math.max(meta.userTurns, 1); } } catch {}
     }
-    if (!meta.firstPrompt && !meta.customTitle && !meta.aiTitle && !meta.summary && /"type":"user"/.test(head)) { meta.firstPrompt = '(Phiên mở đầu bằng ảnh)'; meta.userTurns = Math.max(meta.userTurns, 1); }
+    if (!meta.firstPrompt && !meta.customTitle && !meta.aiTitle && !meta.summary && /"type":"user"/.test(head)) { meta.firstPrompt = '(Session mở đầu bằng ảnh)'; meta.userTurns = Math.max(meta.userTurns, 1); }
   } catch {}
-  meta.title = (meta.customTitle || meta.aiTitle || meta.summary || meta.firstPrompt || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+  meta.title = (meta.customTitle || meta.aiTitle || meta.summary || meta.firstPrompt || '').replace(/^\[Claude GUI · \/autopilot\]/, '/autopilot').replace(/<cg-autopilot>[\s\S]*$/, '').replace(/\s+/g, ' ').trim().slice(0, 140);
   metaCache.set(file, { mtime: st.mtimeMs, size: st.size, meta });
   return meta;
 }
@@ -1990,6 +2029,29 @@ function apPath(p) {
   if (!/[\\/]\.claude-gui([\\/]|$)/.test(n)) throw new Error('Ngoài thư mục .claude-gui: ' + n);
   return n;
 }
+// plan.json có ở những đâu quanh các thư mục này (chính nó, 3 cấp cha; deep: thêm các thư mục con cấp một) — để Autopilot
+// thấy Plan mới dù nó được ghi bằng cách nào
+async function apScan(dirs, deep) {
+  const roots = new Set(), out = [];
+  for (const d of (Array.isArray(dirs) ? dirs : []).filter((x) => typeof x === 'string' && path.isAbsolute(x)).slice(0, 80)) {
+    let x = path.normalize(d).replace(/([\\/]\.claude-gui([\\/].*)?)$/i, '');
+    if (deep) try { for (const e of (await fs.promises.readdir(x, { withFileTypes: true })).slice(0, 400)) if (e.isDirectory() && !/^(\.|node_modules$)/.test(e.name)) roots.add(path.join(x, e.name)); } catch {}
+    for (let i = 0; i < 4; i++) { roots.add(x); const up = path.dirname(x); if (up === x) break; x = up; }
+  }
+  await Promise.all([...roots].map(async (r) => {
+    const runs = path.join(r, '.claude-gui', 'runs');
+    let L; try { L = await fs.promises.readdir(runs); } catch { return; }
+    for (const n of L) try { const st = await fs.promises.stat(path.join(runs, n, 'plan.json')); out.push({ run: path.join(runs, n), mtime: st.mtimeMs }); } catch {}
+  }));
+  return { ok: true, list: out };
+}
+// run_check: cây build riêng + hàng đợi chung cho các task chạy song song
+let CHECK = null;
+const gitBash = () => ['C:\\Program Files\\Git\\bin\\bash.exe', 'C:\\Program Files (x86)\\Git\\bin\\bash.exe'].find((f) => fs.existsSync(f)) || '';
+function checker() {
+  if (!CHECK) CHECK = require('./src/check-main.js')({ base: path.join(os.tmpdir(), 'cg-check'), env: childEnv, bash: gitBash, slots: () => +settings.apCheckSlots || Math.max(2, Math.min(4, Math.floor(os.cpus().length / 4))) });
+  return CHECK;
+}
 function apFs(op, p, data) {
   try {
     const f = apPath(p);
@@ -2451,7 +2513,7 @@ async function packExport(o) {
   return { ok: true, file: r.filePath, size: fs.statSync(r.filePath).size, files: pack.files.length, skipped: budget.skipped, roots, paths: pack.paths };
 }
 async function packOpen() {
-  const r = await dialog.showOpenDialog(win, { title: 'Nhập kế hoạch / dự án từ máy khác', properties: ['openFile'], filters: [{ name: 'Gói Claude GUI', extensions: ['cgpack'] }] });
+  const r = await dialog.showOpenDialog(win, { title: 'Nhập Plan / dự án từ máy khác', properties: ['openFile'], filters: [{ name: 'Gói Claude GUI', extensions: ['cgpack'] }] });
   if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
   return packRead(r.filePaths[0]);
 }
@@ -2545,17 +2607,17 @@ function sessReadPack(file) {
   let buf = fs.readFileSync(file);
   if (buf[0] === 0x1f && buf[1] === 0x8b) buf = zlib.gunzipSync(buf);
   const pk = JSON.parse(buf.toString('utf8'));
-  if (!pk || pk.format !== 'claude-gui-session' || !UUID_RE.test(pk.id || '') || !Array.isArray(pk.files) || !pk.files.length) throw new Error('Tệp không phải phiên xuất từ Claude GUI.');
+  if (!pk || pk.format !== 'claude-gui-session' || !UUID_RE.test(pk.id || '') || !Array.isArray(pk.files) || !pk.files.length) throw new Error('Tệp không phải session xuất từ Claude GUI.');
   return pk;
 }
 // o: { id, cwd?, out? }
 async function sessExport(o) {
   const file = findSessionFile(o.id, o.cwd);
-  if (!file) return { ok: false, error: 'Không tìm thấy tệp phiên trên máy này.' };
+  if (!file) return { ok: false, error: 'Không tìm thấy tệp session trên máy này.' };
   const st = fs.statSync(file);
   const meta = sessionMeta(file, st);
   const cwd = packNorm(meta.cwd || o.cwd || '');
-  if (packSkip(cwd)) return { ok: false, error: `Phiên làm việc trong ${cwd} — thư mục này không được mang sang máy khác.` };
+  if (packSkip(cwd)) return { ok: false, error: `Session làm việc trong ${cwd} — thư mục này không được mang sang máy khác.` };
   const budget = { left: SESS_MAX - st.size, skipped: [] };
   const files = [{ rel: o.id + '.jsonl', data: fs.readFileSync(file).toString('base64'), size: st.size }];
   const sub = file.slice(0, -6);
@@ -2566,14 +2628,14 @@ async function sessExport(o) {
     id: o.id, title: meta.title, cwd, branch: meta.branch || '', git: await packGit(cwd), skipped: budget.skipped, files,
   };
   const safe = String(meta.title || 'phien').replace(/[\\/:*?"<>|\r\n]/g, '_').slice(0, 60).trim() || 'phien';
-  const r = o.out ? { filePath: o.out } : await dialog.showSaveDialog(win, { title: 'Xuất phiên sang máy khác', defaultPath: path.join(app.getPath('desktop'), `${safe}.cgsession`), filters: [{ name: 'Phiên Claude GUI', extensions: ['cgsession'] }] });
+  const r = o.out ? { filePath: o.out } : await dialog.showSaveDialog(win, { title: 'Xuất session sang máy khác', defaultPath: path.join(app.getPath('desktop'), `${safe}.cgsession`), filters: [{ name: 'Session Claude GUI', extensions: ['cgsession'] }] });
   if (r.canceled || !r.filePath) return { ok: false, canceled: true };
   fs.writeFileSync(r.filePath, zlib.gzipSync(Buffer.from(JSON.stringify(pack)), { level: 6 }));
   return { ok: true, file: r.filePath, size: fs.statSync(r.filePath).size, raw: files.reduce((s, f) => s + (f.size || 0), 0), files: files.length, skipped: budget.skipped, git: pack.git, cwd, title: meta.title };
 }
 async function sessOpen(file) {
   if (!file) {
-    const r = await dialog.showOpenDialog(win, { title: 'Nhập phiên từ máy khác', properties: ['openFile'], filters: [{ name: 'Phiên Claude GUI', extensions: ['cgsession'] }] });
+    const r = await dialog.showOpenDialog(win, { title: 'Nhập session từ máy khác', properties: ['openFile'], filters: [{ name: 'Session Claude GUI', extensions: ['cgsession'] }] });
     if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
     file = r.filePaths[0];
   }
@@ -2602,10 +2664,10 @@ async function sessImport(o) {
   let mode = 'new';
   if (old) {
     const ob = fs.readFileSync(old);
-    if (path.resolve(old).toLowerCase() !== path.resolve(main.dst).toLowerCase()) return { ok: false, error: `Máy này đã có phiên này ở thư mục khác (${old}). Không nhập để tránh trùng.` };
+    if (path.resolve(old).toLowerCase() !== path.resolve(main.dst).toLowerCase()) return { ok: false, error: `Máy này đã có session này ở thư mục khác (${old}). Không nhập để tránh trùng.` };
     if (ob.equals(main.buf)) mode = 'same';
     else if (ob.length <= main.buf.length && main.buf.subarray(0, ob.length).equals(ob)) mode = 'update';
-    else return { ok: false, error: 'Máy này đã có phiên này và đã chat thêm khác với bản nhập — không ghi đè để tránh mất dữ liệu.' };
+    else return { ok: false, error: 'Máy này đã có session này và đã chat thêm khác với bản nhập — không ghi đè để tránh mất dữ liệu.' };
   }
   if (mode !== 'same') {
     for (const x of out) {
@@ -3024,9 +3086,9 @@ function lanInfo() { return { on: !!lanSrv, want: !!settings.lanWorker, port: la
 // hỏi cửa sổ chính (nhập kế hoạch / đọc trạng thái nằm ở renderer)
 function lanAsk(kind, data, ms = 60000) {
   return new Promise((resolve) => {
-    if (!win || win.isDestroyed()) return resolve({ ok: false, error: 'Cửa sổ Claude GUI ở máy thợ chưa mở' });
+    if (!win || win.isDestroyed()) return resolve({ ok: false, error: 'Cửa sổ Claude GUI ở Worker chưa mở' });
     const rid = crypto.randomUUID();
-    const t = setTimeout(() => { lanPend.delete(rid); resolve({ ok: false, error: 'Máy thợ không phản hồi' }); }, ms);
+    const t = setTimeout(() => { lanPend.delete(rid); resolve({ ok: false, error: 'Worker không phản hồi' }); }, ms);
     lanPend.set(rid, (v) => { clearTimeout(t); lanPend.delete(rid); resolve(v); });
     send('lan:req', { rid, kind, data });
   });
@@ -3057,7 +3119,7 @@ async function lanHandle(req, res) {
     const u = new URL(req.url, 'http://x');
     if (!u.pathname.startsWith('/cg/')) return json(404, { ok: false, error: 'Không có' });
     const k = Buffer.from(String(req.headers['x-cg-key'] || '')), want = Buffer.from(lanKey());
-    if (k.length !== want.length || !crypto.timingSafeEqual(k, want)) return json(401, { ok: false, error: 'Sai khoá máy thợ' });
+    if (k.length !== want.length || !crypto.timingSafeEqual(k, want)) return json(401, { ok: false, error: 'Sai khoá Worker' });
     if (req.method === 'GET' && u.pathname === '/cg/info') return json(200, { ok: true, name: settings.lanName || os.hostname(), host: os.hostname(), user: os.userInfo().username, gui: app.getVersion(), home: os.homedir(), dirs: lanDirs() });
     if (req.method === 'POST' && u.pathname === '/cg/exists') {
       const b = JSON.parse(await lanBody(req, 1e6) || '{}');
@@ -3110,7 +3172,7 @@ async function lanCall(o) {
     const res = await net.fetch(lanUrl(o.url) + o.path, { method: o.method || 'GET', headers: { 'x-cg-key': String(o.key || ''), 'Content-Type': 'application/json' }, body: o.body ? JSON.stringify(o.body) : undefined, signal: ac.signal });
     const j = await res.json().catch(() => ({}));
     return res.ok ? j : { ok: false, error: j.error || `HTTP ${res.status}` };
-  } catch (e) { return { ok: false, error: ac.signal.aborted ? 'Máy thợ không trả lời (sai địa chỉ, máy tắt, hoặc tường lửa chặn cổng)' : e.message }; } finally { clearTimeout(tm); }
+  } catch (e) { return { ok: false, error: ac.signal.aborted ? 'Worker không trả lời (sai địa chỉ, máy tắt, hoặc tường lửa chặn cổng)' : e.message }; } finally { clearTimeout(tm); }
 }
 async function lanSend(o) {
   const { pack, budget, roots } = await packBuild(o);
@@ -3466,7 +3528,7 @@ async function rsHandle(req, res) {
       }
       // Lịch & hàng đợi của máy này
       if (u.pathname === '/rs/sched' || u.pathname === '/rs/sched/act') {
-        if (!rsSchedOn()) return json(403, { ok: false, error: 'Máy kia không cho xem Lịch & hàng đợi từ xa' });
+        if (!rsSchedOn()) return json(403, { ok: false, error: 'Máy kia không cho xem Autopilot từ xa' });
         if (req.method === 'GET') return json(200, await rsAsk('sched', {}, 10000));
         const b = JSON.parse(await rsBody(req, 1e6) || '{}');
         const v = await rsAsk('schedAct', { id: b.id, act: b.act, arg: b.arg || {}, from: name0 }, 30000);
@@ -3478,13 +3540,13 @@ async function rsHandle(req, res) {
     if (devId) {
       const want = String(req.headers['x-cg-sid'] || '');
       if (want && rsVisible(want)) sid = want;
-      else return json(401, { ok: false, error: 'Phiên đã thôi công khai cho máy đã kết nối' });
+      else return json(401, { ok: false, error: 'Session đã thôi công khai cho máy đã kết nối' });
     }
     if (!sid) {
       const x = rsFails.get(ip) || { n: 0, t: Date.now() };
       if (Date.now() - x.t > 10 * 60000) { x.n = 0; x.t = Date.now(); }
       x.n++; rsFails.set(ip, x);
-      return json(401, { ok: false, error: 'Token không đúng hoặc phiên đã ngừng chia sẻ' });
+      return json(401, { ok: false, error: 'Token không đúng hoặc session đã ngừng chia sẻ' });
     }
     rsFails.delete(ip);
     const client = String(req.headers['x-cg-client'] || '').slice(0, 60);
@@ -3515,7 +3577,7 @@ async function rsHandle(req, res) {
     if (req.method === 'POST' && u.pathname === '/rs/hist') {
       const b = JSON.parse(await rsBody(req, 1e6) || '{}');
       const args = Array.isArray(b.args) ? b.args : [];
-      if (!own(args[0])) return json(403, { ok: false, error: 'Không thuộc phiên được chia sẻ' });
+      if (!own(args[0])) return json(403, { ok: false, error: 'Không thuộc session được chia sẻ' });
       rsFileOf(sid);
       const fn = { loadSessionTail, loadSessionOlder, historyChunk }[b.fn];
       if (!fn) return json(400, { ok: false, error: 'Không rõ yêu cầu' });
@@ -3541,18 +3603,18 @@ async function rsHandle(req, res) {
     if (req.method === 'POST' && (u.pathname === '/rs/toolres' || u.pathname === '/rs/fsize')) {
       const b = JSON.parse(await rsBody(req, 1e5) || '{}');
       const id = String(b.id || sid);
-      if (!own(id)) return json(403, { ok: false, error: 'Không thuộc phiên được chia sẻ' });
+      if (!own(id)) return json(403, { ok: false, error: 'Không thuộc session được chia sẻ' });
       rsFileOf(sid);
       const f = findSessionFile(id);
-      if (!f) return json(404, { ok: false, error: 'Không thấy tệp phiên' });
+      if (!f) return json(404, { ok: false, error: 'Không thấy tệp session' });
       if (u.pathname === '/rs/fsize') { try { const st = fs.statSync(f); return json(200, { ok: true, size: st.size, mtime: st.mtimeMs }); } catch (e) { return json(404, { ok: false, error: e.message }); } }
       const r = rsFindToolResult(f, String(b.tid || ''));
-      return r ? json(200, { ok: true, content: r.content, is_error: !!r.is_error }) : json(404, { ok: false, error: 'Không tìm thấy kết quả này trong phiên' });
+      return r ? json(200, { ok: true, content: r.content, is_error: !!r.is_error }) : json(404, { ok: false, error: 'Không tìm thấy kết quả này trong session' });
     }
     // khung xem trước của máy xem: đọc / dò đường dẫn tệp của phiên (chỉ đọc, trong phạm vi rsFsOk)
     if (req.method === 'POST' && u.pathname === '/rs/file') {
       const b = JSON.parse(await rsBody(req, 4e6) || '{}');
-      const no = (p) => json(403, { ok: false, error: 'Tệp nằm ngoài thư mục của phiên — máy gốc không cho xem: ' + p });
+      const no = (p) => json(403, { ok: false, error: 'Tệp nằm ngoài thư mục của session — máy gốc không cho xem: ' + p });
       if (b.op === 'resolve') {
         const r = await resolveFile(String(b.base || ''), String(b.p || ''), Array.isArray(b.hints) ? b.hints.slice(0, 3000).map(String) : []);
         if (!r || !r.ok) return json(200, { ok: false, path: r && r.path, error: 'Máy gốc không có tệp: ' + (b.p || '') });
@@ -3570,7 +3632,7 @@ async function rsHandle(req, res) {
     if ((req.method === 'GET' || req.method === 'HEAD') && u.pathname === '/rs/fs') {
       const txt = (code, msg) => { res.writeHead(code, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(msg); };
       let p = path.resolve(String(u.searchParams.get('p') || ''));
-      if (!u.searchParams.get('p') || !rsFsOk(sid, p)) return txt(403, '403 — tệp nằm ngoài thư mục của phiên, máy gốc không cho xem');
+      if (!u.searchParams.get('p') || !rsFsOk(sid, p)) return txt(403, '403 — tệp nằm ngoài thư mục của session, máy gốc không cho xem');
       let st;
       try { st = fs.statSync(p); if (st.isDirectory()) { p = path.join(p, 'index.html'); st = fs.statSync(p); } } catch { return txt(404, '404 — máy gốc không có tệp ' + p); }
       if (st.size > RS_FS_MAX) return txt(413, 'Tệp quá lớn');
@@ -3991,7 +4053,7 @@ function registerIpc() {
   ipcMain.handle('git:worktree', async (_e, o) => {
     o = o || {};
     const branch = String(o.branch || '').trim();
-    if (!/^[\w.\/-]+$/.test(branch) || /\.\.|^[-/]|\/$/.test(branch)) return { ok: false, error: 'Tên nhánh không hợp lệ: ' + branch };
+    if (!/^[\w.\/-]+$/.test(branch) || /\.\.|^[-/]|\/$/.test(branch)) return { ok: false, error: 'Tên branch không hợp lệ: ' + branch };
     const top = await run('git', ['rev-parse', '--show-toplevel'], { cwd: o.cwd });
     if (top.code !== 0) return { ok: false, error: 'Thư mục không phải repo git' };
     const root = path.normalize(top.stdout.trim());
@@ -4060,6 +4122,10 @@ function registerIpc() {
   ipcMain.handle('git:act', (_e, top, act, a) => repoAct(top, act, a));
   ipcMain.handle('git:suggest', (_e, top) => repoSuggest(top));
   ipcMain.handle('ap:fs', (_e, op, p, data) => apFs(op, p, data));
+  ipcMain.handle('ap:scan', (_e, dirs, deep) => apScan(dirs, !!deep).catch((e) => ({ ok: false, error: e.message, list: [] })));
+  ipcMain.handle('ap:check', (_e, o) => checker().run({ ...o, logDir: o.logDir ? apPath(o.logDir) : '' }).catch((e) => ({ ok: false, error: e.message })));
+  ipcMain.handle('ap:checkDrop', (_e, dir, key, cancelOnly) => { checker().cancel(key); return cancelOnly ? true : checker().drop(dir, key).catch(() => false); });
+  setTimeout(() => checker().sweep().catch(() => {}), 60000);
   ipcMain.handle('ap:exclude', (_e, dir) => apExclude(dir));
   ipcMain.handle('ap:wt', (_e, op, o) => apWt(op, o));
   ipcMain.handle('pack:export', (_e, o) => packExport(o || {}));
@@ -4298,16 +4364,16 @@ function toTray() {
   win.hide();
   if (!tray) {
     tray = new Tray(nativeImage.createFromPath(path.join(__dirname.replace(/app\.asar$/, 'app.asar.unpacked'), 'assets', 'icon.ico')));
-    tray.setToolTip('Claude GUI — đang chờ chạy lịch');
+    tray.setToolTip('Claude GUI — đang chờ chạy Plan');
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: 'Mở Claude GUI', click: showWin },
       { type: 'separator' },
-      { label: 'Thoát hẳn (huỷ các lịch đang chờ)', click: () => { app.__forceQuit = true; app.quit(); } },
+      { label: 'Thoát hẳn (huỷ các Plan đang chờ)', click: () => { app.__forceQuit = true; app.quit(); } },
     ]));
     tray.on('click', showWin);
     if (!settings.trayHintShown) {
       settings.trayHintShown = true; saveSettings();
-      try { new Notification({ title: 'Claude GUI vẫn đang chạy', body: 'Bạn có lịch chờ chạy nên app thu xuống khay hệ thống. Chuột phải biểu tượng ở khay để thoát hẳn.', icon: path.join(__dirname, 'assets', 'icon.png') }).show(); } catch {}
+      try { new Notification({ title: 'Claude GUI vẫn đang chạy', body: 'Bạn có Plan chờ chạy nên app thu xuống khay hệ thống. Chuột phải biểu tượng ở khay để thoát hẳn.', icon: path.join(__dirname, 'assets', 'icon.png') }).show(); } catch {}
     }
   }
 }

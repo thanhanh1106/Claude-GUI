@@ -497,7 +497,7 @@
     stage.addEventListener('dblclick', () => { crop = suggestCrop(ratio() || aspectOf(area), iw, ih, focal); redraw(); });
     // Thanh công cụ
     const segBtns = [];
-    const seg = h('div', { class: 'seg sm' }, [['chat', 'Vùng bên phải thanh bên'], ['window', 'Cả cửa sổ'], ['free', 'Tự do']].map(([v, l]) => {
+    const seg = h('div', { class: 'seg sm' }, [['chat', 'Vùng bên phải sidebar'], ['window', 'Cả cửa sổ'], ['free', 'Tự do']].map(([v, l]) => {
       const bt = h('button', { class: v === mode ? 'on' : '', text: l, onclick: () => {
         mode = v;
         if (v !== 'free') area = v;
@@ -514,7 +514,7 @@
       tool('Lấy tối đa', () => { if (ratio()) fitRatio(crop.x + crop.w / 2, crop.y + crop.h / 2, 1); else crop = { x: 0, y: 0, w: 1, h: 1 }; redraw(); }));
     const body = h('div', { class: 'cr-body' }, bar, h('div', { class: 'cr-main' }, stage,
       h('div', { class: 'cr-side' }, h('div', { class: 'cr-lbl', text: 'Xem trước' }), prev, info,
-        h('div', { class: 'cr-tip', text: 'Kéo khung để di chuyển · kéo góc để đổi cỡ · lăn chuột để phóng to/thu nhỏ · nhấp đúp để về gợi ý tự động. Phần trong khung là phần hiện bên phải thanh bên (chat + bảng chi tiết).' }))));
+        h('div', { class: 'cr-tip', text: 'Kéo khung để di chuyển · kéo góc để đổi cỡ · lăn chuột để phóng to/thu nhỏ · nhấp đúp để về gợi ý tự động. Phần trong khung là phần hiện bên phải sidebar (chat + bảng chi tiết).' }))));
     return new Promise((resolve) => {
       let m;
       const cancel = h('button', { class: 'btn', text: 'Huỷ', onclick: () => { m.close(); resolve(false); } });
