@@ -846,6 +846,11 @@
   // Có gì mới + hướng dẫn (8 bước, robot dẫn đường)
   // =====================================================================
   const NEWS = {
+    '2.2.0': [
+      ['bot', 'Nền sống mới: Xưởng cơ giáp', 'Unicorn, Nu hoặc Bael đứng trong giàn, đầu nhìn theo chuột. Claude sửa code thì tay máy hàn giáp, chạy lệnh thì thử động cơ, xong việc thì phóng khỏi bệ. Chọn ở Kho theme › Nền sống.', true],
+      ['palette', 'Nền sống mới: Hầm xe', 'Porsche hoặc Bugatti đậu trong hầm, sàn ướt phản chiếu. Claude sửa code thì kích xe tháo bánh, chạy lệnh thì nổ máy đốt lốp, chờ bạn thì bật đèn cảnh báo. Đổi được xe, màu sơn và đèn hầm.', true],
+      ['clock', 'Lắp giáp theo Plan', 'Bật “Lắp dần” ở Xưởng cơ giáp: Plan chạy tới đâu, cơ giáp lắp tới đó.'],
+    ],
     '2.1.0': [
       ['phone', 'Claude GUI trên điện thoại', 'Xem Claude làm tới đâu, bấm cho phép, trả lời câu hỏi, giao việc mới và điều khiển Plan từ trình duyệt điện thoại. Bật ở Cài đặt › Điện thoại, có hướng dẫn từng bước.', true],
       ['undo', 'Quay lại tin nhắn cũ', 'Rê chuột vào tin của bạn, bấm ↶: trả tệp về như trước tin đó, tách hội thoại để thử hướng khác, hoặc cả hai. Có nút Hoàn tác.', true],
