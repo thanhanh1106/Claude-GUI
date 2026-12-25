@@ -148,7 +148,7 @@
   const AS = new Map(); // id thẻ → { ans, msg } đang chọn dở (thẻ vẽ lại không mất)
   function codeBox(a) {
     const b = h('div', { class: 'code' }); if (a.file) b.append(h('div', { style: 'color:var(--muted)', text: a.file }));
-    if (a.old != null || a.neu != null) { for (const [t, c, s] of [[a.old, 'o', '− '], [a.neu, 'n', '+ ']]) if (t) for (const l of t.split('\n').slice(0, 120)) b.append(h('span', { class: c, text: s + l })); } else b.append(a.code || '');
+    if (a.old != null || a.neu != null) { for (const [t, c, s] of [[a.old, 'o', '− '], [a.neu, 'n', '+ ']]) if (t) for (const l of t.split('\n')) b.append(h('span', { class: c, text: s + l })); } else b.append(a.code || '');
     b.onclick = () => { if (b.classList.contains('more')) b.classList.toggle('open'); };
     requestAnimationFrame(() => { if (b.scrollHeight > b.clientHeight + 4) b.classList.add('more'); });
     return b;
@@ -162,7 +162,7 @@
     const what = (i, t) => el.append(h('div', { class: 'what' }, I(i, 21), h('span', { text: t })));
     const say = (ph, label, fn, cls) => { const t = h('textarea', { class: 'fld', rows: 1, placeholder: ph, 'aria-label': ph }); t.value = st.msg || ''; t.oninput = () => { st.msg = t.value; grow(t); }; return h('div', { style: 'display:flex;gap:8px;align-items:flex-end' }, t, h('button', { class: 'btn ' + (cls || ''), text: label, onclick: () => (t.value.trim() ? fn(t.value.trim()) : t.focus()) })); };
     if (a.k === 'perm') {
-      what('shield', a.title); if (a.desc) el.append(h('div', { class: 'why', text: a.desc })); el.append(codeBox(a)); if (full && a.why) el.append(h('div', { class: 'why', text: a.why }));
+      what('shield', a.title); if (a.desc) el.append(h('div', { class: 'why', text: a.desc })); el.append(codeBox(a)); for (const w of [a.warn, a.hid ? `Còn ${a.hid.toLocaleString('vi-VN')} ký tự không hiện hết ở đây. Nên xem đủ trên máy tính trước khi cho phép.` : '']) if (w) el.append(h('div', { class: 'why warn', text: w })); if (full && a.why) el.append(h('div', { class: 'why', text: a.why }));
       if (lock) el.append(h('div', { class: 'why', text: 'Máy tính đang đặt chỉ duyệt quyền tại máy tính.' }));
       else {
         el.append(h('div', { class: 'btns' }, h('button', { class: 'btn d', text: 'Từ chối', onclick: () => act({ act: 'deny' }, 'Đã từ chối') }), h('button', { class: 'btn p', text: 'Cho phép', onclick: () => act({ act: 'allow' }, 'Đã cho phép') })));
@@ -339,7 +339,7 @@
     const p = H.plans.find((x) => x.id === R.id), top = (t) => h('header', { class: 'bar' }, h('button', { class: 'ib', 'aria-label': 'Quay lại', onclick: back }, I('back', 25)), h('div', { class: 'ttl' }, h('b', { class: 'el', text: t })));
     if (!p) return h('div', { class: 'view' }, top('Plan'), h('div', { class: 'empty', text: 'Plan này không còn trên máy tính.' }));
     const act = async (a, arg, ok, e) => { const b = e && e.currentTarget; if (b) b.disabled = true; buzz(10); try { await api('plan', { id: p.id, act: a, arg }); toast(ok || 'Đã gửi'); setTimeout(() => api('home').then(setHome).catch(() => {}), 500); } catch (x) { fail(x); } finally { if (b) b.disabled = false; } };
-    const B = (t, a, arg, cls, ok) => h('button', { class: 'btn ' + (cls || ''), text: t, onclick: (e) => act(a, arg, ok || t, e) }), S1 = (sid, t) => (sid ? h('button', { class: 'btn', text: t, onclick: () => go('#/s/' + sid) }) : null);
+    const B = (t, a, arg, cls, ok) => (H.perm === false && /^(approve|apply|applyRun|arbApply)$/.test(a) ? h('div', { class: 'why', style: 'flex-basis:100%', text: `“${t}” chỉ bấm được trên máy tính (đang tắt duyệt từ điện thoại).` }) : h('button', { class: 'btn ' + (cls || ''), text: t, onclick: (e) => act(a, arg, ok || t, e) })), S1 = (sid, t) => (sid ? h('button', { class: 'btn', text: t, onclick: () => go('#/s/' + sid) }) : null);
     const P = p.proj, x = pct(p), out = [h('div', { style: 'display:flex;align-items:center;gap:10px;margin:18px 0 0' }, pill(p), h('span', { class: 'mut', text: `${x.d}/${x.n} ${P ? 'task' : 'bước'} xong` })), h('div', { class: 'pb' }, h('i', { style: `width:${x.w}%` }))];
     const card = (t, ...k) => out.push(h('section', { class: 'ask', style: 'margin-top:14px' }, h('div', { class: 'what' }, h('span', { text: t })), ...k)), btns = (...k) => h('div', { class: 'btns' }, ...k), qt = (t) => (t ? h('div', { class: 'quote', text: t }) : null), hd = P && P.hold;
     if (P) {

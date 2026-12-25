@@ -71,6 +71,7 @@ p { margin: 0; }
 .ask .what svg { color: var(--accent); margin-top: 2px; }
 .ask .why { color: var(--text-2); font-size: .92em; }
 .code { background: var(--code); border: 1px solid var(--border); border-radius: 11px; padding: 10px 12px; font: 400 .82em/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 9.4em; overflow: hidden; position: relative; }
+.why.warn { color: var(--err); font-weight: 550; }
 .code.open { max-height: 48vh; overflow: auto; }
 .code.more::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2.6em; background: linear-gradient(transparent, var(--code)); }
 .code.open::after { display: none; }

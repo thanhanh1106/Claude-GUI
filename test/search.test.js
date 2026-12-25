@@ -45,3 +45,14 @@ test('từ khoá có ký tự đặc biệt của FTS không làm hỏng truy v�
   for (const q of ['"', '*', 'a" OR "b', 'NOT AND', '(((', 'a:b', '-- ;', '😀']) assert.doesNotThrow(() => W.search(q), q);
 });
 test('bỏ dấu giữ nguyên độ dài chuỗi', () => { for (const s of ['Đường đi 😀 ẤẦẨẪẬ', 'a\u0301']) { const x = s.normalize('NFC'); assert.equal(W.fold(x).length, x.length); } });
+test('tin gửi thêm giữa chừng (attachment queued_command) cũng tìm được', async () => {
+  const f = path.join(proj, crypto.randomUUID() + '.jsonl'), at = (o) => JSON.stringify({ type: 'attachment', isSidechain: false, uuid: crypto.randomUUID(), timestamp: '2026-12-25T01:00:00.000Z', attachment: { type: 'queued_command', ...o } }) + '\n';
+  fs.writeFileSync(f, at({ prompt: '[Gửi thêm trong lúc bạn đang làm] nhớ thêm con lạc đà' }) + at({ commandMode: 'task-notification', prompt: 'con hà mã' })); await up();
+  assert.equal(n('lac da'), 1); assert.equal(n('ha ma'), 0); assert.ok(!W.search('lac da')[0].hits[0].pre.includes('[Gửi thêm'));
+});
+test('tệp lớn bị ngắt giữa chừng thì lần sau đọc tiếp tới hết', async () => {
+  const f = path.join(proj, crypto.randomUUID() + '.jsonl'), pad = row('assistant', T('đệm '.repeat(2000)));
+  fs.writeFileSync(f, pad.repeat(Math.ceil((20 << 20) / Buffer.byteLength(pad))) + row('user', 'cuối tệp có chim cánh cụt'));
+  const first = up(); await new Promise((r) => setTimeout(r, 30)); await Promise.all([first, up()]); // lượt sau cắt ngang lượt trước
+  await up(); assert.equal(n('chim canh cut'), 1);
+});

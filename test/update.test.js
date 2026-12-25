@@ -37,3 +37,21 @@ test('package.json có khoá công khai đọc được', () => {
   assert.ok(keys.length);
   for (const k of keys) assert.equal(crypto.createPublicKey({ key: Buffer.from(k, 'base64'), format: 'der', type: 'spki' }).asymmetricKeyType, 'ed25519');
 });
+test('hai lượt cài chồng nhau: lượt sau bị từ chối, tệp đã kiểm không bị ghi đè; script kiểm mã lần cuối', async () => {
+  const vm = require('node:vm'), http = require('node:http'), os = require('node:os'), fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto'), { EventEmitter } = require('node:events');
+  const W = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-upd-')), src = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  const code = src.slice(src.indexOf('let updBusy = false;'), src.indexOf('function guiUpdateIdle()'));
+  const good = crypto.randomBytes(50000), sha = crypto.createHash('sha256').update(good).digest('hex'), j = { version: '9.9.9', file: 'x.exe', size: good.length, sha256: sha };
+  const srv = http.createServer((q, s) => { s.writeHead(200); s.end(good); }); await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const target = path.join(W, 'O’app.exe'); fs.writeFileSync(target, 'OLD'); let quit; const out = new Promise((r) => { quit = r; });
+  const ctx = { require, process: { pid: 1, env: { PORTABLE_EXECUTABLE_FILE: target }, execPath: 'x' }, console, Buffer, setTimeout, clearTimeout, fs, path, crypto, net: { fetch }, busyKeys: new Set(), send() {}, readJson: (f) => JSON.parse(fs.readFileSync(f)), UPD: require('../src/update-sign.js'),
+    updOk: new Map([['9.9.9', { j, url: `http://127.0.0.1:${srv.address().port}/x.exe` }]]), verGt: () => true, app: { getPath: () => W, getVersion: () => '2.1.0', quit }, guiUpdateIdle() {}, spawn: () => { const e = new EventEmitter(); setTimeout(() => e.emit('exit', 0), 30); return e; } };
+  vm.runInNewContext(code + '\nthis.go = guiUpdateInstall;', ctx);
+  try {
+    const [a, b] = await Promise.allSettled([ctx.go({ latest: '9.9.9' }), ctx.go({ latest: '9.9.9' })]);
+    assert.equal(a.status, 'fulfilled'); assert.equal(b.status, 'rejected'); assert.match(b.reason.message, /Đang cập nhật/); await out;
+    const d = path.join(W, 'update'), tmp = fs.readdirSync(d).filter((f) => /^moi-/.test(f)); assert.equal(tmp.length, 1);
+    assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(d, tmp[0]))).digest('hex'), sha);
+    const ps = fs.readFileSync(path.join(d, 'cap-nhat.ps1'), 'utf8'); assert.ok(ps.includes('Get-FileHash') && ps.includes(`Set-Exe $tmp '${sha}'`)); assert.ok(ps.includes('O’’app.exe'), 'nháy cong phải được nhân đôi');
+  } finally { srv.close(); srv.closeAllConnections(); fs.rmSync(W, { recursive: true, force: true }); }
+});

@@ -178,11 +178,25 @@ module.exports = ({ BrowserWindow, app, send, settings, previewUrl, dirsOf, ownP
   const bad = (u) => checkUrl(u, opts());
   const ours = (wc) => { for (const P of PS.values()) if (!P.win.isDestroyed() && P.win.webContents === wc) return P; return null; };
   let wired = false;
+  // trang HTML mà cài đặt "Tải nội dung web" chưa cho chạy script → mở dạng tĩnh, đi sang trang khác cùng thư mục cũng vậy
+  const statics = new Set(); // gốc http://127.0.0.1:cổng/mã/
+  const asStatic = (u) => { for (const r of statics) if (String(u).startsWith(r)) { const x = new URL(u); if (x.searchParams.get('cg-static') !== '1') { x.searchParams.set('cg-static', '1'); return x.toString(); } } return u; };
+  function mayRun(f, cwd) {
+    const s = settings(), pol = s.previewWebPolicy || 'local';
+    cwd = cwd && path.resolve(cwd); if (cwd && (cwd === path.parse(cwd).root || cwd.toLowerCase() === path.resolve(home).toLowerCase())) cwd = ''; // cả ổ đĩa / thư mục người dùng thì không coi là thư mục dự án
+    return pol === 'always' || (s.trustedPreviewDirs || []).some((d) => inside(f, d)) || (pol === 'local' && !!cwd && inside(f, cwd));
+  }
   function wire(ses) {
     if (wired) return; wired = true;
     // trang ẩn: không hỏi quyền (camera, vị trí…), không tải tệp về
     ses.setPermissionRequestHandler((wc, _p, cb) => cb(!ours(wc)));
     ses.on('will-download', (e, item, wc) => { const P = ours(wc); if (P) { e.preventDefault(); P.notes.push(`Download blocked: ${cut(item.getURL(), 160)}`); } });
+    // khung nhúng (iframe) cũng theo danh sách địa chỉ: will-navigate chỉ báo cho khung chính
+    ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'], types: ['subFrame'] }, (d, cb) => {
+      const P = d.webContents && ours(d.webContents), why = P && bad(d.url);
+      if (why) P.notes.push(`Frame ${cut(d.url, 160)} was blocked: ${why}`);
+      cb({ cancel: !!why });
+    });
     app.on('certificate-error', (e, wc, u, _err, _c, cb) => { if (ours(wc) && !bad(u)) { e.preventDefault(); cb(true); } });
   }
   const push = (P, type, o = {}) => send('pv:ev', { key: P.key, type, ...o });
@@ -201,9 +215,9 @@ module.exports = ({ BrowserWindow, app, send, settings, previewUrl, dirsOf, ownP
     wc.setAudioMuted(true);
     wc.setFrameRate(watch.has(key) ? 10 : 1);
     wc.on('paint', (_e, _r, img) => { if (!watch.has(key) || !img || img.isEmpty()) return; push(P, 'frame', { jpg: img.toJPEG(62) }); });
-    const guard = (e, u) => { const url = u || e.url, why = bad(url); if (why && url !== 'about:blank') { e.preventDefault(); P.notes.push(`Navigation to ${cut(url, 160)} was blocked: ${why}`); } };
+    const guard = (e, u) => { const url = u || e.url, why = bad(url); if (why && url !== 'about:blank') { e.preventDefault(); P.notes.push(`Navigation to ${cut(url, 160)} was blocked: ${why}`); } else if (asStatic(url) !== url) { e.preventDefault(); setTimeout(() => { if (!win.isDestroyed()) wc.loadURL(asStatic(url)).catch(() => {}); }, 0); } };
     wc.on('will-navigate', guard); wc.on('will-redirect', (e, u, _i, main) => { if (e.isMainFrame !== undefined ? e.isMainFrame : main) guard(e, u); });
-    wc.setWindowOpenHandler(({ url }) => { const why = bad(url); if (why) P.notes.push(`New window ${cut(url, 160)} was blocked: ${why}`); else { P.notes.push(`The page opened a new window; it was loaded in the same page: ${cut(url, 160)}`); setTimeout(() => { if (!win.isDestroyed()) wc.loadURL(url).catch(() => {}); }, 0); } return { action: 'deny' }; });
+    wc.setWindowOpenHandler(({ url }) => { const why = bad(url); if (why) P.notes.push(`New window ${cut(url, 160)} was blocked: ${why}`); else { P.notes.push(`The page opened a new window; it was loaded in the same page: ${cut(url, 160)}`); setTimeout(() => { if (!win.isDestroyed()) wc.loadURL(asStatic(url)).catch(() => {}); }, 0); } return { action: 'deny' }; });
     wc.on('did-navigate', (_e, u) => { if (u !== 'about:blank' && bad(u)) { P.notes.push(`Left ${cut(u, 120)}: not allowed`); wc.loadURL('about:blank').catch(() => {}); } push(P, 'state', st(P)); });
     wc.on('did-navigate-in-page', () => push(P, 'state', st(P)));
     wc.on('page-title-updated', () => push(P, 'state', st(P)));
@@ -370,7 +384,10 @@ module.exports = ({ BrowserWindow, app, send, settings, previewUrl, dirsOf, ownP
       if (!d) throw new Error('That file is outside the session folder, so it cannot be opened here.');
       if (!require('fs').existsSync(f)) throw new Error('No such file: ' + f);
       url = await previewUrl(f, d);
+      const root = url.split('/').slice(0, 4).join('/') + '/';
+      if (mayRun(f, dirs[0])) statics.delete(root); else statics.add(root);
     } else if (a.url) url = normUrl(a.url); else throw new Error('Pass url or path');
+    url = asStatic(url);
     const why = bad(url); if (why) throw new Error(`Cannot open ${cut(url, 160)}: ${why}.`);
     let P = PS.get(key); if (P && (P.dead || P.win.isDestroyed())) { close(P); P = null; }
     const first = !P; if (!P) P = await make(key);
@@ -381,6 +398,7 @@ module.exports = ({ BrowserWindow, app, send, settings, previewUrl, dirsOf, ownP
     act(P, 'Mở ' + cut(a.path || url, 90)); if (first) push(P, 'open', st(P));
     const e = await P.wc.loadURL(url).then(() => '', (x) => (/ERR_ABORTED/.test(x.message) ? '' : x.message));
     if (e) { P.notes.length = 0; throw new Error(`Could not load ${cut(url, 160)}: ${e.replace(/ loading .*/, '')}. Is the server running?`); }
+    if (/[?&]cg-static=1/.test(url)) P.notes.push('Scripts on this page are off: the user\'s preview setting asks before running pages from this folder. To allow it, the user can open this file in Preview and trust the folder from the bar at the top.');
     await settle(P, 8000); push(P, 'state', st(P));
     return P;
   }

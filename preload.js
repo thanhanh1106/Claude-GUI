@@ -52,6 +52,7 @@ contextBridge.exposeInMainWorld('api', {
   rwPoint: inv('rw:point'),
   rwTail: inv('rw:tail'),
   rwBackup: inv('rw:backup'),
+  rwMark: inv('rw:mark'),
   rwUndo: inv('rw:undo'),
   loadSessionOlder: inv('sessions:older'),
   historyChunk: inv('sessions:chunk'),

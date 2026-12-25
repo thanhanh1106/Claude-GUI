@@ -10,6 +10,7 @@ const zlib = require('zlib');
 const crypto = require('crypto');
 
 const PORT = 8768;
+const PLAN_OK = new Set(['approve', 'apply', 'applyRun', 'arbApply']); // duyệt Plan = cho nhiều task tự chạy → theo chung công tắc duyệt quyền
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // bỏ I, L, O, 0, 1 cho dễ gõ
 const sha = (t) => crypto.createHash('sha256').update(String(t || '')).digest('hex');
 const cutS = (s, n) => { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) + '…' : s; };
@@ -212,6 +213,7 @@ module.exports = (D) => {
       if (!OPS[p]) return json(404, { error: 'Không có' });
       const b = await body(req, 9e6);
       if (p === '/api/perm' && S().phPerm === false) return json(403, { error: 'Máy tính đang đặt: chỉ duyệt quyền tại máy tính.' });
+      if (p === '/api/plan' && S().phPerm === false && PLAN_OK.has(String(b.act))) return json(403, { error: 'Máy tính đang đặt: chỉ duyệt Plan tại máy tính.' });
       if (b.sid != null && !SID.test(b.sid)) return json(400, { error: 'Session không đúng' });
       const v = await D.ask(OPS[p], { ...b, from: dev.name, dev: dev.id }, 45000);
       return json(v.ok ? 200 : 400, v.ok ? v : { error: v.error || 'Không làm được' });

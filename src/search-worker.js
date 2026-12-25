@@ -22,6 +22,13 @@ const noise = (t) => !t || /^\s*<(local-command|command-|bash-|user-prompt-submi
 function pick(line) {
   if (line.charCodeAt(0) !== 123) return null;
   const a = line.includes('"type":"assistant"'), u = !a && line.includes('"type":"user"');
+  // tin gửi thêm lúc Claude đang làm: CLI ghi thành attachment, không phải tin user
+  if (!a && !u && line.includes('"queued_command"')) {
+    let o; try { o = JSON.parse(line); } catch { return null; }
+    const q = o.attachment; if (o.type !== 'attachment' || o.isSidechain || !o.uuid || !q || q.type !== 'queued_command' || (q.commandMode || 'prompt') !== 'prompt') return null;
+    const t = clean(typeof q.prompt === 'string' ? q.prompt : Array.isArray(q.prompt) ? q.prompt.filter((b) => b && b.type === 'text').map((b) => b.text).join('\n') : '').replace(/^\[Gửi thêm trong lúc bạn đang làm\]\s*/, '');
+    return noise(t) ? null : { uuid: o.uuid, role: 'u', t: Date.parse(o.timestamp) || 0, text: nfc(t).slice(0, CAP) };
+  }
   if (!a && !u) return null;
   if (a ? !line.includes('"type":"text"') : line.includes('"type":"tool_result"') && !line.includes('"type":"text"')) return null;
   let o; try { o = JSON.parse(line); } catch { return null; }
@@ -101,7 +108,8 @@ function step(f) {
   const lines = buf.toString('utf8', 0, cut).split('\n');
   tx(() => {
     for (const l of lines) { const x = pick(l); if (!x) continue; const r = Q.ins.run(f.sid, x.uuid, x.role, x.t || Math.round(f.mtime), x.text); Q.insS.run(r.lastInsertRowid, fold(x.text)); }
-    Q.setF.run(f.sid, f.p, from + cut + 1, f.mtime);
+    // chưa tới cuối tệp thì ghi giờ sửa = 0: bị ngắt giữa chừng (đóng app) lần sau vẫn đọc tiếp
+    Q.setF.run(f.sid, f.p, from + cut + 1, from + cut + 1 < f.size ? 0 : f.mtime);
   });
   return from + cut + 1 < f.size;
 }
@@ -117,14 +125,14 @@ async function update(root, budget) {
   const todo = L.filter((x) => { const r = Q.f.get(x.sid); return !r || r.off !== x.size && r.mtime !== x.mtime; });
   if (!budget) state = { busy: true, done: 0, total: todo.length, ready: state.ready };
   for (const f of todo) {
-    let more = true;
+    let more = true, bad = false;
     while (more) {
       if (off || me !== gen) return;
       if (budget && Date.now() - t0 > budget) return;
-      try { more = step(f); } catch { more = false; }
+      try { more = step(f); } catch { more = false; bad = true; }
       await zz(budget ? 0 : 4);
     }
-    if (!budget) { const r = Q.f.get(f.sid); if (r) Q.setF.run(f.sid, f.p, r.off, f.mtime); state.done++; }
+    if (!budget) { const r = Q.f.get(f.sid); if (r && !bad) Q.setF.run(f.sid, f.p, r.off, f.mtime); state.done++; }
   }
   if (!budget) state = { busy: false, done: todo.length, total: todo.length, ready: true };
 }

@@ -762,7 +762,7 @@
       if (bash) return this.renderUser('! ' + bash[1], [], { cmd: true, history: true });
       if (/^\[Request interrupted by user/.test(t.trim())) { this.addNote('Đã dừng.'); return; }
       if (t.trim().startsWith(STOP_SUMMARY_TAG)) return this.renderUser(STOP_SUMMARY_LABEL, [], { cmd: true, history: true });
-      if (t.startsWith(AP_TAG)) return this.renderUser(apShow(t), [], { cmd: true, history: true });
+      if (t.startsWith(AP_TAG)) return this.renderUser(apShow(t), [], { cmd: true, history: true, uuid: m.uuid });
       const mid = t.startsWith(MID_TAG) || !!m.midTurn;
       const clean = midStrip(stripReminders(t));
       if (clean) this.renderUser(clean, [], { history: true, mid, uuid: m.uuid });
@@ -815,7 +815,7 @@
       const long = Date.now() - (this.turnStart || Date.now()) > 15000;
       if (CG.mascot && CG.mascot.onTurnEnd) CG.mascot.onTurnEnd(this, { failed, stopped, long, ms: Date.now() - (this.turnStart || Date.now()) });
       if (CG.git) CG.git.onTurnEnd(this);
-      if (this.forkOnce) { this.forkOnce = null; if (this.persisted && this.title) api.renameSession(this.sid, this.title).then(() => scheduleSessionsRefresh()).catch(() => {}); } // phiên tách: đặt tên để phân biệt với phiên gốc
+      if (this.forkOnce && this.persisted) { this.forkOnce = null; if (this.title) api.renameSession(this.sid, this.title).then(() => scheduleSessionsRefresh()).catch(() => {}); } // phiên tách: đặt tên để phân biệt với phiên gốc
       this.setBusy(false);
       if (CG.suggest) CG.suggest.onTurnEnd(this, m, failed);
       if (CG.autopilot && CG.autopilot.onTurnEnd) CG.autopilot.onTurnEnd(this);

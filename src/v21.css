@@ -19,6 +19,10 @@
 .rw-done { display: flex; align-items: center; gap: 8px; margin: 10px 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); font-size: 13px; color: var(--text-2); }
 .rw-done span { flex: 1; min-width: 0; }
 .rw-done > span:first-child { flex: none; }
+.rw-done .rw-ic { display: inline-flex; }
+.rw-warn, .rw-files .warn { color: var(--warn); }
+.rw-warn { font-size: 12.5px; margin-top: 2px; }
+.rw-files .rw-h.warn { margin-top: 10px; }
 /* tìm trong nội dung */
 .srch-head { cursor: default; margin-top: 6px; }
 .srch-idx, .srch-more { padding: 2px 14px 6px 22px; font-size: 11.5px; color: var(--faint); line-height: 1.5; }

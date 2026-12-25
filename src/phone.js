@@ -21,8 +21,10 @@
     if (name === 'ExitPlanMode') return { id, k: 'plan', at: card.at, md: cut(inp.plan, 30000) };
     const why = typeof r.decision_reason === 'string' ? r.decision_reason : r.decision_reason && r.decision_reason.reason;
     const o = { id, k: 'perm', at: card.at, tool: name, title: permTitle(name, inp, c.cwd), desc: cut(inp.description || '', 300), why: cut(why || '', 300) };
-    if (inp.command) o.code = cut(inp.command, 4000);
-    else if (typeof inp.old_string === 'string') { o.file = inp.file_path; o.old = cut(inp.old_string, 3000); o.neu = cut(inp.new_string, 3000); } else if (typeof inp.content === 'string') { o.file = inp.file_path; o.neu = cut(inp.content, 3000); } else o.code = cut(JSON.stringify(inp, null, 2), 2000);
+    // chỉ công cụ quen mới hiện dạng gọn; công cụ khác hiện nguyên mọi tham số. Dài quá thì báo rõ còn bao nhiêu chữ chưa hiện.
+    let hid = 0; const full = (s) => { s = String(s == null ? '' : s); if (s.length > 12000) { hid += s.length - 12000; s = s.slice(0, 12000); } return s; };
+    if (/^(Bash|PowerShell)$/.test(name) && typeof inp.command === 'string') { o.code = full(inp.command); if (inp.dangerouslyDisableSandbox) o.warn = 'Lệnh này xin chạy ngoài sandbox.'; } else if (name === 'Edit' && typeof inp.old_string === 'string') { o.file = inp.file_path; o.old = full(inp.old_string); o.neu = full(inp.new_string); if (inp.replace_all) o.warn = 'Thay ở mọi chỗ giống vậy trong tệp.'; } else if (name === 'Write' && typeof inp.content === 'string') { o.file = inp.file_path; o.neu = full(inp.content); } else o.code = full(JSON.stringify(inp, null, 2));
+    if (hid) o.hid = hid;
     const sg = r.permission_suggestions || [];
     if (sg.length) o.always = suggestionLabel(sg);
     return o;
@@ -188,7 +190,7 @@
         paint(I.code);
         box.append(group('Điện thoại đã kết nối', I.devs.length ? null : 'Chưa có điện thoại nào.',
           ...I.devs.sort((a, b) => b.last - a.last).map((d) => row(d.name, `${d.live ? 'Đang mở' : 'Mở lần cuối ' + ago(d.last)} · kết nối ngày ${new Date(d.t).toLocaleDateString('vi-VN')}`, h('button', { class: 'btn sm danger-text', text: 'Gỡ', onclick: async () => { if (!(await confirmDialog(`Gỡ ${d.name}?`, 'Điện thoại này mất quyền vào ngay lập tức. Muốn dùng lại thì quét mã mới.', 'Gỡ'))) return; await api.phRemove(d.id); draw(); } })))));
-        box.append(group('Quyền', null, row('Cho duyệt quyền từ điện thoại', 'Tắt thì điện thoại chỉ xem được yêu cầu, còn bấm Cho phép phải ngồi ở máy tính.', toggle(s.phPerm !== false, (v) => set({ phPerm: v })))));
+        box.append(group('Quyền', null, row('Cho duyệt quyền từ điện thoại', 'Tắt thì điện thoại chỉ xem được yêu cầu, còn cho phép, trả lời câu hỏi và duyệt Plan phải ngồi ở máy tính.', toggle(s.phPerm !== false, (v) => set({ phPerm: v })))));
         box.append(h('p', { class: 'note ph-foot', text: 'Ai cầm điện thoại đã kết nối là ra lệnh được cho Claude trên máy này, nên hãy đặt khoá màn hình và gỡ ngay nếu mất máy. Trang không gửi được thông báo khi điện thoại khoá màn hình. Claude GUI phải đang mở trên máy tính.' }));
       }
     };

@@ -29,11 +29,14 @@
       await conv.ensureProc(true);
       const r = await conv.ask({ subtype: 'rewind_files', user_message_id: uuid, dry_run: true });
       fx = r && r.canRewind ? r : null;
-      if (r && !r.canRewind) err = /No file checkpoint/i.test(r.error || '') ? 'Tin này không có điểm lưu tệp (chỉ có với tin gửi từ Claude GUI 2.1.0 trở đi).' : r.error || '';
+      if (r && !r.canRewind) err = /No file checkpoint/i.test(r.error || '') ? 'Tin này không còn điểm lưu tệp. Điểm lưu chỉ có với tin gửi từ Claude GUI 2.1.0 trở đi, và mất khi session đã nén context rồi mở lại.' : r.error || '';
     } catch (e) { err = e.message; }
     if (!body.isConnected) return;
     const files = (fx && fx.filesChanged) || [];
-    const canFork = !!pt && !pt.compacted;
+    const canFork = !!pt && !pt.compacted && !pt.far;
+    // subagent sửa tệp nào thì CLI không có điểm lưu của tệp đó
+    const key = (p) => String(p).replace(/\//g, '\\').toLowerCase(), inFx = new Set(files.map(key));
+    const subs = (pt && pt.subs) || [], subOnly = subs.filter((p) => !inFx.has(key(p))), subBoth = subs.filter((p) => inFx.has(key(p)));
     const canFiles = files.length > 0;
     const opts = [
       { k: 'both', on: canFork && canFiles, t: 'Khôi phục tệp và tách hội thoại', d: 'Tệp về như trước tin này; mở session mới dừng ngay trước tin này, tin cũ nằm sẵn trong ô nhập để sửa.' },
@@ -50,42 +53,69 @@
       fileBox.classList.toggle('dim', pick === 'fork');
     };
     const fileBox = h('div', { class: 'rw-files' });
+    const rows = (L) => { for (const f of L.slice(0, 8)) fileBox.append(h('div', { class: 'rw-f ellipsis', title: f }, icon('file', 12), ' ', CG.shortPath ? CG.shortPath(f, conv.cwd) : f)); if (L.length > 8) fileBox.append(h('div', { class: 'muted', text: `và ${L.length - 8} tệp nữa` })); };
     if (canFiles) {
       fileBox.append(h('div', { class: 'rw-h' }, `${files.length} tệp sẽ đổi `, h('span', { class: 'add', text: '+' + (fx.insertions || 0) }), ' ', h('span', { class: 'del', text: '−' + (fx.deletions || 0) })));
-      for (const f of files.slice(0, 8)) fileBox.append(h('div', { class: 'rw-f ellipsis', title: f }, icon('file', 12), ' ', CG.shortPath ? CG.shortPath(f, conv.cwd) : f));
-      if (files.length > 8) fileBox.append(h('div', { class: 'muted', text: `và ${files.length - 8} tệp nữa` }));
-      fileBox.append(h('div', { class: 'note', text: 'Chỉ gồm tệp Claude sửa bằng công cụ Edit / Write. Thay đổi do lệnh (git, build, script…) tạo ra không hoàn lại được. Phần bạn tự sửa trong các tệp trên cũng bị thay — app sao lưu trước, có nút Hoàn tác.' }));
-    } else fileBox.append(h('div', { class: 'note', text: err || 'Từ tin này tới giờ Claude chưa sửa tệp nào.' }));
+      rows(files);
+      fileBox.append(h('div', { class: 'note', text: 'Chỉ gồm tệp Claude chính sửa bằng công cụ Edit / Write. Thay đổi do lệnh (git, build, script…) hay do subagent tạo ra không hoàn lại được. Phần bạn tự sửa trong các tệp trên cũng bị thay. App sao lưu trước, có nút Hoàn tác.' }));
+      if (subBoth.length) fileBox.append(h('div', { class: 'note warn', text: `Subagent cũng đã sửa ${subBoth.map(basename).join(', ')}, nên tệp này có thể không về đúng như trước tin nhắn.` }));
+    } else if (err || !subOnly.length) fileBox.append(h('div', { class: 'note', text: err || 'Từ tin này tới giờ Claude chưa sửa tệp nào bằng Edit / Write.' }));
+    if (subOnly.length) { fileBox.append(h('div', { class: 'rw-h warn', text: `${subOnly.length} tệp do subagent sửa, không khôi phục được` })); rows(subOnly); }
     draw();
     body.append(list, fileBox);
-    if (!canFork) body.append(h('div', { class: 'note', text: pt ? 'Sau tin này context đã được nén nên không tách hội thoại từ đây được nữa.' : 'Chưa thấy tin này trong tệp session nên chưa tách hội thoại được.' }));
+    if (!canFork) body.append(h('div', { class: 'note', text: pt && pt.compacted ? 'Sau tin này context đã được nén nên không tách hội thoại từ đây được nữa.' : pt ? 'Không tìm được điểm ngay trước tin này nên không tách hội thoại được.' : 'Chưa thấy tin này trong tệp session nên chưa tách hội thoại được.' }));
     m.box.querySelector('.modal-actions').append(go);
     go.onclick = async () => {
       go.disabled = true;
+      let undoId = '', list2 = files, left = [];
+      const dry = async () => { const r = await conv.ask({ subtype: 'rewind_files', user_message_id: uuid, dry_run: true }); return (r && r.canRewind && r.filesChanged) || []; };
       try {
-        let undoId = '';
+        if (conv.working) throw new Error('Claude vừa chạy tiếp trong session này. Dừng lại (Esc) rồi thử lại.'); // vd vừa nhắn từ điện thoại
         if (pick !== 'fork') {
-          undoId = await api.rwBackup(files);
-          const r = await conv.ask({ subtype: 'rewind_files', user_message_id: uuid });
+          // hộp thoại có thể mở đã lâu: tính lại, danh sách khác lúc xem thì cho xem lại trước khi làm
+          list2 = await dry();
+          if ([...list2].sort().join('\n') !== [...files].sort().join('\n')) { m.close(); toast('Danh sách tệp vừa đổi, bạn xem lại rồi bấm lần nữa.'); return open(conv, el, text, images); }
+          undoId = await api.rwBackup(list2);
+          const r = await conv.ask({ subtype: 'rewind_files', user_message_id: uuid }, 120000);
           if (!r || !r.canRewind) throw new Error((r && r.error) || 'CLI không khôi phục được tệp.');
+          left = await dry().catch(() => []); // CLI bỏ qua tệp chỉ đọc / đang khoá mà không báo → hỏi lại xem còn tệp nào chưa về
+          await api.rwMark(undoId);
         }
         m.close();
         const target = pick === 'files' ? conv : await fork(conv, pt, uuid, text, images, pick === 'fork');
-        if (pick !== 'fork') doneNote(target, files, undoId, conv);
-        if (pick === 'files') target.noteNext = `Người dùng vừa khôi phục các tệp sau về trạng thái trước một tin nhắn cũ, nội dung trên đĩa đã khác với những gì bạn nhớ. Đọc lại trước khi sửa:\n${files.join('\n')}`;
-      } catch (e) { go.disabled = false; toast('Không quay lại được: ' + e.message, true); }
+        if (pick !== 'fork') doneNote(target, list2, undoId, conv, left);
+        if (pick === 'files') target.noteNext = `Người dùng vừa khôi phục các tệp sau về trạng thái trước một tin nhắn cũ, nội dung trên đĩa đã khác với những gì bạn nhớ. Đọc lại trước khi sửa:\n${list2.join('\n')}`;
+      } catch (e) {
+        go.disabled = false; toast('Không quay lại được: ' + e.message, true);
+        // đã động tới tệp rồi mới hỏng → vẫn phải có đường quay về
+        if (undoId) { m.close(); await api.rwMark(undoId).catch(() => {}); doneNote(conv, list2, undoId, conv, [], e.message); }
+      }
     };
     if (pick) go.focus();
   }
-  function doneNote(conv, files, undoId, old) {
-    const b = h('button', { class: 'btn xs', text: 'Hoàn tác' });
-    const el = h('div', { class: 'rw-done' }, icon('undo', 14), h('span', { text: `Đã khôi phục ${files.length} tệp: ${files.slice(0, 4).map(basename).join(', ')}${files.length > 4 ? '…' : ''}` }), b);
+  const names = (L) => L.slice(0, 4).map(basename).join(', ') + (L.length > 4 ? ` và ${L.length - 4} tệp nữa` : '');
+  function doneNote(conv, files, undoId, old, left, fail) {
+    const b = h('button', { class: 'btn xs', text: 'Hoàn tác' }), t = h('span', {}), ic = h('span', { class: 'rw-ic' });
+    const el = h('div', { class: 'rw-done' }, ic, t, b);
+    const show = (icn, text, warn) => { ic.innerHTML = CG.svg(icn, 14); t.replaceChildren(text); if (warn) t.append(h('div', { class: 'rw-warn', text: warn })); };
+    const ok = files.length - left.length;
+    if (fail) show('undo', 'Khôi phục tệp bị dừng giữa chừng: ' + fail, `Có thể một số tệp đã đổi (${names(files)}). Bấm Hoàn tác để trả lại như trước.`);
+    else show('undo', left.length ? `Đã khôi phục ${ok}/${files.length} tệp` : `Đã khôi phục ${files.length} tệp: ${names(files)}`, left.length ? `Chưa khôi phục được: ${names(left)}. Tệp đang chỉ đọc, bị khoá hoặc là liên kết.` : '');
+    let id = undoId, undone = false;
     b.onclick = async () => {
       b.disabled = true;
       try {
-        await api.rwUndo(undoId);
-        el.replaceChildren(icon('check', 14), h('span', { text: 'Đã hoàn tác — các tệp trở lại như trước khi khôi phục.' }));
-        for (const c of new Set([conv, old])) c.noteNext = `Các tệp sau vừa được trả lại bản mới hơn (người dùng hoàn tác việc khôi phục). Đọc lại trước khi sửa:\n${files.join('\n')}`;
+        let r = await api.rwUndo(id);
+        if (r.changed) {
+          if (!(await CG.confirmDialog(undone ? 'Khôi phục lại lần nữa?' : 'Hoàn tác việc khôi phục?', `Sau đó đã có thay đổi mới trong: ${names(r.changed)}. Làm tiếp thì các thay đổi mới này bị thay bằng bản cũ hơn (vẫn được sao lưu, bấm lại nút này là lấy lại được).`, 'Làm tiếp'))) { b.disabled = false; return; }
+          r = await api.rwUndo(id, true);
+        }
+        id = r.back; undone = !undone;
+        const bad = r.failed.length ? `Chưa trả lại được: ${r.failed.map((x) => `${basename(x.p)} (${x.why})`).join(', ')}.` : '';
+        show(undone ? 'check' : 'undo', undone ? 'Đã hoàn tác, các tệp trở lại như trước khi khôi phục.' : 'Đã khôi phục lại các tệp.', bad);
+        b.textContent = undone ? 'Khôi phục lại' : 'Hoàn tác'; b.disabled = false;
+        for (const c of new Set([conv, old])) c.noteNext = `Người dùng vừa đổi nội dung các tệp sau trên đĩa (hoàn tác hoặc khôi phục). Đọc lại trước khi sửa:\n${files.join('\n')}`;
+        if (CG.git && CG.git.refresh) try { CG.git.refresh(); } catch {}
       } catch (e) { b.disabled = false; toast('Không hoàn tác được: ' + e.message, true); }
     };
     conv.append(el);
