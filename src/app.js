@@ -651,6 +651,7 @@
           const card = this.toolCard(b);
           if (L && L.el.isConnected) L.el.replaceWith(card.el); else this.addToTurn(card.el);
           this.noteStep(card.el);
+          if (CG.follow && !this.replaying && !this.renderingOlder) CG.follow.tool(this, b);
           if (this.busy && !this.replaying) this.activity = `Đang dùng ${toolMeta(b.name).label}`;
         }
       }
@@ -676,6 +677,7 @@
             card.setResult(b.content, b.is_error);
             if (!b.is_error) this.trackEdit(card, m.tool_use_result || m.toolUseResult);
             if (!b.is_error && !hist && !this.replaying) this.autoPreview(card, b.content);
+            if (!b.is_error && !hist && !this.replaying && CG.follow) CG.follow.done(this, card, m.tool_use_result || m.toolUseResult);
             if (!b.is_error) { const su = serverUrl(card, b.content); if (su) card.previewBtn(su); } // như nút Open của bản desktop
             if (!hist && !this.replaying && CG.mascot && CG.mascot.onToolResult) CG.mascot.onToolResult(this, card, b);
             if (!hist && !this.replaying && CG.live) CG.live.toolResult(this, card, !!b.is_error);
@@ -2184,7 +2186,7 @@
       label: 'Chạy trong git worktree riêng', icon: 'branch', checked: c.worktree, disabled: !repo,
       desc: repo ? 'Tạo branch và thư mục làm việc tách biệt cho session này' : 'Chỉ dùng được khi thư mục là git repo',
       onClick: () => { c.worktree = !c.worktree; updateComposer(); },
-    });
+    }, { label: 'Quản lý và dọn worktree…', icon: 'trash', onClick: () => CG.worktree && CG.worktree.open() });
     menu($('#ctl-folder'), items, { checks: true, place: 'top', cls: 'paths' });
   }
   function setConvDir(c, dir) {
@@ -2433,7 +2435,7 @@
     box.classList.toggle('hidden', !S.attachments.length);
     S.attachments.forEach((a, i) => {
       const x = h('button', { class: 'x', html: svg('x', 12), title: 'Bỏ', onclick: () => { S.attachments.splice(i, 1); renderAttachments(); } });
-      if (a.kind === 'image') box.append(h('div', { class: 'att', title: a.name }, h('img', { src: a.url }), x));
+      if (a.kind === 'image') box.append(h('div', { class: 'att', title: `${a.name || 'Ảnh'} — bấm để vẽ lên ảnh` }, h('img', { src: a.url, onclick: () => CG.annotate && CG.annotate.open(a, renderAttachments) }), CG.annotate ? h('button', { class: 'an-sua', title: 'Vẽ lên ảnh trước khi gửi', html: svg('pencil', 13), onclick: () => CG.annotate.open(a, renderAttachments) }) : null, x));
       else if (a.kind === 'ctx') box.append(h('div', { class: 'ctx-chip', title: a.text }, a.url ? h('img', { src: a.url, style: 'height:18px;max-width:40px;border-radius:3px' }) : icon('code', 13), h('span', { class: 'ellipsis', text: a.name }), x));
       else box.append(h('div', { class: 'att file', title: a.path }, icon('file', 14), h('span', { text: a.name }), x));
     });
@@ -2869,6 +2871,9 @@
       { label: 'Đang chạy', checked: S.filter === 'running', onClick: () => { S.filter = 'running'; renderSidebar(); } },
       { label: 'Đã lưu trữ', icon: 'archive', checked: S.filter === 'archived', onClick: () => { S.filter = 'archived'; renderSidebar(); } },
       '-',
+      { label: 'Bảng Kanban', desc: 'Đang chạy, chờ bạn, chờ soát, xong', icon: 'columns', kbd: 'Ctrl Shift K', checked: !!(CG.kanban && CG.kanban.open), onClick: () => CG.kanban && CG.kanban.toggle() },
+      { label: 'Dọn worktree…', desc: 'Tìm worktree đã gộp, không ai dùng', icon: 'branch', onClick: () => CG.worktree && CG.worktree.open() },
+      '-',
       { label: 'Làm mới danh sách', icon: 'refresh', onClick: () => refreshSessions(true) },
       { label: 'Nhập session từ máy khác…', desc: '.cgsession', icon: 'download', onClick: () => CG.pack && CG.pack.importSession() },
       { label: 'Thêm session từ máy khác…', desc: 'mở session đang chạy ở máy khác bằng token', icon: 'globe', onClick: () => CG.remote && CG.remote.addDialog() },
@@ -2883,6 +2888,7 @@
       { label: isStarred(it.id) ? 'Bỏ đánh dấu sao' : 'Đánh dấu sao (ghim lên đầu)', icon: 'sparkles', onClick: () => toggleStar(it.id) },
       ...(CG.lark && CG.lark.closedPeople ? CG.lark.closedPeople(it.id).map((p) => ({ label: `Mở lại chat Lark với ${p.name}`, icon: 'message', onClick: async () => { if (!S.active || S.active.sid !== it.id) await openSession(it); CG.lark.reopen(it.id, p.openId); } })) : []),
       { label: 'Đổi tên', icon: 'pencil', onClick: () => renameSession(it.id, it.title) },
+      { label: 'Mở session mới từ bản tóm tắt…', icon: 'filePlus', disabled: !CG.brief || !!(conv && conv.busy), onClick: () => CG.brief.open(it.id) },
       { label: 'Tiếp tục trong terminal', desc: 'claude --resume', icon: 'terminal', disabled: !(conv ? conv.persisted : true), onClick: () => api.openTerminal(it.cwd, ['--resume', it.id]) },
       { label: 'Mở thư mục', icon: 'folderOpen', disabled: !it.cwd, onClick: () => api.openPath(it.cwd) },
       { label: 'Sao chép session ID', icon: 'copy', onClick: () => { navigator.clipboard.writeText(it.id); toast('Đã sao chép session ID'); } },
@@ -2939,6 +2945,8 @@
       { label: isStarred(c.sid) ? 'Bỏ đánh dấu sao' : 'Đánh dấu sao (ghim lên đầu)', icon: 'sparkles', disabled: !c.count && !c.persisted, onClick: () => toggleStar(c.sid) },
       ...(CG.lark && CG.lark.closedPeople ? CG.lark.closedPeople(c.sid).map((p) => ({ label: `Mở lại chat Lark với ${p.name}`, icon: 'message', onClick: () => CG.lark.reopen(c.sid, p.openId) })) : []),
       { label: 'Đổi tên', icon: 'pencil', onClick: () => renameSession(c.sid, c.title) },
+      { label: 'Mở session mới từ bản tóm tắt…', desc: 'Khi context sắp đầy hoặc muốn làm tiếp với đầu óc mới', icon: 'filePlus', disabled: !CG.brief || c.busy || (!c.persisted && !c.started) || !!c.rs, onClick: () => CG.brief.open() },
+      { label: 'Đi theo Claude', desc: 'Preview tự mở tệp Claude đang đọc và sửa', icon: 'target', checked: !!(CG.follow && CG.follow.on()), onClick: () => CG.follow && CG.follow.toggle() },
       '-',
       { header: 'Chế độ xem (Ctrl+O)' },
       ...VIEW_MODES.map(([v, l, d]) => ({ label: l, desc: d, checked: vm === v, onClick: () => setViewMode(v) })),
@@ -3026,6 +3034,7 @@
     if (S.changesTab !== 'session' && CG.git) {
       list.append(CG.git.view(c, rtabs.find((r) => r.key === S.changesTab).top));
     } else {
+      if (CG.conflict && !c.rs) for (const r of rtabs) { const e = CG.conflict.peek(r.top, () => { if (c === S.active) refreshDetails(); }); if (e) list.append(e); }
       if (!c.edits.size) list.append(h('div', { class: 'note', text: 'Claude chưa sửa tệp nào trong session này.' }));
       for (const e of c.edits.values()) {
         list.append(fileRow(shortPath(e.path, c.cwd), e.add, e.del, () => { S.diffView = { title: shortPath(e.path, c.cwd), full: e.path, rows: patchRows(e.hunks) }; refreshDetails(); }, e.created ? 'mới' : ''));
@@ -3051,7 +3060,8 @@
       c.persisted ? envRow('Session ID', c.sid, () => { navigator.clipboard.writeText(c.sid); toast('Đã sao chép session ID'); }, 'copy') : null,
       S.info && S.info.claude_code_version ? envRow('Claude CLI', S.info.claude_code_version, null, 'terminal') : null));
     // Sử dụng
-    body.append(card('Sử dụng', null, CG.skin ? CG.skin.big(CG.app.ctxPct(c) * 100) : null, usageRows(c)));
+    body.append(card('Sử dụng', null, CG.skin ? CG.skin.big(CG.app.ctxPct(c) * 100) : null, usageRows(c),
+      CG.brief && !c.busy && !c.rs && c.persisted && CG.app.ctxPct(c) > .55 ? h('button', { class: 'btn sm', style: 'margin-top:8px', text: 'Mở session mới từ bản tóm tắt', onclick: () => CG.brief.open() }) : null));
   }
 
   // ---------- View mode ----------
@@ -3115,6 +3125,8 @@
     if (CG.lark) CG.lark.onActivate(conv);
     if (CG.viewer) CG.viewer.useSession(conv.key);
     if (CG.btw) CG.btw.onActivate(conv);
+    if (CG.follow) CG.follow.onActivate(conv);
+    if (CG.kanban) CG.kanban.onActivate(conv);
     if (CG.parity) { CG.parity.paintBar(); CG.parity.refreshPr(); }
   }
   async function newSession(dir) {
@@ -3328,7 +3340,7 @@
     ['Enter / Shift Enter', 'Gửi / xuống dòng'], ['Esc', 'Dừng Claude, từ chối yêu cầu đang chờ'], ['Shift Tab', 'Đổi chế độ quyền'],
     ['Ctrl Shift M', 'Menu chế độ quyền'], ['Ctrl Shift I', 'Chọn model'], ['Ctrl Shift E', 'Chỉnh effort'],
     ['Ctrl O', 'Đổi chế độ xem (Bình thường / Suy nghĩ / Chi tiết / Tóm tắt)'], ['Ctrl ;', 'Side question (/btw) — không chen vào session chính'], ['Ctrl Shift S', 'Chọn phần tử trên trang ở Preview để đính vào chat'], ['Ctrl Shift D', 'Bảng Thay đổi'], ['Ctrl `', 'Ẩn/hiện terminal tích hợp'], ['Ctrl \\', 'Chia đôi màn hình (mở/đóng khung phải)'], ['Tab', 'Dùng câu gợi ý trong ô nhập'], ['Ctrl P', 'Mở nhanh tệp trong Preview'], ['Ctrl Shift B', 'Ẩn/hiện Preview (mỗi session một bộ tab riêng)'],
-    ['Ctrl B', 'Ẩn/hiện sidebar'], ['Ctrl ,', 'Cài đặt'], ['Ctrl /', 'Danh sách phím tắt'], ['@', 'Nhắc tới tệp'], ['/', 'Lệnh slash'], ['F12', 'DevTools'],
+    ['Ctrl B', 'Ẩn/hiện sidebar'], ['Ctrl Shift K', 'Bảng Kanban / danh sách session'], ['Ctrl ,', 'Cài đặt'], ['Ctrl /', 'Danh sách phím tắt'], ['@', 'Nhắc tới tệp'], ['/', 'Lệnh slash'], ['F12', 'DevTools'],
   ];
   function showShortcuts() {
     modal('Phím tắt', h('div', { class: 'kbd-list' }, SHORTCUTS.map(([k, d]) => h('div', { class: 'kbd-row' }, h('span', { text: d }), h('span', {}, k.split(' / ').map((g, i) => [i ? ' / ' : '', ...g.split(' ').map((x) => h('kbd', { text: x }))]))))), [], { cls: 'wide' });
@@ -3884,7 +3896,7 @@
     modelLabel, modelInfo, defaultEffort, pinModel, modeFor, allCommands, renameTo,
     rawConv: (o) => new Conv(o), applyPref, sessPrefOf: (sid) => sessPrefs()[sid] || null,
     reloadChild: (c) => reloadChild(c),
-    archiveSession: (id, on) => archiveSession(id, on),
+    archiveSession: (id, on) => archiveSession(id, on), sessionMenu,
     addAttachment: (a) => { S.attachments.push(a); renderAttachments(); els.input.focus(); },
     placeConvs,
     // chèn chữ vào ô nhập của phiên chính (sổ tài liệu → "Chèn vào chat")
@@ -3904,6 +3916,8 @@
     S.home = await api.home();
     S.appInfo = await api.appInfo();
     api.setZoom(S.settings.zoom || 1);
+    // các tệp nạp sau app.js (kiểu giao diện, Kanban, layout…) phải chạy xong rồi mới dùng được
+    if (document.readyState === 'loading') await new Promise((r) => document.addEventListener('DOMContentLoaded', r, { once: true }));
     if (CG.skin) await CG.skin.apply({ tuTheme: true });
     applyTheme(S.settings.theme);
     applyMdHl(S.settings.mdHl);
@@ -3915,6 +3929,7 @@
       if (d && (await api.dirExists(d))) { dir = d; break; }
     }
     if (!dir) dir = S.home;
+    if (CG.kanban) CG.kanban.start();
     await newSession(dir);
     refreshSessions();
     refreshExternal();

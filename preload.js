@@ -125,6 +125,7 @@ contextBridge.exposeInMainWorld('api', {
   gitLog: inv('git:log'),
   gitFileDiff: inv('git:fileDiff'),
   gitAct: inv('git:act'),
+  gitMore: inv('git:more'),
   gitSuggest: inv('git:suggest'),
   apFs: inv('ap:fs'),
   statsAdd: inv('stats:add'),

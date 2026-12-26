@@ -98,7 +98,7 @@
     if (st.err && !st.status) { el.append(h('div', { class: 'note', text: st.err }), h('button', { class: 'link-btn', text: 'Thử lại', onclick: () => refresh(st) })); return; }
     if (!st.status) { el.append(h('div', { class: 'note', text: 'Đang đọc git…' })); return; }
     if (st.view) el.append(diffView(st));
-    else el.append(bar(st), commitBox(st), agentBox(st), lists(st), graphBox(st));
+    else el.append(...[bar(st), CG.conflict ? CG.conflict.strip(st, () => refresh(st, true)) : null, commitBox(st), agentBox(st), lists(st), graphBox(st)].filter(Boolean));
     if (keep && keep.id) { const t = el.querySelector(`[data-k="${keep.id}"]`); if (t) { t.focus(); try { t.setSelectionRange(keep.s, keep.e); } catch {} } }
   }
   function bar(st) {
@@ -120,6 +120,7 @@
       { header: 'Chuyển branch' },
       ...(r.list || []).map((b) => ({ label: b, checked: b === cur, onClick: () => b !== cur && act(st, 'checkout', { ref: b }, `Đã chuyển sang ${b}`) })),
       '-', { label: 'Tạo branch mới…', icon: 'plus', onClick: async () => { const n = await promptDialog('Tên branch mới', '', 'feature/…'); if (n) act(st, 'newBranch', { name: n }, `Đã tạo và chuyển sang ${n}`); } },
+      ...(CG.worktree ? [{ label: 'Quản lý worktree…', icon: 'branch', onClick: () => CG.worktree.open() }] : []),
     ], { checks: true });
   }
   function commitBox(st) {
@@ -158,7 +159,8 @@
     return out;
   }
   function lists(st) {
-    const files = st.status.files, cl = claudeSet(st);
+    // tệp đang xung đột nằm ở dải riêng phía trên: stage thẳng ở đây là stage cả dấu <<<<<<<
+    const xd = new Set(((st.status.cf || {}).files || []).map((f) => f.path)), files = st.status.files.filter((f) => !xd.has(f.path)), cl = claudeSet(st);
     const isCl = (f) => cl.has(norm(join(st.top, f.path)));
     const staged = files.filter((f) => f.staged), un = files.filter((f) => !f.staged);
     const row = (f) => {

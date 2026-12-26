@@ -1758,6 +1758,9 @@ function parseNumstat(out) {
   for (const l of out.split('\n')) { const x = /^(\d+|-)\t(\d+|-)\t(.+)$/.exec(l.trim()); if (x) m.set(x[3].replace(/\{[^}]* => ([^}]*)\}/, '$1').replace(/\/\//g, '/').split(' => ').pop(), { add: x[1] === '-' ? 0 : +x[1], del: x[2] === '-' ? 0 : +x[2] }); }
   return m;
 }
+let gitMoreMod = null;
+const GIT_MORE = new Set(['wtList', 'wtSize', 'wtRemove', 'wtRestore', 'wtForget', 'cfState', 'cfRead', 'cfSave', 'cfTake', 'cfDone', 'cfAbort']);
+const gitMore = () => gitMoreMod || (gitMoreMod = require('./src/git-more')({ env: childEnv, trash: (p) => shell.trashItem(p) }));
 async function repoStatus(top) {
   const st = await git(top, ['status', '--porcelain=v1', '-b', '-uall']);
   if (st.code !== 0) return { ok: false, error: (st.stderr || st.error || '').trim() };
@@ -4303,7 +4306,9 @@ function registerIpc() {
   ipcMain.handle('git:changes', (_e, cwd) => gitChanges(cwd));
   ipcMain.handle('git:diff', (_e, cwd, file, untracked) => gitDiff(cwd, file, untracked));
   ipcMain.handle('git:repoOf', async (_e, files) => { const out = {}; for (const f of files || []) out[f] = await repoOf(f).catch(() => ''); return out; });
-  ipcMain.handle('git:status', (_e, top) => repoStatus(top));
+  ipcMain.handle('git:status', async (_e, top) => { const [s, cf] = await Promise.all([repoStatus(top), gitMore().cfState(top).catch(() => null)]); if (s.ok && cf && cf.ok && (cf.op || cf.files.length)) s.cf = cf; return s; });
+  // worktree + gỡ xung đột (src/git-more.js): chỉ gọi được các hàm trong danh sách
+  ipcMain.handle('git:more', async (_e, op, o) => { if (!GIT_MORE.has(op)) return { ok: false, error: 'không rõ thao tác' }; o = o || {}; const m = gitMore(); try { return op.startsWith('cf') ? await m[op](o.top, ...(o.args || [])) : op === 'wtSize' ? await m.wtSize(o.path) : await m[op](o); } catch (e) { return { ok: false, error: e.message }; } });
   ipcMain.handle('git:log', (_e, top, n) => repoLog(top, n));
   ipcMain.handle('git:fileDiff', (_e, top, file, staged, untracked) => repoDiff(top, file, staged, untracked));
   ipcMain.handle('git:act', (_e, top, act, a) => repoAct(top, act, a));

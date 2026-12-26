@@ -191,7 +191,7 @@
       if (!st.tabs.length && !st.open) delete all[st.key];
       else {
         const keep = st.tabs.filter((t) => t.kind !== 'panel'); // tab tự dựng (Gợi ý…) không lưu — mở lại từ chat
-        all[st.key] = { tabs: keep.map((t) => (t.kind === 'web' ? { url: t.url, auto: t.auto || undefined } : { path: t.path, rs: t.rs || undefined, auto: t.auto || undefined })), cur: keep.indexOf(st.cur), open: st.open && keep.length > 0, t: st.t };
+        all[st.key] = { tabs: keep.map((t) => (t.kind === 'web' ? { url: t.url, auto: t.auto || undefined } : { path: t.path, rs: t.rs || undefined, auto: t.auto || undefined, follow: t.follow || undefined })), cur: keep.indexOf(st.cur), open: st.open && keep.length > 0, t: st.t };
       }
       const keys = Object.keys(all);
       if (keys.length > STORE_MAX) keys.sort((a, b) => (all[b].t || 0) - (all[a].t || 0)).slice(STORE_MAX).forEach((k) => delete all[k]);
@@ -208,7 +208,7 @@
       st.open = !!x.open;
       for (const o of x.tabs.slice(0, 12)) {
         if (o.url) addTab({ kind: 'web', url: o.url, title: '', auto: !!o.auto }, st);
-        else if (o.path) addTab({ kind: 'file', path: o.path, rs: o.rs || '', ext: (o.path.split('.').pop() || '').toLowerCase(), mode: null, auto: !!o.auto }, st);
+        else if (o.path) addTab({ kind: 'file', path: o.path, rs: o.rs || '', ext: (o.path.split('.').pop() || '').toLowerCase(), mode: null, auto: !!o.auto }, st).follow = !!o.follow;
       }
       for (const t of st.tabs) if (t.kind === 'file') t.mode = PREVIEW_EXT.has(t.ext) ? 'preview' : 'code';
       st.cur = st.tabs[x.cur] || st.tabs[st.tabs.length - 1] || null;
@@ -604,7 +604,7 @@
     const lh = lineH(box);
     t.mark.style.top = 12 + (line - 1) * lh + 'px';
     t.mark.style.height = lh + 'px';
-    t.mark.classList.remove('hidden');
+    t.mark.className = 'vw-mark';
     if (!noScroll) box.scrollTop = Math.max(0, (line - 1) * lh - box.clientHeight / 3);
   }
   const fmtSize = (n) => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
@@ -1027,6 +1027,26 @@
     if (bg) { st.fresh = true; CG.renderSidebar && CG.renderSidebar(); }
     return t;
   }
+  // Đi theo Claude (follow.js): dùng một tab riêng, tệp đang mở sẵn thì chỉ chuyển tới. o = { file, tu, den, kieu, tim, lai, rs }
+  async function follow(o) {
+    const st = CUR, cu = st.tabs.filter((x) => x.follow);
+    let t = st.tabs.find((x) => x.kind === 'file' && samePath(x.path, o.file) && (x.rs || '') === (o.rs || ''));
+    if (t) { if (!CUR.open) setOpen(true); if (CUR.cur !== t || !t.loaded) select(t); if (o.lai && !t.editing) await loadFile(t, true); }
+    else {
+      t = addTab({ kind: 'file', path: o.file, rs: o.rs || '', ext: (o.file.split('.').pop() || '').toLowerCase(), mode: 'code' }, st);
+      t.follow = true; t.loaded = true; if (!CUR.open) setOpen(true); await loadFile(t); if (st !== CUR) return null; select(t);
+    }
+    for (const x of cu) if (x !== t && !x.editing) closeTab(x);
+    saveTabs(st);
+    let a = o.tu, b = o.den; const n = t.lines || 0, box = t.scroller;
+    if (o.tim && t.info && t.info.text) { const i = t.info.text.indexOf(o.tim) < 0 ? t.info.text.replace(/\r\n/g, '\n').indexOf(o.tim.replace(/\r\n/g, '\n')) : t.info.text.indexOf(o.tim); if (i >= 0) { a = t.info.text.slice(0, i).split('\n').length; b = a + o.tim.split('\n').length - 1; } }
+    if (!box || !t.mark || t.mode !== 'code') return t;
+    if (!a) { t.mark.classList.add('hidden'); if (o.kieu === 'doc') box.scrollTop = 0; return t; }
+    a = Math.max(1, Math.min(a, n)); b = Math.max(a, Math.min(b || a, n)); const lh = lineH(box), top = Math.max(0, (a - 1) * lh - box.clientHeight / 4);
+    t.markLine = a; Object.assign(t.mark.style, { top: 12 + (a - 1) * lh + 'px', height: (b - a + 1) * lh + 'px' }); t.mark.className = 'vw-mark theo ' + o.kieu;
+    box.scrollTo({ top, behavior: Math.abs(box.scrollTop - top) < box.clientHeight * 3 && CG.motion && CG.motion.on() ? 'smooth' : 'auto' });
+    return t;
+  }
   // Tab tự dựng nội dung (vd "Gợi ý" của suggest.js): o = { key, id, label, icon, badge, render(body), show, rerender, create }
   //  show: mở khung + chọn tab (phiên đang ẩn: chỉ ghi nhớ + chấm báo) · rerender: dựng lại nội dung · create:false → chỉ cập nhật nếu đã có
   function panel(o) {
@@ -1065,6 +1085,6 @@
   }
   // session đầu tiên được mở khi trang còn đang nạp (trước tệp này) → gắn khung vào đúng session đó, không thì Preview không tự mở
   window.addEventListener('load', () => { const c = S() && S().active; if (c) useSession(c.key); });
-  CG.viewer = { panel, autoShow, rsTouched, toggle, setOpen, openFile, openPath, openUrl, quickOpen, handleLink, lightbox, isLocalHost, useSession, fresh, hasFile, get state() { return V; } };
+  CG.viewer = { panel, autoShow, follow, rsTouched, toggle, setOpen, openFile, openPath, openUrl, quickOpen, handleLink, lightbox, isLocalHost, useSession, fresh, hasFile, get state() { return V; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
 })();
