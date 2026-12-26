@@ -18,6 +18,7 @@
   const SEV = { high: ['hi', 'Nghiêm trọng'], medium: ['md', 'Trung bình'], low: ['lo', 'Nhỏ'] };
   const WHEN = [['now', 'Khi tôi bấm "Chạy ngay" trong Plan'], ['after', 'Sau khi session này xong việc'], ['reset5', 'Khi 5-hour limit hồi'], ['at', 'Vào lúc… (chọn giờ)']];
   const policy = () => S().settings.branchPolicy !== false;
+  const isRepo = (c) => !!(c.git && c.git.repo); // thư mục không có git: c.git = { repo: false }, không phải null
   const cards = new Set(); // { el, paint } đang hiện
   const convOf = (sid) => A().convs().find((x) => x.sid === sid);
   const slug = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'task';
@@ -74,7 +75,7 @@
     paintAll();
     return el;
   }
-  const defaults = (c, it) => ({ useBranch: policy() && !!c.git, branch: it.branch, base: '', model: '', mode: '', report: false });
+  const defaults = (c, it) => ({ useBranch: policy() && isRepo(c), branch: it.branch, base: '', model: '', mode: '', report: false });
 
   function build(c, it) {
     const t = it.t, [sc, sl] = SEV[t.severity] || SEV.medium;
@@ -93,7 +94,7 @@
       h('dt', { text: 'Hướng sửa' }), h('dd', {}, CG.mdEl ? CG.mdEl(t.fix || '') : t.fix));
     const panels = h('div');
     // cảnh báo nổi thành bong bóng phía trên nút (không chiếm chỗ trong hàng → không đẩy nút chạy khỏi con trỏ)
-    const warn = policy() && c.git ? h('span', { class: 'sg-bub', text: `⚠ Làm ở đây sẽ sửa thẳng trên branch đang làm${c.git.branch ? ' (' + c.git.branch + ')' : ''}, trái quy trình nhóm.` }) : null;
+    const warn = policy() && isRepo(c) ? h('span', { class: 'sg-bub', text: `⚠ Làm ở đây sẽ sửa thẳng trên branch đang làm${c.git.branch ? ' (' + c.git.branch + ')' : ''}, trái quy trình nhóm.` }) : null;
     const bHere = h('span', { class: 'sg-here' }, h('button', { class: 'btn sm', text: 'Làm ở đây', onclick: () => doHere(c, it) }), warn);
     const btns = h('div', { class: 'sg-btns' },
       h('button', { class: 'btn sm', text: 'Tuỳ chọn', onclick: () => panel(c, it, panels, 'opt') }),
@@ -115,7 +116,7 @@
     const sel = (opts, v) => { const s = h('select', {}, opts.map(([a, b]) => h('option', { value: a, text: b }))); s.value = v; return s; };
     const models = [['', 'Theo session này'], ...A().models().filter((m) => m.value !== 'default').map((m) => [m.value, m.displayName || m.value])];
     const modes = [['', 'Theo session này'], ...CG.MODES.filter((m) => m.v !== 'bypassPermissions' || S().settings.allowBypass).map((m) => [m.v, m.label])];
-    const repo = !!c.git;
+    const repo = isRepo(c);
     const bn = h('input', { type: 'text', class: 'mono', value: it.branch, spellcheck: false });
     const base = h('select', {}, h('option', { value: '', text: 'branch mặc định' }));
     if (repo) api.gitBases(c.cwd).then((r) => { if (!r || !r.ok) return; base.innerHTML = ''; for (const b of r.branches) base.append(h('option', { value: b, text: b + (b === r.def ? ' (mặc định)' : b === r.current ? ' (đang làm)' : '') })); base.value = r.def; }).catch(() => {});
@@ -151,7 +152,7 @@
   async function start(c, it, o) {
     const t = it.t;
     let cwd = c.cwd, branch = '';
-    if (o.useBranch && c.git) {
+    if (o.useBranch && isRepo(c)) {
       if (!/^[\w.\/-]+$/.test(o.branch || '')) { toast('Tên branch không hợp lệ.', true); return false; }
       toast(`Đang tạo branch ${o.branch}…`);
       const w = await api.gitWorktree({ cwd: c.cwd, branch: o.branch, base: o.base }).catch((e) => ({ ok: false, error: e.message }));
@@ -178,7 +179,7 @@
     if (!CG.sched || !CG.sched.addSuggest) return toast('Autopilot chưa sẵn sàng.', true);
     const t = it.t;
     if (o.branch && !/^[\w.\/-]+$/.test(o.branch)) return toast('Tên branch không hợp lệ.', true);
-    const branch = c.git ? o.branch : '';
+    const branch = isRepo(c) ? o.branch : '';
     // "Theo session này": chốt model + effort của session gốc ngay lúc lưu. Để rỗng thì lúc chạy createConv lấy model chọn
     // gần nhất ở bất kỳ session nào (settings.model), không phải model của session đã gợi ý.
     const model = o.model || A().pinModel(c.model);
