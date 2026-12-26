@@ -179,7 +179,11 @@
     const t = it.t;
     if (o.branch && !/^[\w.\/-]+$/.test(o.branch)) return toast('Tên branch không hợp lệ.', true);
     const branch = c.git ? o.branch : '';
-    const p = CG.sched.addSuggest({ title: t.title, prompt: headerFor(c, t) + t.prompt + branchNote(branch, o.finish), cwd: c.cwd, branch, base: o.base, finish: branch ? o.finish : '', model: o.model, mode: o.mode, when: o.when, fromSid: c.sid, fromTitle: c.title || '' });
+    // "Theo session này": chốt model + effort của session gốc ngay lúc lưu. Để rỗng thì lúc chạy createConv lấy model chọn
+    // gần nhất ở bất kỳ session nào (settings.model), không phải model của session đã gợi ý.
+    const model = o.model || A().pinModel(c.model);
+    const effort = o.model ? '' : c.effort || A().defaultEffort(model);
+    const p = CG.sched.addSuggest({ title: t.title, prompt: headerFor(c, t) + t.prompt + branchNote(branch, o.finish), cwd: c.cwd, branch, base: o.base, finish: branch ? o.finish : '', model, effort, mode: o.mode, when: o.when, fromSid: c.sid, fromTitle: c.title || '' });
     ST[it.key] = { st: 'queued', plan: p.id, branch, when: o.when, t: Date.now() }; saveST(); paintKey(it.key);
     if (!quiet) toast(`Đã lưu vào Autopilot${branch ? ' — sẽ chạy trên branch ' + branch : ''}.`);
   }

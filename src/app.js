@@ -80,6 +80,12 @@
     const m = modelInfo(v);
     return m ? m.displayName : v;
   }
+  // tên model cụ thể đang ứng với lựa chọn của session, để lưu lại chạy sau ("Mặc định" → model mặc định lúc này)
+  function pinModel(v) {
+    if (v && v !== 'default') return v;
+    const d = defaultModelInfo();
+    return (d && d.value) || 'default';
+  }
   function defaultEffort(modelValue) {
     const cs = S.claudeSettings || {};
     const m = !modelValue || modelValue === 'default' ? defaultModelInfo() : modelInfo(modelValue);
@@ -3873,7 +3879,7 @@
     convs: () => [...S.convs.values()],
     // đổi quyền cho đúng một phiên (từ điện thoại): không đổi mặc định của thư mục
     setModeOf: (c, mode) => { c.mode = mode; api.running(c.key).then((r) => { if (r) c.control({ subtype: 'set_permission_mode', mode }); }); if (c === S.active) updateComposer(); },
-    modelLabel, modelInfo, defaultEffort, modeFor, allCommands, renameTo,
+    modelLabel, modelInfo, defaultEffort, pinModel, modeFor, allCommands, renameTo,
     rawConv: (o) => new Conv(o), applyPref, sessPrefOf: (sid) => sessPrefs()[sid] || null,
     reloadChild: (c) => reloadChild(c),
     archiveSession: (id, on) => archiveSession(id, on),

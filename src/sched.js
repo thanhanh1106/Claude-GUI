@@ -548,7 +548,7 @@
   function nodeCard(p, n, i) {
     const st = ST[(p.run.st && p.run.st[i]) || 'wait'] || ST.wait;
     const chips = [];
-    if (n.kind === 'new') chips.push(['folder', n.cwd ? basename(n.cwd) : '(chưa chọn thư mục)'], ['bot', n.agent || 'agent mặc định'], ['sparkles', n.model ? modelName(n.model) : 'model mặc định']);
+    if (n.kind === 'new') chips.push(['folder', n.cwd ? basename(n.cwd) : '(chưa chọn thư mục)'], ['bot', n.agent || 'agent mặc định'], ['sparkles', n.model ? A().modelLabel(n.model) : `${A().modelLabel(S().settings.model || 'default')} (mặc định hiện tại)`]);
     if (n.branch) chips.push(['branch', `branch ${n.branch}${n.base ? ' từ ' + n.base : ''}${n.finish === 'mr' ? ' · push + MR' : ' · commit'}`]);
     else chips.push(['cornerDownRight', n.target === 'prev' ? (i === 0 ? `session “${(p.trig.sess && p.trig.sess.title) || '?'}”` : 'session của step trước') : `session “${n.targetTitle || n.target.slice(0, 8)}”`]);
     chips.push(['zap', modeName(n.mode)], ['gauge', n.effort ? CG.effortLabel(n.effort) : 'effort mặc định']);
@@ -569,7 +569,6 @@
     closePage();
     if (c) A().activate(c);
   }
-  const modelName = (v) => { const m = (A().models() || []).find((x) => x.value === v); return m ? m.displayName || v : v; };
   const modeName = (v) => (MODES.find((m) => m.v === v) || {}).label || 'Ask';
 
   // ----- bảng sửa
@@ -788,7 +787,7 @@
   }
   // việc Claude gợi ý (thẻ trong chat) → kế hoạch một bước "Phiên mới", có thể chạy trên nhánh git riêng
   function addSuggest(o) {
-    const node = newNode('new', { prompt: o.prompt, display: '🛠 ' + o.title, title: o.title, cwd: o.cwd, mode: o.mode || 'acceptEdits', model: o.model || '', branch: o.branch || '', base: o.base || '', finish: o.finish || '' });
+    const node = newNode('new', { prompt: o.prompt, display: '🛠 ' + o.title, title: o.title, cwd: o.cwd, mode: o.mode || 'acceptEdits', model: o.model || '', effort: o.effort || '', branch: o.branch || '', base: o.base || '', finish: o.finish || '' });
     const p = newPlan({ name: '🛠 ' + String(o.title || 'Việc gợi ý').slice(0, 70), nodes: [node], suggest: { from: o.fromSid, fromTitle: o.fromTitle } });
     if (o.when === 'after') p.trig = { ...p.trig, type: 'after', sess: { id: o.fromSid, title: o.fromTitle || o.fromSid } };
     else if (o.when === 'reset5') p.trig = { ...p.trig, type: 'reset5' };
