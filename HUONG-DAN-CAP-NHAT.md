@@ -11,7 +11,7 @@
 | Thư mục chia sẻ (máy khác bị hỏi tài khoản — không dùng nữa) | `\\192.168.1.230\ClaudeGUI` |
 | Máy phát hành | `ADMIN` — IP hiện tại `192.168.1.230` (DHCP cấp, có thể đổi; `http://ADMIN:8765` thì không đổi) |
 | **Khoá ký bản cập nhật** | `C:\Users\Admin\.claude-gui-release\update-key.pem` — phải sao lưu, xem mục 1b |
-| Phiên bản hiện tại | 2.3.1 |
+| Phiên bản hiện tại | 2.3.2 |
 
 ---
 

@@ -845,6 +845,11 @@
   // Có gì mới + hướng dẫn (8 bước, robot dẫn đường)
   // =====================================================================
   const NEWS = {
+    '2.3.2': [
+      ['sparkles', 'Việc Claude gợi ý chạy đúng model', 'Lưu vào Autopilot với "Theo session này" hoặc "Lưu tất cả" thì giữ đúng model và effort của session đã gợi ý, không còn chạy nhầm model bạn vừa chọn ở session khác.'],
+      ['bot', 'Thẻ step ghi rõ model sẽ chạy', 'Để trống model thì thẻ hiện tên model mặc định lúc này. Việc đã lưu từ trước mà để trống model: mở thẻ ra chọn lại trước khi chạy.'],
+      ['folder', 'Gợi ý ở thư mục không có git', 'Việc gợi ý mở và chạy được ngay trong thư mục, không còn báo lỗi không tạo được branch.'],
+    ],
     '2.3.1': [
       ['phone', 'Xem ảnh Claude gửi trên điện thoại', 'Ảnh, PDF, video Claude ghi đường dẫn đầy đủ trong câu trả lời đều bấm vào xem được, kể cả ảnh chụp màn hình. Tệp nào không mở được thì bấm vào có lý do.'],
       ['palette', 'Xưởng cơ giáp, Hầm xe đứng gần hơn', 'Lúc trò chuyện, robot và xe đứng to ở mé phải, hết khoảng trống phía sau chữ.'],
