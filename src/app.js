@@ -3180,7 +3180,8 @@
         updateSide(phu);
         const sc = phu.sc;
         for (let n = 0; n < 4 && phu.conv === conv && conv.histStart > 0 && sc.scrollHeight <= sc.clientHeight + 200; n++) conv.renderOlder();
-        sc.scrollTop = sc.scrollHeight;
+        // chiều cao các lượt chỉ đúng sau khi dựng (content-visibility) → cuộn lại qua vài khung hình
+        let n = 0; const cuoi = () => { if (phu.conv !== conv) return; phu.stick = true; sc.scrollTop = sc.scrollHeight; if (++n < 4) requestAnimationFrame(cuoi); }; cuoi();
       }
       // Người dùng đã bấm sang phiên khác trong lúc đang tải → không giật về phiên này
       if (opts.background || S.active !== conv) { if (fg) document.body.classList.remove('m-hist'); return conv; }
@@ -3338,7 +3339,7 @@
     ['Enter / Shift Enter', 'Gửi / xuống dòng'], ['Esc', 'Dừng Claude, từ chối yêu cầu đang chờ'], ['Shift Tab', 'Đổi chế độ quyền'],
     ['Ctrl Shift M', 'Menu chế độ quyền'], ['Ctrl Shift I', 'Chọn model'], ['Ctrl Shift E', 'Chỉnh effort'],
     ['Ctrl O', 'Đổi chế độ xem (Bình thường / Suy nghĩ / Chi tiết / Tóm tắt)'], ['Ctrl ;', 'Side question (/btw) — không chen vào session chính'], ['Ctrl Shift S', 'Chọn phần tử trên trang ở Preview để đính vào chat'], ['Ctrl Shift D', 'Bảng Thay đổi'], ['Ctrl `', 'Ẩn/hiện terminal tích hợp'], ['Ctrl \\', 'Chia đôi màn hình (mở/đóng khung phải)'], ['Tab', 'Dùng câu gợi ý trong ô nhập'], ['Ctrl P', 'Mở nhanh tệp trong Preview'], ['Ctrl Shift B', 'Ẩn/hiện Preview (mỗi session một bộ tab riêng)'],
-    ['Ctrl B', 'Ẩn/hiện sidebar'], ['Ctrl Shift K', 'Bảng Kanban / danh sách session'], ['Ctrl ,', 'Cài đặt'], ['Ctrl /', 'Danh sách phím tắt'], ['@', 'Nhắc tới tệp'], ['/', 'Lệnh slash'], ['F12', 'DevTools'],
+    ['Ctrl B', 'Ẩn/hiện sidebar'], ['Ctrl Shift K', 'Bảng Kanban / danh sách session'], ['Ctrl Shift 1', 'Đổi layout, số 1 tới 9 (1 là mặc định)'], ['Ctrl ,', 'Cài đặt'], ['Ctrl /', 'Danh sách phím tắt'], ['@', 'Nhắc tới tệp'], ['/', 'Lệnh slash'], ['F12', 'DevTools'],
   ];
   function showShortcuts() {
     modal('Phím tắt', h('div', { class: 'kbd-list' }, SHORTCUTS.map(([k, d]) => h('div', { class: 'kbd-row' }, h('span', { text: d }), h('span', {}, k.split(' / ').map((g, i) => [i ? ' / ' : '', ...g.split(' ').map((x) => h('kbd', { text: x }))]))))), [], { cls: 'wide' });

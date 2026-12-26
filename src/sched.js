@@ -846,6 +846,15 @@
   // Có gì mới + hướng dẫn (8 bước, robot dẫn đường)
   // =====================================================================
   const NEWS = {
+    '3.0.0': [
+      ['palette', '19 kiểu giao diện, 54 bộ màu', 'Cyberpunk, Đồng cỏ, Anime, Hiệp sĩ tro tàn, Đông Hồ, Sơn mài, Game 8-bit… Mỗi kiểu có phông, chất liệu khung và chuyển động riêng, đổi nền thoải mái mà chữ vẫn đọc được. Chọn ở Cài đặt › Giao diện & trang trí; muốn như cũ thì để "Nguyên bản".', true],
+      ['layers', 'Tự xếp layout như Unity', 'Nút Layout trên thanh tiêu đề: 9 mẫu có sẵn, kéo tab để dời khung, kéo mép để đổi cỡ, lưu mẫu riêng. Có mẫu trông bốn session cùng lúc. Ctrl+Shift+1…9 để đổi nhanh.', true],
+      ['columns', 'Bảng Kanban cho session', 'Đang chạy, Chờ bạn, Chờ soát, Xong. Duyệt quyền ngay trên thẻ. Bật tắt bằng nút cạnh ô tìm hoặc Ctrl+Shift+K.', true],
+      ['pencil', 'Vẽ lên ảnh trước khi gửi', 'Bấm vào ảnh đính kèm: mũi tên, khung, số thứ tự, chữ, che thông tin.'],
+      ['target', 'Đi theo Claude', 'Preview tự mở đúng tệp, đúng dòng Claude đang đọc và sửa. Bật bằng nút ngắm ở khung Preview.'],
+      ['filePlus', 'Mở session mới từ bản tóm tắt', 'Context sắp đầy thì để Claude viết bản bàn giao, bạn sửa lại rồi làm tiếp ở session mới. Có trong menu của session.'],
+      ['branch', 'Dọn worktree, gỡ xung đột', 'Tìm worktree đã gộp mà không ai dùng để dọn, khôi phục lại được. Gộp nhánh bị xung đột thì chọn từng chỗ ngay trong tab Thay đổi.'],
+    ],
     '2.3.2': [
       ['sparkles', 'Việc Claude gợi ý chạy đúng model', 'Lưu vào Autopilot với "Theo session này" hoặc "Lưu tất cả" thì giữ đúng model và effort của session đã gợi ý, không còn chạy nhầm model bạn vừa chọn ở session khác.'],
       ['bot', 'Thẻ step ghi rõ model sẽ chạy', 'Để trống model thì thẻ hiện tên model mặc định lúc này. Việc đã lưu từ trước mà để trống model: mở thẻ ra chọn lại trước khi chạy.'],
@@ -907,9 +916,11 @@
     const close = () => m && m.close();
     m = modal(null, body, [
       h('button', { class: 'btn', text: 'Để sau', onclick: () => { close(); renderNav(); } }),
-      v === '2.1.0' || v === '2.3.0' || v === '2.3.1' ? h('button', { class: 'btn primary', text: v === '2.1.0' ? 'Kết nối điện thoại' : 'Mở trang Điện thoại', onclick: () => { close(); CG.openSettings('phone'); } })
+      v === '3.0.0' ? h('button', { class: 'btn', text: 'Thử đổi layout', onclick: () => { close(); if (CG.layout) CG.layout.open(); } }) : null,
+      v === '3.0.0' ? h('button', { class: 'btn primary', text: 'Chọn kiểu giao diện', onclick: () => { close(); CG.openSettings('look'); } })
+        : v === '2.1.0' || v === '2.3.0' || v === '2.3.1' ? h('button', { class: 'btn primary', text: v === '2.1.0' ? 'Kết nối điện thoại' : 'Mở trang Điện thoại', onclick: () => { close(); CG.openSettings('phone'); } })
         : h('button', { class: 'btn primary', text: 'Xem hướng dẫn Autopilot (1 phút)', onclick: () => { close(); openPage(); setTimeout(tour, 250); } }),
-    ], { cls: 'wn-modal' });
+    ].filter(Boolean), { cls: 'wn-modal' });
     if (CG.mascot && CG.mascot.createBot) { const b = CG.mascot.createBot(bot, 96); b.state('love'); setTimeout(() => b.state('done'), 1500); }
   }
 

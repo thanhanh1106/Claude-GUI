@@ -47,3 +47,4 @@ html[data-skin] #kb-page { background: rgb(var(--p-chinh)); border-radius: inher
 @container thanh (max-width: 400px) { #ctl-folder, #ctl-model .chev, #ctl-mode .chev { display: none; } }
 @container thanh (max-width: 300px) { #ctl-mode-name { display: none; } }
 .cf-modal.dang .btn { pointer-events: none; opacity: .55; }
+.modal.wn-modal { width: min(780px, 94vw); max-width: none; }

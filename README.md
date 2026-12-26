@@ -4,10 +4,20 @@ Giao diện desktop cho Claude Code, bố cục theo bản Claude Code desktop m
 
 ## Dùng
 
-- Chạy `dist\ClaudeGUI-2.0.0-portable.exe` (không cần cài). Máy chỉ cần có `claude` CLI đã đăng nhập.
+- Chạy `dist\ClaudeGUI-3.0.0-portable.exe` (không cần cài). Máy chỉ cần có `claude` CLI đã đăng nhập.
 - Nếu `claude` không nằm trong PATH: Cài đặt (`Ctrl ,`) → Claude Code → "Đường dẫn Claude CLI".
 
 ## Tính năng
+
+**Mới ở 3.0.0**
+- **Kiểu giao diện** (Cài đặt → Giao diện & trang trí): 19 kiểu, 54 bộ màu: Kính, Bàn máy, Bản vẽ, Áp phích, Sổ tay, Sơn mài, Thuỷ mặc, Chàm, Đông Hồ, Hẻm đêm, Cyberpunk, Băng từ 80, Phốt-pho, Buồng lái, Đồng cỏ, Anime, Hiệp sĩ tro tàn, Game 8-bit, Đồng thau. Mỗi kiểu có phông chữ, chất liệu khung (WebGL), đồng hồ ngữ cảnh và chuyển động riêng. Kiểu tách khỏi ảnh nền: đổi nền không làm hỏng chữ. Chỉnh được mức chuyển động, độ đậm chất liệu, độ xuyên nền. "Nguyên bản" là giao diện như trước.
+- **Layout tự xếp** (nút Layout trên thanh tiêu đề): 9 mẫu có sẵn, kéo tab để dời hoặc ghép khung, kéo vạch để đổi cỡ, bấm đúp tab để phóng to, khoá, hoàn tác, lật trái phải, lưu mẫu riêng. Tối đa bốn khung chat cùng lúc. Lần sau mở app vẫn đúng layout đó. `Ctrl+Shift+1…9` đổi nhanh, 1 là mặc định.
+- **Bảng Kanban** (`Ctrl+Shift+K` hoặc nút cạnh ô tìm): session xếp theo Đang chạy, Chờ bạn, Chờ soát, Xong; duyệt quyền ngay trên thẻ, kéo thẻ để đánh dấu đã soát.
+- **Vẽ lên ảnh trước khi gửi**: bấm vào ảnh đính kèm. Phần che được ghi đè hẳn vào ảnh, không gửi bản gốc.
+- **Đi theo Claude**: Preview tự mở tệp và dòng Claude đang đọc, sửa; bạn cuộn thì tạm dừng.
+- **Mở session mới từ bản tóm tắt**: Claude viết bản bàn giao từ một bản rẽ nhánh, bạn sửa rồi làm tiếp ở session mới. Session cũ giữ nguyên.
+- **Quản lý worktree**: chỉ coi là rác khi đã gộp, không còn gì chưa commit / chưa đẩy và không session nào đang dùng. Dọn rồi vẫn khôi phục được (tệp git bỏ qua thì chỉ còn trong Thùng rác).
+- **Gỡ xung đột** ở tab Thay đổi khi merge / rebase / cherry-pick dở: xem hai bên cạnh nhau, chọn hoặc sửa từng chỗ, tự gỡ chỗ dễ, huỷ hoặc hoàn tất lần gộp.
 
 **Mới ở 2.3.0 (trên điện thoại)**
 - **Mở tệp ngay trong chat**: bấm tên tệp hoặc thẻ tệp dưới câu trả lời để xem HTML, PDF, Markdown, ảnh, video, code và các lần sửa. Trang HTML tự nằm ngang kể cả khi điện thoại khoá xoay; có nút **Góp ý** (gửi kèm ảnh chụp đúng màn đang xem) và **Duyệt**. Chỉ mở được tệp trong thư mục của session và tệp Claude đã đụng tới. Demo chạy trong khung cách ly: không đọc được cookie, không gọi được API của trang, không lấy được `.env`, `.git`.
@@ -222,7 +232,7 @@ npm run release -- "Ghi chú phát hành" --publish "\\server\share\ClaudeGUI"
 
 ## Phím tắt
 
-`Enter` gửi · `Shift+Enter` xuống dòng · `Esc` dừng / từ chối · `Shift+Tab` đổi chế độ quyền · `Ctrl+N` session mới · `Ctrl+Tab` / `Ctrl+Shift+Tab` chuyển session · `Ctrl+K` tìm session và nội dung chat · `Ctrl+O` chế độ xem · `Ctrl+Shift+M` chế độ quyền · `Ctrl+Shift+I` model · `Ctrl+Shift+E` effort · `Ctrl+Shift+D` bảng Thay đổi · ``Ctrl+` `` terminal · `Ctrl+B` sidebar · `Ctrl+Shift+B` Preview · `Ctrl+;` Side question · `Ctrl+Shift+S` chọn phần tử trên trang · `Ctrl+,` cài đặt · `Ctrl+/` danh sách phím tắt · `F12` DevTools
+`Enter` gửi · `Shift+Enter` xuống dòng · `Esc` dừng / từ chối · `Shift+Tab` đổi chế độ quyền · `Ctrl+N` session mới · `Ctrl+Tab` / `Ctrl+Shift+Tab` chuyển session · `Ctrl+K` tìm session và nội dung chat · `Ctrl+O` chế độ xem · `Ctrl+Shift+M` chế độ quyền · `Ctrl+Shift+I` model · `Ctrl+Shift+E` effort · `Ctrl+Shift+D` bảng Thay đổi · ``Ctrl+` `` terminal · `Ctrl+B` sidebar · `Ctrl+Shift+K` Kanban · `Ctrl+Shift+1…9` layout · `Ctrl+Shift+B` Preview · `Ctrl+;` Side question · `Ctrl+Shift+S` chọn phần tử trên trang · `Ctrl+,` cài đặt · `Ctrl+/` danh sách phím tắt · `F12` DevTools
 
 ## Chưa có so với bản desktop chính thức
 

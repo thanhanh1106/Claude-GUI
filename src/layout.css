@@ -77,3 +77,4 @@ html[data-skin="cham"] .lay-g:not([data-k="sess"]) { background: rgb(var(--p-chi
 html[data-skin]:is([data-skin="dong"], [data-skin="bang80"], [data-skin="hem"]).sk-sh .lay-dau { background: rgb(var(--p-chinh) / var(--a)); }
 html.lay[data-skin="so"] #sk-deco .bd { width: 58px; height: 15px; left: 50%; right: auto; top: -8px; bottom: auto; rotate: -2deg; } html.lay[data-skin="so"] #sk-deco .b3 { display: none; }
 html.lay[data-skin="so"][data-sv="bang"] { --bongk: 0 0 0 4px #7a5230, 0 0 0 5px rgba(0, 0, 0, .35), 0 14px 22px -12px rgba(0, 0, 0, .7); }
+@container khungben (max-width: 230px) { #btn-new kbd { display: none; } #btn-new { white-space: nowrap; } }
