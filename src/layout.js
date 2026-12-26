@@ -5,7 +5,7 @@
 (() => {
   const CG = window.CG, L = window.CGLayoutCore; if (!CG || !L) return;
   const { $, h, svg, icon, toast } = CG, S = () => CG.S, goc = document.documentElement;
-  const Y = { bat: false, tree: null, id: '', khoa: false, max: null, hist: [], view: null, rects: [], khung: new Map(), no: 0, mo: '', truoc: null, phien: {}, san: false, keo: false };
+  const Y = { bat: false, tree: null, id: '', khoa: false, max: null, hist: [], view: null, rects: [], khung: new Map(), no: 0, luot: 0, mo: '', truoc: null, phien: {}, san: false, keo: false };
   const app = $('#app'), main = $('#main'), A = () => CG.app;
   const an = (e) => !e || e.classList.contains('hidden') || e.classList.contains('cg-mini');
   const phu = (id) => { const i = +id[4] - 2, ds = A().sidePanes(); while (ds.length <= i) A().addSidePane(); return ds[i]; };
@@ -43,7 +43,7 @@
   const chup = () => ({ bat: Y.bat, id: Y.id, tree: Y.tree && L.clone(Y.tree), mo: Y.bat ? L.PANES.filter((x) => K[x].el() && mo(x)) : null });
   function nho() { Y.hist.push(chup()); if (Y.hist.length > 40) Y.hist.shift(); }
   function sua(fn) { nho(); Y.max = null; const o = { tree: Y.tree }; fn(o); Y.tree = L.valid(o.tree); nhanKhung(); ve(true); luu(); }
-  function undo() { const x = Y.hist.pop(); if (!x) return; if (!x.bat) return tat(); Y.max = null; if (!Y.bat) bat(); Y.tree = x.tree; Y.id = x.id; nhanKhung(); dongBo(x.mo); ve(true); luu(); }
+  function undo() { const x = Y.hist.pop(); if (!x) return; Y.luot++; if (!x.bat) return tat(); Y.max = null; if (!Y.bat) bat(); Y.tree = x.tree; Y.id = x.id; nhanKhung(); dongBo(x.mo); ve(true); luu(); }
   // khung nào đang ở nhóm nào thì nhóm mới dùng lại khung vỏ cũ → khung trượt sang chỗ mới thay vì nháy
   function nhanKhung() { const cu = new Map(); for (const [g, f] of Y.khung) cu.set(f.dataset.on, [g, f]); const moi = new Map(); for (const g of L.groups(Y.tree)) { const x = Y.khung.has(g) ? [g, Y.khung.get(g)] : cu.get(g.on); if (x && ![...moi.values()].includes(x[1])) moi.set(g, x[1]); } for (const [, f] of Y.khung) if (![...moi.values()].includes(f)) f.remove(); Y.khung = moi; }
 
@@ -54,7 +54,7 @@
     lop = h('div', { id: 'lay' }); tren = h('div', { id: 'lay-tren' }); app.prepend(lop); app.append(tren); goc.classList.add('lay'); if (CG.skin) CG.skin.viTri();
   }
   function tat(im) {
-    if (!Y.bat) return; Y.bat = false; Y.id = ''; Y.tree = null; Y.max = null; goc.classList.remove('lay'); lop.remove(); tren.remove(); lop = tren = null; Y.khung.clear(); Y.rects = [];
+    if (!Y.bat) return; Y.luot++; Y.bat = false; Y.id = ''; Y.tree = null; Y.max = null; goc.classList.remove('lay'); lop.remove(); tren.remove(); lop = tren = null; Y.khung.clear(); Y.rects = [];
     for (const id of L.PANES) { const e = K[id].el(); if (e) { e.classList.remove('lay-p', 'lay-an'); for (const v of ['x', 'y', 'w', 'h']) e.style.removeProperty('--l' + v); } }
     const t = Y.truoc || ['sess']; for (const P of A().sidePanes()) if (P.giu || (P.i && P.conv)) A().closeSide(P);
     if (CG.kanban) CG.kanban.show(false); if (CG.sched) CG.sched.close(true); for (const id of ['sess', 'prev', 'ct', 'term', 'nb']) if (mo(id) !== t.includes(id)) K[id].dat(t.includes(id));
@@ -64,13 +64,15 @@
   function dongBo(ds) { for (const id of L.PANES) { if (id === 'chat' || id === 'mod') continue; const v = ds.includes(id); if (v !== !!(K[id].el() && mo(id))) K[id].dat(v); } }
   function apply(m, o = {}) {
     if (!m.id) { if (Y.bat) { nho(); tat(true); thongBao(m.name); } return; }
-    nho(); const moiBat = !Y.bat; bat(); Y.max = null; Y.id = m.id; Y.tree = L.valid(L.clone(m.tree)); nhanKhung(); const ids = L.ids(Y.tree); dongBo(ids); ve(!moiBat); if (moiBat && CG.motion && CG.motion.on()) for (const f of Y.khung.values()) f.animate([{ opacity: 0 }, { opacity: 1 }], 260);
+    nho(); Y.luot++; const moiBat = !Y.bat; bat(); Y.max = null; Y.id = m.id; Y.tree = L.valid(L.clone(m.tree)); nhanKhung(); const ids = L.ids(Y.tree); dongBo(ids); ve(!moiBat); if (moiBat && CG.motion && CG.motion.on()) for (const f of Y.khung.values()) f.animate([{ opacity: 0 }, { opacity: 1 }], 260);
     dienChat(ids); luu(); if (!o.im) thongBao(m.name);
   }
   const thongBao = (t) => { document.querySelectorAll('.toast.lay-bao').forEach((x) => x.remove()); toast(`Đã chuyển sang “${t}”`, 'lay-bao', { label: 'Hoàn tác', fn: undo }); };
   // khung chat còn trống thì tự đưa session vào: đang chạy / chờ bạn trước, rồi mới nhất
+  // đổi mẫu khác trong lúc còn đang nạp thì thôi, đừng nhét session của mẫu cũ vào mẫu mới
   async function dienChat(ids) {
-    for (const id of ids) { if (!L.isChat(id) || id === 'chat') continue; const P = phu(id); if (P.conv) continue; const co = new Set([S().active, ...A().sidePanes().map((x) => x.conv)].filter(Boolean).map((c) => c.sid)); const ds = A().sessionItems(true).filter((it) => !co.has(it.id)).sort((a, b) => !!(b.conv && (b.conv.busy || b.conv.perms.size)) - !!(a.conv && (a.conv.busy || a.conv.perms.size)) || b.mtime - a.mtime); const it = Y.phien[id] && ds.find((x) => x.id === Y.phien[id]) || ds[0]; if (it) await A().openSide(it, P).catch(() => {}); else A().updateSide(P, true); }
+    const my = Y.luot, con = () => Y.bat && my === Y.luot;
+    for (const id of ids) { if (!con()) return; if (!L.isChat(id) || id === 'chat') continue; const P = phu(id); if (P.conv) continue; const co = new Set([S().active, ...A().sidePanes().map((x) => x.conv)].filter(Boolean).map((c) => c.sid)); const ds = A().sessionItems(true).filter((it) => !co.has(it.id)).sort((a, b) => !!(b.conv && (b.conv.busy || b.conv.perms.size)) - !!(a.conv && (a.conv.busy || a.conv.perms.size)) || b.mtime - a.mtime); const it = Y.phien[id] && ds.find((x) => x.id === Y.phien[id]) || ds[0]; if (it) await A().openSide(it, P, () => con() && P.giu && !P.conv).catch(() => {}); else A().updateSide(P, true); }
   }
   // xếp từ màn hình đang thấy (đang ở mặc định mà muốn tự kéo)
   function tuManHinh() {

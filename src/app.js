@@ -3576,12 +3576,13 @@
     renderSidebar();
     if (CG.layout) CG.layout.sides();
   }
-  async function openSide(it, P) {
+  // con: hỏi lại ngay trước khi đặt vào khung, vì mở session có đoạn phải chờ
+  async function openSide(it, P, con) {
     if (!it) return;
     if (S.active && S.active.sid === it.id) return toast('Session này đang ở khung chính.');
     const have = [...S.convs.values()].find((c) => c.sid === it.id);
     if (have) return setSide(have, P);
-    await openSession(it, { background: true, onCreate: (c) => setSide(c, P) });
+    await openSession(it, { background: true, onCreate: (c) => { if (!con || con()) setSide(c, P); } });
   }
   function closeSide(P) {
     P = P && P.col ? P : PHU[0];
