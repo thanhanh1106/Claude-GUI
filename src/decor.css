@@ -14,14 +14,14 @@
 body.has-bg { background: var(--bg); }
 /* Cột chữ: thêm một lớp nền dịu để chữ luôn dễ đọc, hai bên để lộ ảnh */
 /* Lớp làm dịu sau cột chữ: phủ suốt chiều cao cột chat (cả phần ô nhập), mép trái/phải mềm → không còn đường cắt ngang */
-body.has-bg.bg-calm #chat-col, body.has-bg.bg-calm #split-col {
+body.has-bg.bg-calm #chat-col, body.has-bg.bg-calm :is(#split-col, .split-col) {
   background: linear-gradient(to right, transparent 0, color-mix(in srgb, var(--bg) 58%, transparent) 90px, color-mix(in srgb, var(--bg) 58%, transparent) calc(100% - 90px), transparent 100%) center / min(100%, 1000px) 100% no-repeat;
 }
 body.has-bg.bg-calm #main.hero #chat-col { background: none; }
 /* Các khung bán trong suốt để thấy ảnh phía sau */
 body.has-bg #sidebar { background: color-mix(in srgb, var(--sidebar) 80%, transparent); }
 body.has-bg #viewer, body.has-bg .term-head { background: color-mix(in srgb, var(--bg) 84%, transparent); }
-body.has-bg #split-col { background-color: transparent; }
+body.has-bg :is(#split-col, .split-col) { background-color: transparent; }
 /* Bảng chi tiết: bỏ nền lớn, ảnh tràn qua; từng thẻ có nền kính mờ riêng */
 body.has-bg #details { background: transparent; border-left-color: color-mix(in srgb, var(--border) 60%, transparent); }
 body.has-bg #details .d-card { background: color-mix(in srgb, var(--surface) 74%, transparent); }

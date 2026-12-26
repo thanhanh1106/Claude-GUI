@@ -37,7 +37,7 @@ body.sk-hep #main { flex: 0 1 var(--rongc); }
 body.sk-hep.sk-giua #main { margin-inline: auto; }
 html[data-skin] #sidebar { padding: 14px 11px 10px; gap: 6px; }
 html[data-skin] #titlebar { background: none; height: 54px; padding: 0 14px 0 16px; backdrop-filter: none; }
-html[data-skin] :is(#details, #viewer, #split-col, #nb-col) { background: none; border-color: var(--border); }
+html[data-skin] :is(#details, #viewer, :is(#split-col, .split-col), #nb-col) { background: none; border-color: var(--border); }
 html[data-skin] #theme-dock { border-radius: var(--bok); overflow: hidden; border: 0; box-shadow: var(--bongk); background: var(--bg); backdrop-filter: none; }
 html[data-skin] :is(.sched, .skp) { background: var(--bg); backdrop-filter: none; }
 html[data-skin] #term-panel { background: var(--term-bg); }

@@ -28,6 +28,7 @@
   <link rel="stylesheet" href="v3.css">
   <link rel="stylesheet" href="skin/fonts.css">
   <link rel="stylesheet" href="skin/skin.css">
+  <link rel="stylesheet" href="layout.css">
 </head>
 <body>
   <div id="app">
@@ -118,20 +119,20 @@
 
         <!-- Khung thứ hai: theo dõi/nhắn một phiên khác song song -->
         <div id="split-resize" class="hidden" title="Kéo để đổi độ rộng"></div>
-        <section id="split-col" class="hidden">
+        <section id="split-col" class="split-col hidden">
           <div class="split-head">
-            <span id="split-dot" class="st"></span>
-            <button id="split-title" class="title-btn ellipsis" title="Bấm để chuyển session này sang khung chính"></button>
+            <span id="split-dot" class="split-dot st"></span>
+            <button id="split-title" class="split-title title-btn ellipsis" title="Bấm để chuyển session này sang khung chính"></button>
             <span id="split-status" class="split-status ellipsis"></span>
             <div class="spacer"></div>
-            <button id="split-pick" class="icon-btn sm" title="Đổi session trong khung này" data-icon="list" data-size="15" data-pop-anchor></button>
-            <button id="split-swap" class="icon-btn sm" title="Đổi chỗ hai khung" data-icon="swap" data-size="15"></button>
-            <button id="split-close" class="icon-btn sm" title="Đóng khung (Ctrl+\)" data-icon="x" data-size="15"></button>
+            <button id="split-pick" class="split-pick icon-btn sm" title="Đổi session trong khung này" data-icon="list" data-size="15" data-pop-anchor></button>
+            <button id="split-swap" class="split-swap icon-btn sm" title="Đổi chỗ hai khung" data-icon="swap" data-size="15"></button>
+            <button id="split-close" class="split-close icon-btn sm" title="Đóng khung (Ctrl+\)" data-icon="x" data-size="15"></button>
           </div>
-          <div id="split-scroller"><div id="split-convs"></div></div>
+          <div id="split-scroller" class="split-scroller"><div id="split-convs" class="split-convs"></div></div>
           <div class="split-composer">
-            <textarea id="split-input" rows="1" spellcheck="false" placeholder="Nhắn session này…"></textarea>
-            <button id="split-send" class="send" title="Gửi (Enter)" data-icon="arrowUp"></button>
+            <textarea id="split-input" class="split-input" rows="1" spellcheck="false" placeholder="Nhắn session này…"></textarea>
+            <button id="split-send" class="split-send send" title="Gửi (Enter)" data-icon="arrowUp"></button>
           </div>
         </section>
 
@@ -236,6 +237,8 @@
   <script src="brief.js"></script>
   <script src="kanban-core.js"></script>
   <script src="kanban.js"></script>
+  <script src="layout-core.js"></script>
+  <script src="layout.js"></script>
   <script src="gitpanel.js"></script>
   <script src="ap-core.js"></script>
   <script src="ap-learn.js"></script>

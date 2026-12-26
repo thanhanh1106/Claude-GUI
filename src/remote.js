@@ -403,7 +403,7 @@
     let last = null, n = 0;
     const t = setInterval(async () => {
       if (S().convs.get(conv.key) !== conv) return clearInterval(t);
-      if (document.hidden || !(S().active === conv || S().side === conv) || conv._fz) return;
+      if (document.hidden || !(S().active === conv || S().sideOf(conv)) || conv._fz) return;
       conv._fz = true;
       const r = await api.rsCall({ link: L.id, path: '/rs/fsize', method: 'POST', body: { id: conv.sid }, ms: 8000 }).catch(() => null);
       conv._fz = false;

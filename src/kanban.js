@@ -56,7 +56,7 @@
   }
   const dangHien = () => !!P.el && !P.el.classList.contains('hidden') && P.el.offsetWidth > 0;
   // hien: chỉ mở / đóng trang. bat: người dùng chọn kiểu xem → nhớ cho lần sau
-  function hien(v) { dung(); if (CG.layout && CG.layout.on() && CG.layout.has('kb')) { P.mo = true; P.el.classList.remove('hidden'); P.cu = ''; return ve(); } P.mo = v; P.el.classList.toggle('hidden', !v); P.cu = ''; ve(); nut(); if (CG.skin) CG.skin.viTri(); }
+  function hien(v) { dung(); P.mo = v; P.el.classList.toggle('hidden', !v); P.cu = ''; ve(); nut(); if (CG.skin) CG.skin.viTri(); }
   function bat(v) { CG.saveSettings({ sbView: v ? 'kb' : 'ds' }); if (v && CG.sched && CG.sched.close) CG.sched.close(); if (v && CG.skills) CG.skills.close(); hien(v); }
   function nut() { let b = $('#btn-kb'); if (!b) { const n = $('#btn-sb-filter'); if (!n) return; b = h('button', { id: 'btn-kb', class: 'icon-btn', html: svg('columns', 15), onclick: () => bat(!P.mo) }); n.before(b); } b.classList.toggle('on', P.mo); b.title = (P.mo ? 'Về dạng danh sách' : 'Xem session dạng bảng Kanban') + ' (Ctrl+Shift+K)'; }
   setInterval(() => { if (document.hidden || !dangHien()) return; ve(); for (const e of P.el.querySelectorAll('[data-dang]')) { const it = CG.app.sessionItems(true).find((x) => x.id === e.dataset.dang); if (it) { const s = dang({ c: it.conv }); if (e.textContent !== s) e.textContent = s; } } }, 1000);

@@ -442,8 +442,9 @@
     render();
     if (CG.mascot) CG.mascot.relayout();
   }
-  function closePage() {
-    if (!U.page) return;
+  // chac = true: đóng cả khi Autopilot đang là một khung của layout (bấm session, tạo session… thì không đóng khung đó)
+  function closePage(chac) {
+    if (!U.page || (!chac && CG.layout && CG.layout.has('auto'))) return;
     U.open = false; U.node = null;
     U.page.classList.add('hidden');
     $('#nav-sched') && $('#nav-sched').classList.remove('active');
@@ -818,7 +819,7 @@
     send.before(b);
     addEventListener('keydown', (e) => {
       if (e.ctrlKey && e.shiftKey && e.key === 'Enter' && document.activeElement === $('#input')) { e.preventDefault(); e.stopPropagation(); sendMoreMenu(); }
-      if (e.key === 'Escape' && U.open && !document.querySelector('.popover, .modal-bg, .t-modal-bg') && !T.on) { if (U.node != null) { U.node = null; render(); } else closePage(); }
+      if (e.key === 'Escape' && U.open && !(CG.layout && CG.layout.has('auto')) && !document.querySelector('.popover, .modal-bg, .t-modal-bg') && !T.on) { if (U.node != null) { U.node = null; render(); } else closePage(); }
     }, true);
   }
 

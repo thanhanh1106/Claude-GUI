@@ -47,7 +47,7 @@
     const md = el && el.closest && el.closest('[data-base]');
     if (md) return md.dataset.base;
     const s = S();
-    const c = el && el.closest && el.closest('#split-col') ? s.side : s.active;
+    const c = s.convAt(el);
     return (c && c.cwd) || s.home || '';
   };
 
@@ -60,7 +60,7 @@
     if (md) return md.dataset.rs;
     if (el.closest('#viewer')) return '';
     const s = S();
-    const c = el.closest('#split-col') ? s.side : s.active;
+    const c = s.convAt(el);
     return (c && c.rs && c.rs.link) || '';
   };
   const rsNameOf = (link) => { for (const c of (S().convs || new Map()).values()) if (c.rs && c.rs.link === link) return c.rs.name || 'máy kia'; return 'máy kia'; };
@@ -75,7 +75,7 @@
   // Các tệp phiên đã đọc/sửa/tạo — để tìm ra tệp khi Claude chỉ ghi tên hoặc đường dẫn tương đối theo thư mục khác
   const hintsFor = (el) => {
     const s = S();
-    const c = el && el.closest && el.closest('#split-col') ? s.side : s.active;
+    const c = s.convAt(el);
     return c && c.fileHints ? c.fileHints() : [];
   };
 
@@ -227,8 +227,9 @@
     if (key === CUR.key) return;
     for (const t of CUR.tabs) t.body.classList.add('off');
     CUR.t = Date.now();
+    const giu = CG.layout && CG.layout.keep('prev'); // layout có khung Preview đang mở thì đổi session vẫn giữ khung
     CUR = setFor(key);
-    CUR.t = Date.now();
+    CUR.t = Date.now(); if (giu) CUR.open = true;
     for (const t of CUR.tabs) t.body.classList.toggle('off', t !== CUR.cur);
     materialize(CUR.cur);
     $('.vw-empty', $('#vw-body')) && $('.vw-empty', $('#vw-body')).classList.toggle('hidden', !!CUR.cur);

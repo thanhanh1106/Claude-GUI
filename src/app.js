@@ -439,7 +439,7 @@
       }
       api.setBusy([...S.convs.values()].filter((c) => c.working).map((c) => c.key));
       if (this === S.active) { updateComposer(); updateIndicator(); }
-      else if (this === S.side) updateSide();
+      else updateSideOf(this);
       if (this.nb && CG.nb) CG.nb.onBusy(this);
       renderSidebar();
     }
@@ -467,7 +467,7 @@
           // Câu nhắn tiếp theo mà CLI đoán — hiện mờ trong ô nhập, Tab để dùng
           this.suggestion = this.busy ? '' : String(m.suggestion || '').trim();
           if (this === S.active) updateComposer();
-          else if (this === S.side) updateSide();
+          else updateSideOf(this);
           return;
       }
     }
@@ -538,7 +538,7 @@
       const card = t.toolUseId && this.tools.get(t.toolUseId);
       if (card && card.setTask) card.setTask(t);
       if (this === S.active) { renderTasks(); updateIndicator(); }
-      else if (this === S.side) updateSide();
+      else updateSideOf(this);
       if (m.subtype === 'task_started' || m.subtype === 'task_notification') {
         api.setBusy([...S.convs.values()].filter((c) => c.working).map((c) => c.key));
         renderSidebar();
@@ -733,7 +733,7 @@
       const key = this.key, bg = this !== S.active;
       const keepFocus = !bg && document.activeElement === els.input;
       // khung xem mở ra mà cột chat bị bóp quá hẹp → cất bảng chi tiết đi
-      const done = () => { if (bg) return; if (keepFocus) els.input.focus(); requestAnimationFrame(() => { if (S.settings.showDetails && $('#chat-col').offsetWidth < 380) toggleDetails(false); }); };
+      const done = () => { if (bg) return; if (keepFocus) els.input.focus(); requestAnimationFrame(() => { if (S.settings.showDetails && $('#chat-col').offsetWidth < 380 && !(CG.layout && CG.layout.on())) toggleDetails(false); }); };
       if (card.name === 'Write' || card.name === 'Edit' || card.name === 'MultiEdit' || card.name === 'NotebookEdit') {
         const f = inp.file_path || inp.notebook_path;
         // phiên ở máy khác: không theo dõi được tệp bên đó → báo khung xem tự tải lại tab liên quan
@@ -1371,7 +1371,7 @@
       this.renderingOlder = true;
       try { this.replay(entries); }
       finally { this.root = saved.root; this.turn = saved.turn; this.renderingOlder = false; }
-      const sc = this === S.side ? $('#split-scroller') : els.scroller, active = this === S.active || this === S.side;
+      const phu = sideOf(this), sc = phu ? phu.sc : els.scroller, active = this === S.active || !!phu;
       const h0 = sc.scrollHeight, t0 = sc.scrollTop;
       const nodes = [...box.childNodes];
       if (this.loader && this.loader.parentNode === this.root) this.loader.after(...nodes); else this.root.prepend(...nodes);
@@ -1451,14 +1451,11 @@
 
   // ---------- Scrolling ----------
   let scrollRaf = 0;
-  let sideRaf = 0;
   function afterRender(conv) {
     if (conv && conv.nb) { if (CG.nb) CG.nb.afterRender(conv); return; }
     if (conv && conv.btw) { if (CG.btw) CG.btw.afterRender(conv); return; }
-    if (conv && conv === S.side && !conv.renderingOlder) {
-      if (S.sideStick && !sideRaf) sideRaf = requestAnimationFrame(() => { sideRaf = 0; const s = $('#split-scroller'); s.scrollTop = s.scrollHeight; });
-      return;
-    }
+    const P = conv && !conv.renderingOlder && sideOf(conv);
+    if (P) { if (P.stick && !P.raf) P.raf = requestAnimationFrame(() => { P.raf = 0; P.sc.scrollTop = P.sc.scrollHeight; }); return; }
     if (conv && (conv !== S.active || conv.renderingOlder)) return;
     if (!S.stick || scrollRaf) return;
     scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; els.scroller.scrollTop = els.scroller.scrollHeight; });
@@ -2560,8 +2557,7 @@
     for (const [id, r] of bar._rows) if (!keep.has(id)) { r.el.remove(); bar._rows.delete(id); }
   }
   function tickTasks() {
-    for (const c of [S.active, S.side]) {
-      if (!c) continue;
+    for (const c of shownConvs()) {
       for (const t of c.runningTasks) { const card = t.toolUseId && c.tools.get(t.toolUseId); if (card && card.setTask) card.setTask(t); }
     }
     // Phiên con đang xem: cập nhật dòng tiến độ của tác tử
@@ -2652,7 +2648,7 @@
   }
   function childRow(ch, last) {
     const active = S.active && S.active.sid === ch.id;
-    const side = S.side && S.side.sid === ch.id;
+    const side = PHU.some((P) => P.conv && P.conv.sid === ch.id);
     const t = ch.task;
     const row = h('div', { class: 'sess child' + (active ? ' active' : '') + (side ? ' side' : '') + (last ? ' last' : ''), 'data-parent': ch.parentId || '',
       title: [ch.title, ch.agentType ? `Agent: ${ch.agentType}` : '', t ? taskLine(t) : '', relTime(ch.mtime)].filter(Boolean).join('\n') },
@@ -2694,7 +2690,7 @@
     const st = c && c.busy ? (c.perms.size ? 'wait' : 'run') : bg ? 'run bg' : ext ? 'ext' : '';
     const active = S.active && S.active.sid === it.id && S.active.count;
     const more = h('button', { class: 's-more icon-btn sm', html: svg('moreH', 14), title: 'Tùy chọn' });
-    const side = S.side && S.side.sid === it.id;
+    const side = PHU.some((P) => P.conv && P.conv.sid === it.id);
     const starred = isStarred(it.id);
     const star = h('button', { class: 's-star' + (starred ? ' on' : ''), text: starred ? '★' : '☆', title: starred ? 'Bỏ đánh dấu' : 'Đánh dấu — ghim lên đầu danh sách' });
     star.onclick = (e) => { e.stopPropagation(); toggleStar(it.id); };
@@ -2883,7 +2879,7 @@
     const arch = isArchived(it.id);
     const conv = it.conv || [...S.convs.values()].find((c) => c.sid === it.id);
     menu(anchor, [
-      { label: 'Mở ở khung bên phải', desc: 'Ctrl+bấm', icon: 'columns', disabled: !!(S.active && S.active.sid === it.id) || !!(S.side && S.side.sid === it.id), onClick: () => openSide(it) },
+      { label: 'Mở ở khung bên phải', desc: 'Ctrl+bấm', icon: 'columns', disabled: shownConvs().some((c) => c.sid === it.id), onClick: () => openSide(it) },
       '-',
       { label: isStarred(it.id) ? 'Bỏ đánh dấu sao' : 'Đánh dấu sao (ghim lên đầu)', icon: 'sparkles', onClick: () => toggleStar(it.id) },
       ...(CG.lark && CG.lark.closedPeople ? CG.lark.closedPeople(it.id).map((p) => ({ label: `Mở lại chat Lark với ${p.name}`, icon: 'message', onClick: async () => { if (!S.active || S.active.sid !== it.id) await openSession(it); CG.lark.reopen(it.id, p.openId); } })) : []),
@@ -2928,7 +2924,7 @@
     const ok = await confirmDialog('Xóa session?', `“${it.title}” sẽ được chuyển vào Thùng rác. Bạn có thể khôi phục từ Thùng rác nếu cần.`, 'Xóa', true);
     if (!ok) return;
     const conv = it.conv || [...S.convs.values()].find((c) => c.sid === it.id);
-    if (conv && conv === S.side) closeSide();
+    if (conv && sideOf(conv)) closeSide(sideOf(conv));
     if (conv) { await api.stop(conv.key); disposeTerminal(conv); conv.root.remove(); S.convs.delete(conv.key); }
     await api.deleteSession(it.id);
     S.all = S.all.filter((x) => x.id !== it.id);
@@ -3070,8 +3066,8 @@
   function applyViewMode() {
     const vm = S.settings.viewMode || 'normal';
     els.convs.className = 'view-' + vm;
-    $('#split-convs').className = 'view-' + vm;
-    for (const c of S.active ? [S.active, S.side].filter(Boolean) : []) {
+    for (const P of PHU) P.convs.className = 'split-convs view-' + vm;
+    for (const c of S.active ? shownConvs() : []) {
       $$('details.thinking', c.root).forEach((d) => (d.open = showThinking()));
       if (vm === 'verbose') $$('.tool', c.root).forEach((t) => { if (t._build) t._build(); t.classList.add('open'); });
     }
@@ -3099,11 +3095,11 @@
       autosize();
     }
     // Chọn đúng phiên đang ở khung phải → hai khung đổi chỗ
-    if (S.side && conv === S.side) S.side = prev && prev !== conv && prev.count ? prev : null;
+    const cho = sideOf(conv); if (cho) cho.conv = prev && prev !== conv && prev.count ? prev : null;
     S.active = conv;
     S.diffView = null;
     placeConvs();
-    if (S.side !== S.sideShown) updateSide(true);
+    for (const P of PHU) if (P.conv !== P.shown) updateSide(P, true);
     closeAc();
     closePopover();
     updateTitlebar();
@@ -3127,6 +3123,7 @@
     if (CG.btw) CG.btw.onActivate(conv);
     if (CG.follow) CG.follow.onActivate(conv);
     if (CG.kanban) CG.kanban.onActivate(conv);
+    if (CG.layout) CG.layout.onActivate(conv);
     if (CG.parity) { CG.parity.paintBar(); CG.parity.refreshPr(); }
   }
   async function newSession(dir) {
@@ -3178,10 +3175,11 @@
       if (ext) conv.addNote(`⚠ Session này đang mở ở một terminal khác (PID ${ext.pid}). Gửi tin nhắn từ đây cùng lúc có thể gây xung đột.`);
       conv.closeTurn();
       conv.lastActive = it.mtime || Date.now();
-      if (conv === S.side) {
-        updateSide();
-        const sc = $('#split-scroller');
-        for (let n = 0; n < 4 && S.side === conv && conv.histStart > 0 && sc.scrollHeight <= sc.clientHeight + 200; n++) conv.renderOlder();
+      const phu = sideOf(conv);
+      if (phu) {
+        updateSide(phu);
+        const sc = phu.sc;
+        for (let n = 0; n < 4 && phu.conv === conv && conv.histStart > 0 && sc.scrollHeight <= sc.clientHeight + 200; n++) conv.renderOlder();
         sc.scrollTop = sc.scrollHeight;
       }
       // Người dùng đã bấm sang phiên khác trong lúc đang tải → không giật về phiên này
@@ -3255,8 +3253,8 @@
     conv.reloading = true;
     try {
       const tail = await (conv.rs ? CG.remote.api(conv) : api).loadSessionTail(conv.sid, conv.cwd);
-      const sc = conv === S.side ? $('#split-scroller') : els.scroller;
-      const shown = conv === S.active || conv === S.side;
+      const phu = sideOf(conv), sc = phu ? phu.sc : els.scroller;
+      const shown = conv === S.active || !!phu;
       const atBottom = !shown || sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80;
       const top = sc.scrollTop;
       conv.root.innerHTML = '';
@@ -3495,25 +3493,30 @@
   }
   function applyTermTheme() { const th = termTheme(); for (const t of TERM.byConv.values()) t.term.options.theme = th; }
 
-  // ---------- Chia đôi màn hình: khung phải theo dõi / nhắn một phiên khác song song ----------
-  S.side = null;
-  S.sideShown = null;
-  S.sideStick = true;
-  // Gốc DOM của phiên ở khung phải nằm trong #split-convs, các phiên còn lại ở khung chính
+  // ---------- Khung chat phụ: theo dõi / nhắn session khác song song ----------
+  // Khung thứ nhất là #split-col (chia đôi màn hình). Layout nhiều chat ("Bốn session"…) thêm khung bằng themPhu().
+  // P = { i, id, conv, shown, stick, giu (layout muốn khung mở dù chưa chọn session), col, convs, sc, inp, send… }
+  const PHU = [];
+  const sideOf = (c) => (c ? PHU.find((P) => P.conv === c) || null : null);
+  const sideAt = (el) => { const e = el && el.closest && el.closest('.split-col'); return e ? PHU.find((P) => P.col === e) || null : null; };
+  const shownConvs = () => [S.active, ...PHU.map((P) => P.conv)].filter(Boolean);
+  const updateSideOf = (c) => { const P = sideOf(c); if (P) updateSide(P); };
+  Object.assign(S, { sideOf, convAt: (el) => { const P = sideAt(el); return P ? P.conv : S.active; } });
+  Object.defineProperty(S, 'side', { get: () => (PHU[0] ? PHU[0].conv : null) });
+  // Gốc DOM của session ở khung phụ nằm trong khung đó, các session còn lại ở khung chính
   function placeConvs() {
-    const host = $('#split-convs'), nbHost = $('#nb-convs');
+    const nbHost = $('#nb-convs');
     const nbc = CG.nb ? CG.nb.shownConv() : null;
     const btwc = CG.btw ? CG.btw.shownConv() : null, btwHost = $('#btw-convs');
     for (const c of S.convs.values()) {
-      const side = c === S.side;
-      const parent = c === btwc && btwHost ? btwHost : c === nbc ? nbHost : side ? host : els.convs;
+      const P = sideOf(c);
+      const parent = c === btwc && btwHost ? btwHost : c === nbc ? nbHost : P ? P.convs : els.convs;
       if (c.root.parentNode !== parent) parent.append(c.root);
-      c.root.classList.toggle('hidden', !(side || c === S.active || c === nbc || c === btwc));
+      c.root.classList.toggle('hidden', !(P || c === S.active || c === nbc || c === btwc));
     }
   }
-  function sideAutosize() {
-    const inp = $('#split-input');
-    const sc = $('#split-scroller');
+  function sideAutosize(P) {
+    const { inp, sc } = P;
     const stick = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 60;
     const top = inp.scrollTop;
     inp.style.height = 'auto';
@@ -3521,111 +3524,126 @@
     keepCaretVisible(inp, top);
     if (stick) sc.scrollTop = sc.scrollHeight;
   }
-  function updateSide(full) {
-    const c = S.side;
-    const on = !!c;
-    const col = $('#split-col'), M = CG.motion;
-    $('#split-resize').classList.toggle('hidden', !on);
+  function updateSide(P, full) {
+    const c = P.conv;
+    const on = !!c || !!P.giu;
+    const { col, inp, send } = P, M = CG.motion;
+    if (!P.i) $('#split-resize').classList.toggle('hidden', !on);
     if (!on) { if (M && M.paneOut) M.paneOut(col, () => col.classList.add('hidden')); else col.classList.add('hidden'); }
     else { const anim = M && M.paneWillOpen ? M.paneWillOpen(col) : false; col.classList.remove('hidden'); if (anim && M.paneIn) M.paneIn(col); }
-    $('#btn-split').classList.toggle('on', on);
-    const inp = $('#split-input');
+    if (!P.i) $('#btn-split').classList.toggle('on', on);
+    col.classList.toggle('trong', !c);
     if (full) {
-      S.sideShown = c;
+      P.shown = c;
       inp.value = c && c.draft ? c.draft.text || '' : '';
-      sideAutosize();
+      sideAutosize(P);
+      if (!c && on) pickList(P); else P.pick.replaceChildren();
     }
     if (!c) return;
-    $('#split-title').textContent = c.title || 'Session';
+    P.title.textContent = c.title || 'Session';
     const waiting = c.perms.size > 0;
     const bg = c.runningTasks.length;
-    $('#split-dot').className = 'st ' + (c.busy ? (waiting ? 'wait' : 'run') : bg ? 'run bg' : '');
+    P.dot.className = 'split-dot st ' + (c.busy ? (waiting ? 'wait' : 'run') : bg ? 'run bg' : '');
     let status = c.cwd ? basename(c.cwd) : '';
     if (!c.busy && bg) status = `Đang chờ ${bg} tác vụ chạy nền…`;
     if (c.busy) {
       const secs = Math.floor((Date.now() - (c.turnStart || Date.now())) / 1000);
       status = `${waiting ? 'Đang chờ bạn trả lời' : c.activity || c.verb || 'Đang làm'}… ${secs >= 60 ? `${Math.floor(secs / 60)}p ${secs % 60}s` : secs + 's'}`;
     }
-    const stEl = $('#split-status');
+    const stEl = P.status;
     if (stEl.textContent !== status) stEl.textContent = status;
     stEl.classList.toggle('wait', c.busy && waiting);
     const sugg = !c.busy && c.suggestion && !inp.value ? c.suggestion : '';
     inp.placeholder = sugg || (c.busy ? 'Nhắn bổ sung giữa chừng…' : 'Nhắn session này…  (Enter gửi, Esc dừng)');
-    $('.split-composer').classList.toggle('has-sugg', !!sugg);
-    $('.split-composer').classList.toggle('hidden', !!c.child);
-    const send = $('#split-send');
+    P.comp.classList.toggle('has-sugg', !!sugg);
+    P.comp.classList.toggle('hidden', !!c.child);
     const stop = c.busy && !inp.value.trim();
     if (send._stop !== stop) { send._stop = stop; send.classList.toggle('stop', stop); send.innerHTML = svg(stop ? 'stop' : 'arrowUp', 16); send.title = stop ? 'Dừng (Esc)' : 'Gửi (Enter)'; }
     send.disabled = !stop && !inp.value.trim();
   }
-  function setSide(conv) {
+  // đặt session vào khung phụ P (không nói thì khung đang trống, hết chỗ thì khung đầu)
+  function setSide(conv, P) {
     if (!conv || conv === S.active) return;
-    S.side = conv;
-    S.sideStick = true;
+    P = P || PHU.find((x) => x.giu && !x.conv) || PHU[0];
+    const cu = sideOf(conv); if (cu && cu !== P) { cu.conv = P.conv; updateSide(cu, true); }
+    P.conv = conv;
+    P.stick = true;
     placeConvs();
-    updateSide(true);
+    updateSide(P, true);
     if (S.settings.viewMode === 'verbose') conv.buildAllTools();
-    requestAnimationFrame(() => { const s = $('#split-scroller'); s.scrollTop = s.scrollHeight; });
+    requestAnimationFrame(() => { P.sc.scrollTop = P.sc.scrollHeight; });
     renderSidebar();
+    if (CG.layout) CG.layout.sides();
   }
-  async function openSide(it) {
+  async function openSide(it, P) {
     if (!it) return;
     if (S.active && S.active.sid === it.id) return toast('Session này đang ở khung chính.');
     const have = [...S.convs.values()].find((c) => c.sid === it.id);
-    if (have) return setSide(have);
-    await openSession(it, { background: true, onCreate: setSide });
+    if (have) return setSide(have, P);
+    await openSession(it, { background: true, onCreate: (c) => setSide(c, P) });
   }
-  function closeSide() {
-    if (!S.side) return;
-    S.side = null;
+  function closeSide(P) {
+    P = P && P.col ? P : PHU[0];
+    if (!P.conv && !P.giu) return;
+    P.conv = null; P.giu = false;
     placeConvs();
-    updateSide(true);
+    updateSide(P, true);
     renderSidebar();
+    if (CG.layout) CG.layout.sides();
     els.input.focus();
   }
-  function sideMenu(anchor) {
-    const items = sessionItems().filter((it) => !(S.active && S.active.sid === it.id) && !(S.side && S.side.sid === it.id));
-    // Phiên đang chạy lên đầu
-    items.sort((a, b) => (b.conv && b.conv.busy ? 1 : 0) - (a.conv && a.conv.busy ? 1 : 0));
+  // session để chọn cho khung phụ: đang chạy lên đầu
+  function sideItems() {
+    const co = new Set(shownConvs().map((c) => c.sid));
+    return sessionItems().filter((it) => !co.has(it.id)).sort((a, b) => (b.conv && b.conv.busy ? 1 : 0) - (a.conv && a.conv.busy ? 1 : 0));
+  }
+  function pickList(P) {
+    const l = sideItems().slice(0, 7);
+    P.pick.replaceChildren(h('b', { text: 'Chọn session cho khung này' }), ...l.map((it) => h('button', { class: 'split-it', title: it.cwd || '', onclick: () => openSide(it, P) }, h('span', { class: 'st ' + (it.conv && it.conv.busy ? (it.conv.perms.size ? 'wait' : 'run') : '') }), h('span', { class: 'ellipsis', text: it.title }), h('small', { text: relTime(it.mtime) }))), ...(l.length ? [] : [h('p', { text: 'Chưa có session nào khác.' })]));
+  }
+  function sideMenu(anchor, P) {
+    P = P || PHU[0];
+    const items = sideItems();
     if (!items.length) return toast('Chưa có session nào khác để mở song song.');
     menu(anchor, [
-      { header: 'Mở session ở khung bên phải' },
+      { header: CG.layout && CG.layout.on() ? 'Mở session ở khung này' : 'Mở session ở khung bên phải' },
       ...items.slice(0, 14).map((it) => ({
         label: it.title, desc: `${it.cwd ? basename(it.cwd) + ' · ' : ''}${it.conv && it.conv.busy ? 'đang chạy' : relTime(it.mtime)}`,
-        icon: it.conv && it.conv.busy ? 'circleDot' : 'clock', onClick: () => openSide(it),
+        icon: it.conv && it.conv.busy ? 'circleDot' : 'clock', onClick: () => openSide(it, P),
       })),
-      ...(S.side ? ['-', { label: 'Đóng khung bên phải', icon: 'x', onClick: closeSide }] : []),
+      ...(P.conv ? ['-', { label: 'Đóng khung này', icon: 'x', onClick: () => closeSide(P) }] : []),
     ]);
   }
-  function sendSide() {
-    const c = S.side;
+  function sendSide(P) {
+    const c = P.conv, inp = P.inp;
     if (!c) return;
-    const inp = $('#split-input');
     const text = inp.value.trim();
     if (!text) { if (c.busy) c.interrupt(); return; }
     inp.value = '';
     c.draft = { ...(c.draft || {}), text: '', sel: null };
-    S.sideStick = true;
+    P.stick = true;
     c.send(text, text);
-    sideAutosize();
-    updateSide();
+    sideAutosize(P);
+    updateSide(P);
   }
-  function bindSplit() {
-    const col = $('#split-col'), inp = $('#split-input'), sc = $('#split-scroller');
-    col.style.width = (S.settings.splitWidth || 46) + '%';
-    $('#btn-split').onclick = () => (S.side ? closeSide() : sideMenu($('#btn-split')));
-    $('#split-close').onclick = closeSide;
-    $('#split-swap').onclick = () => S.side && activate(S.side);
-    $('#split-title').onclick = () => S.side && activate(S.side);
-    $('#split-pick').onclick = () => sideMenu($('#split-pick'));
-    $('#split-send').onclick = sendSide;
+  // dựng khung phụ từ một phần tử có sẵn (#split-col hoặc bản sao của nó)
+  function bindPhu(col) {
+    const q = (n) => col.querySelector('.split-' + n), i = PHU.length;
+    const P = { i, id: 'chat' + (i + 2), conv: null, shown: null, stick: true, giu: false, col, convs: q('convs'), sc: q('scroller'), inp: q('input'), send: q('send'), title: q('title'), status: q('status'), dot: q('dot'), comp: q('composer'), pick: h('div', { class: 'split-pick-list' }), raf: 0, older: false };
+    PHU.push(P); P.sc.before(P.pick);
+    const { inp, sc } = P;
+    q('close').onclick = () => closeSide(P);
+    q('swap').onclick = () => P.conv && activate(P.conv);
+    P.title.onclick = () => P.conv && activate(P.conv);
+    q('pick').onclick = () => sideMenu(q('pick'), P);
+    P.send.onclick = () => sendSide(P);
     inp.addEventListener('input', () => {
-      if (S.side) S.side.draft = { ...(S.side.draft || { atts: [] }), text: inp.value };
-      sideAutosize();
-      updateSide();
+      if (P.conv) P.conv.draft = { ...(P.conv.draft || { atts: [] }), text: inp.value };
+      sideAutosize(P);
+      updateSide(P);
     });
     inp.addEventListener('keydown', (e) => {
-      const c = S.side;
+      const c = P.conv;
       if (CG.listKeys(inp, e)) return;
       if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !inp.value && c && c.suggestion && !c.busy) {
         e.preventDefault();
@@ -3635,17 +3653,35 @@
       }
       if (e.key === 'Enter' && !e.isComposing) {
         const ctrlMode = S.settings.sendKey === 'ctrlEnter';
-        if ((!ctrlMode && !e.shiftKey && !e.ctrlKey) || (ctrlMode && e.ctrlKey)) { e.preventDefault(); sendSide(); }
+        if ((!ctrlMode && !e.shiftKey && !e.ctrlKey) || (ctrlMode && e.ctrlKey)) { e.preventDefault(); sendSide(P); }
       }
     });
     sc.addEventListener('scroll', () => {
-      S.sideStick = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 60;
-      const c = S.side;
-      if (c && c.hasOlder() && sc.scrollTop < 500 && !S.loadingOlderSide) {
-        S.loadingOlderSide = true;
-        requestAnimationFrame(() => { try { if (S.side === c) c.renderOlder(); } finally { S.loadingOlderSide = false; } });
+      P.stick = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 60;
+      const c = P.conv;
+      if (c && c.hasOlder() && sc.scrollTop < 500 && !P.older) {
+        P.older = true;
+        requestAnimationFrame(() => { try { if (P.conv === c) c.renderOlder(); } finally { P.older = false; } });
       }
     });
+    return P;
+  }
+  // thêm một khung chat phụ nữa (bản sao rỗng của khung đầu), tối đa 3
+  function themPhu() {
+    if (PHU.length > 2) return PHU[2];
+    const e = PHU[0].col.cloneNode(true), n = PHU.length + 1;
+    e.className = 'split-col hidden trong'; e.id = 'split-col-' + n; e.removeAttribute('style'); e.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id')); e.querySelectorAll('.split-pick-list').forEach((x) => x.remove());
+    e.querySelector('.split-convs').replaceChildren(); e.querySelector('.split-input').value = '';
+    PHU[PHU.length - 1].col.after(e); const P = bindPhu(e); P.convs.className = PHU[0].convs.className; return P;
+  }
+  function bindSplit() {
+    const col = $('#split-col');
+    bindPhu(col);
+    col.style.width = (S.settings.splitWidth || 46) + '%';
+    $('#btn-split').onclick = () => {
+      const P = PHU[0]; if (P.conv || P.giu) return closeSide(P);
+      sideMenu($('#btn-split'), P);
+    };
     // Kéo đường chia để đổi độ rộng hai khung
     $('#split-resize').addEventListener('mousedown', (e) => {
       e.preventDefault();
@@ -3813,10 +3849,11 @@
       if (e.ctrlKey && e.key === '/') { e.preventDefault(); return showShortcuts(); }
       if (inSettings) { if (e.key === 'Escape') CG.closeSettings(); return; }
       if (e.ctrlKey && e.key === '`') { e.preventDefault(); return toggleTerminal(); }
-      if (e.ctrlKey && e.key === '\\') { e.preventDefault(); return S.side ? closeSide() : sideMenu($('#btn-split')); }
+      if (e.ctrlKey && e.key === '\\') { e.preventDefault(); return $('#btn-split').click(); }
       // Esc trong khung phải → dừng phiên của khung phải
-      if (e.key === 'Escape' && document.activeElement && document.activeElement.closest && document.activeElement.closest('#split-col')) {
-        if (S.side && S.side.busy && !$('#modal-root').firstChild) { e.preventDefault(); S.side.interrupt(); }
+      if (e.key === 'Escape' && document.activeElement && document.activeElement.closest && document.activeElement.closest('.split-col')) {
+        const P = sideAt(document.activeElement);
+        if (P && P.conv && P.conv.busy && !$('#modal-root').firstChild) { e.preventDefault(); P.conv.interrupt(); }
         return;
       }
       // Đang gõ trong terminal: phím tắt của app (Esc, Ctrl+B, Ctrl+K…) thuộc về terminal
@@ -3851,7 +3888,7 @@
 
     $('#tasks-bar .tb-chev').innerHTML = svg('chevronDown', 12);
     $('#tasks-bar .tb-head').onclick = () => $('#tasks-bar').classList.toggle('open');
-    setInterval(() => { updateIndicator(); tickTasks(); if (S.side) updateSide(); }, 500);
+    setInterval(() => { updateIndicator(); tickTasks(); for (const P of PHU) if (P.conv) updateSide(P); }, 500);
     setInterval(() => { if (!document.hidden) refreshSessions(); }, 30000);
     setInterval(() => { if (!document.hidden) refreshExternal(); }, 15000);
     // Có phiên CLI đang chạy thì làm mới mức dùng gói mỗi 5 phút (không tốn thêm tiến trình)
@@ -3865,7 +3902,7 @@
     // vừa bật Bỏ qua quyền cho việc tự động → cho phép luôn các yêu cầu quyền đang treo của phiên tự động
     flushAutoPerms: () => { if (!autoBypassOn()) return 0; let n = 0; for (const c of S.convs.values()) if (c.managed || c.mode === 'bypassPermissions') for (const card of [...c.perms.values()]) if (card.allow && card.tool !== 'AskUserQuestion' && card.tool !== 'ExitPlanMode') { card.allow(); n++; } return n; },
     sessionItems, loadInfo, refreshSessions, renderSidebar, updateComposer, refreshDetails, applyViewMode, newSession, openSession, usageRows, fetchUsage,
-    showUsageDialog, toggleTerminal, setModel, setEffort, openSide, closeSide,
+    showUsageDialog, toggleTerminal, setModel, setEffort, openSide, closeSide, sidePanes: () => PHU, addSidePane: themPhu, setSide, sideMenu, updateSide, termOpen: () => TERM.open,
     planLimits, fmtReset, models, activate, toggleDetails,
     ctxPct: (c) => (c && c.ctx ? Math.min(1, c.ctx / ctxWindowOf(c)) : 0),
     // tạo phiên mới chạy nền (không chuyển khung chính sang) — dùng cho lịch / hàng đợi
@@ -3930,6 +3967,7 @@
     }
     if (!dir) dir = S.home;
     if (CG.kanban) CG.kanban.start();
+    if (CG.layout) CG.layout.start();
     await newSession(dir);
     refreshSessions();
     refreshExternal();

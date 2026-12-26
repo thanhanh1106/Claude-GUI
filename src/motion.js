@@ -574,7 +574,7 @@
   const sideOf = (el) => { const p = el.parentElement.getBoundingClientRect(), r = el.getBoundingClientRect(); return r.left + r.width / 2 < p.left + p.width / 2 ? -1 : 1; };
   // gọi khi sắp mở: trả về true nếu khung đang ẩn / đang đóng (→ sau khi bỏ hidden thì gọi paneIn)
   function paneWillOpen(el) {
-    if (!el) return false;
+    if (!el || (CG.layout && CG.layout.on())) return false;
     const closing = !!el._mOut;
     if (closing) el._mOut();
     return closing || el.classList.contains('hidden');
@@ -586,6 +586,7 @@
   }
   function paneOut(el, hide) {
     if (!el) return hide();
+    if (CG.layout && CG.layout.on()) return hide();
     if (el._mOut) return;
     if (el.classList.contains('hidden') || !on() || !el.offsetWidth) return hide();
     const par = el.parentElement, pr = par.getBoundingClientRect(), r = el.getBoundingClientRect(), d = sideOf(el);

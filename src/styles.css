@@ -800,22 +800,22 @@ body.resizing-v, body.resizing-v * { cursor: ns-resize !important; user-select: 
 }
 
 /* ---------- Chia đôi màn hình ---------- */
-#split-col { flex: none; width: 46%; min-width: 300px; display: flex; flex-direction: column; border-left: 1px solid var(--border); background: var(--bg); min-height: 0; }
+:is(#split-col, .split-col) { flex: none; width: 46%; min-width: 300px; display: flex; flex-direction: column; border-left: 1px solid var(--border); background: var(--bg); min-height: 0; }
 #split-resize { flex: none; width: 5px; margin-right: -5px; cursor: ew-resize; z-index: 5; position: relative; }
 #split-resize:hover { background: var(--accent-soft); }
 body.resizing-h, body.resizing-h * { cursor: ew-resize !important; user-select: none !important; }
 .split-head { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 10px 0 14px; border-bottom: 1px solid var(--border); flex: none; }
 .split-head .st { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--border); }
-#split-title { font-weight: 600; font-size: 13.5px; max-width: 48%; }
+:is(#split-title, .split-title) { font-weight: 600; font-size: 13.5px; max-width: 48%; }
 .split-status { font-size: 12px; color: var(--muted); min-width: 0; }
 .split-status.wait { color: var(--warn); font-weight: 600; }
-#split-scroller { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 14px 18px 24px; min-height: 0; }
-#split-convs { max-width: 820px; margin: 0 auto; }
+:is(#split-scroller, .split-scroller) { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 14px 18px 24px; min-height: 0; }
+:is(#split-convs, .split-convs) { max-width: 820px; margin: 0 auto; }
 .split-composer { position: relative; flex: none; display: flex; align-items: flex-end; gap: 6px; margin: 0 12px 12px; padding: 8px 8px 8px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--input-bg, var(--bg)); }
 .split-composer:focus-within { border-color: var(--accent); }
-#split-input { flex: 1; border: none; outline: none; resize: none; background: none; color: var(--text); font: inherit; font-size: 14px; line-height: 1.5; min-height: 22px; max-height: 160px; padding: 3px 0; }
-#split-input::placeholder { color: var(--faint); }
-.split-composer.has-sugg #input, .split-composer.has-sugg #split-input::placeholder { color: var(--muted); font-style: italic; }
+:is(#split-input, .split-input) { flex: 1; border: none; outline: none; resize: none; background: none; color: var(--text); font: inherit; font-size: 14px; line-height: 1.5; min-height: 22px; max-height: 160px; padding: 3px 0; }
+:is(#split-input, .split-input)::placeholder { color: var(--faint); }
+.split-composer.has-sugg #input, .split-composer.has-sugg :is(#split-input, .split-input)::placeholder { color: var(--muted); font-style: italic; }
 .split-composer.has-sugg::after { content: 'Tab'; position: absolute; top: 10px; right: 50px; pointer-events: none; font: 600 10.5px/1 var(--mono, Consolas, monospace); color: var(--muted); border: 1px solid var(--border); border-radius: 5px; padding: 3px 6px; background: var(--bg); }
 #btn-split.on { background: var(--active); color: var(--text); }
 .sess.side { box-shadow: inset 2px 0 0 var(--accent); }

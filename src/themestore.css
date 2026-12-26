@@ -7,7 +7,7 @@
 body.has-scene #sidebar { background: color-mix(in srgb, var(--sidebar) var(--gl, 62%), transparent); }
 body.has-scene.bg-glass #sidebar, body.has-scene.bg-glass #composer, body.has-scene.bg-glass #titlebar { backdrop-filter: blur(var(--gb, 14px)) saturate(1.15); }
 body.has-scene #titlebar { background: color-mix(in srgb, var(--bg) 45%, transparent); }
-body.has-scene.bg-calm #chat-col, body.has-scene.bg-calm #split-col {
+body.has-scene.bg-calm #chat-col, body.has-scene.bg-calm :is(#split-col, .split-col) {
   --ramp: clamp(18px, calc((100% - 830px) / 2), 90px); /* khung hẹp: mép mềm ngắn lại để chữ sát lề vẫn có nền */
   background: linear-gradient(to right, transparent 0, color-mix(in srgb, var(--bg) var(--calm, 72%), transparent) var(--ramp), color-mix(in srgb, var(--bg) var(--calm, 72%), transparent) calc(100% - var(--ramp)), transparent 100%) center / min(100%, 1000px) 100% no-repeat;
 }

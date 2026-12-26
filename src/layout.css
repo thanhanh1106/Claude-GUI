@@ -1,0 +1,79 @@
+/* Layout tự xếp (layout.js). Mọi khung giữ nguyên chỗ trong DOM; vị trí đọc từ --lx --ly --lw --lh. Không có class "lay" trên html thì tệp này chỉ còn nút và bộ sưu tập. */
+html.lay #app { position: relative; display: block; padding: 0; }
+html:not([data-skin]).lay #app { background: color-mix(in srgb, var(--sidebar) 88%, #000 4%); } html:not([data-skin]).lay body.has-bg #app { background: none; }
+#lay, #lay-tren { position: absolute; inset: 0; } #lay { z-index: 0; } #lay-tren { z-index: 60; pointer-events: none; }
+html.lay #sidebar { z-index: 1; margin: 0 !important; width: auto; border: 0; background: none; backdrop-filter: none; } html.lay #app.sb-hidden #sidebar { display: none; }
+html.lay #main { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: visible; background: none; box-shadow: none; border-radius: 0; isolation: auto; display: block; }
+html.lay :is(#main, #sidebar)::before, html.lay #main::after { display: none; }
+html.lay #main > .workspace { position: absolute; inset: 0; pointer-events: none; display: block; }
+html.lay #main > :not(.workspace), html.lay .workspace > * { pointer-events: auto; }
+html.lay :is(#split-resize, #viewer-resize, #nb-resize, #term-resize, #btn-hide-sidebar) { display: none !important; }
+html.lay .lay-p:not(.cg-mini), html.lay #titlebar { position: absolute !important; left: var(--lx) !important; top: var(--ly) !important; width: var(--lw) !important; height: var(--lh) !important; min-width: 0 !important; min-height: 0 !important; max-width: none; margin: 0; border: 0 !important; }
+html.lay .lay-p.lay-an { visibility: hidden !important; pointer-events: none !important; } html.lay :is(#viewer, #kb-page, #sched-page).lay-an { display: none !important; }
+html.lay .lay-p { background-color: transparent; border-radius: 0 0 var(--lay-bo, 9px) var(--lay-bo, 9px); }
+html.lay #titlebar { padding-block: 0 !important; background: none; backdrop-filter: none; }
+html.lay :is(.lay-p#viewer, .lay-p#details, .lay-p#term-panel, .lay-p#kb-page, .lay-p#sched-page, .lay-p.split-col) { overflow: hidden; } html.lay .lay-p#details { overflow-y: auto; }
+html.lay :is(#kb-page, #sched-page).lay-p { inset: auto; z-index: auto; animation: none; }
+html.lay :is(.sched, .skp, #kb-page):not(.lay-p) { inset: auto; left: var(--ox); top: var(--oy); width: var(--ow); height: var(--oh); border-radius: var(--lay-bo, 9px); overflow: hidden; }
+html.lay :is(.split-head, .kb-x, #term-panel .term-head > [data-icon]) { display: none; }
+html.lay #theme-dock { position: absolute; right: 0; top: 0; bottom: 0; z-index: 50; box-shadow: var(--shadow-lg); }
+html.lay #mod-pane { width: auto; }
+body.lay-keo { user-select: none; } body.lay-keo webview, body.lay-keo iframe { pointer-events: none; }
+
+/* vỏ khung */
+.lay-g { position: absolute; left: var(--lx); top: var(--ly); width: var(--lw); height: var(--lh); border-radius: var(--lay-bo, 9px); background: var(--bg); box-shadow: 0 0 0 1px var(--border); color: var(--text); }
+.lay-g[data-k="sess"] { background: var(--sidebar); } .lay-g[data-k="term"] { background: var(--term-bg); } .lay-dau { background: var(--sidebar); }
+body.has-bg .lay-g { background: color-mix(in srgb, var(--bg) 84%, transparent); backdrop-filter: blur(14px) saturate(1.15); } body.has-bg .lay-g[data-k="chat"] { background: color-mix(in srgb, var(--bg) 46%, transparent); backdrop-filter: none; }
+.lay-h { height: 32px; margin: var(--lay-dem, 0) var(--lay-dem, 0) 0; display: flex; align-items: center; gap: 2px; padding: 0 5px 0 4px; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+.lay-tabs { flex: 1; display: flex; align-items: stretch; gap: 1px; min-width: 0; height: 100%; overflow: hidden; }
+.lay-tab { display: flex; align-items: center; gap: 6px; min-width: 34px; max-width: 220px; padding: 0 10px; border: 0; background: none; color: var(--muted); font: inherit; cursor: grab; position: relative; flex: 0 1 auto; touch-action: none; }
+.lay-tab:hover { color: var(--text); background: var(--hover); } .lay-tab[aria-selected="true"] { color: var(--text); font-weight: 600; } .lay-tab[aria-selected="true"]::after { content: ""; position: absolute; left: 9px; right: 9px; bottom: -1px; height: 2px; background: var(--accent); }
+.lay-tab .st { width: 8px; height: 8px; border-radius: 50%; flex: none; } .lay-tab .ic { flex: none; opacity: .75; }
+.khoa .lay-tab { cursor: default; }
+.lay-h .icon-btn { width: 24px; height: 24px; opacity: .65; } .lay-g:hover .lay-h .icon-btn, .lay-h .icon-btn:focus-visible { opacity: 1; }
+.lay-sp { position: absolute; left: var(--lx); top: var(--ly); width: var(--lw); height: var(--lh); z-index: 3; touch-action: none; outline: 0; } .lay-sp.x { cursor: ew-resize; } .lay-sp.y { cursor: ns-resize; } .khoa .lay-sp { cursor: default; pointer-events: none; }
+.lay-sp::after { content: ""; position: absolute; inset: 0; margin: auto; border-radius: 3px; background: var(--accent); opacity: 0; transition: opacity .12s; } .lay-sp.x::after { width: 3px; height: min(100%, 120px); } .lay-sp.y::after { height: 3px; width: min(100%, 120px); }
+.lay-sp:is(:hover, :focus-visible)::after, body.lay-keo .lay-sp:active::after { opacity: .9; }
+.lay-ma { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 7px; max-width: 240px; padding: 7px 12px; border-radius: 8px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg), 0 0 0 1px var(--border-strong); font-size: 13px; z-index: 2; }
+.lay-vung { position: absolute; left: var(--lx); top: var(--ly); width: var(--lw); height: var(--lh); border-radius: var(--lay-bo, 9px); background: color-mix(in srgb, var(--accent) 24%, transparent); box-shadow: inset 0 0 0 2px var(--accent); display: grid; place-items: center; transition: left .1s, top .1s, width .1s, height .1s; }
+.lay-vung > span { padding: 5px 12px; border-radius: 7px; background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; box-shadow: var(--shadow); } .lay-vung.kim { background: var(--accent); border-radius: 3px; } .lay-vung.kim > span { display: none; }
+
+/* khung hẹp / thấp thì bớt chi tiết, tính theo cỡ khung chứ không theo cỡ cửa sổ */
+html.lay #chat-col.lay-p { container: khungchat / size; }
+html.lay #main.hero #chat-col { justify-content: safe center; padding-bottom: 10px; overflow: hidden auto; }
+@container khungchat (max-height: 560px) { #hero-recent, #welcome .welcome-logo { display: none; } #main.hero #scroller#scroller { padding-top: 6px; padding-bottom: 10px; } #welcome-title#welcome-title { font-size: 26px; } }
+@container khungchat (max-height: 360px) { #suggestions { display: none; } #welcome { display: none !important; } }
+@container khungchat (max-width: 520px) { #scroller#scroller, #main #composer-wrap { padding-left: 14px; padding-right: 14px; } #welcome-title#welcome-title { font-size: 26px; } }
+
+/* khung chat phụ chưa chọn session */
+.split-pick-list { display: none; } .split-col.trong > :is(.split-scroller, .split-composer) { display: none; } .split-col.trong > .split-pick-list { flex: 1; display: flex; flex-direction: column; gap: 3px; padding: 16px 14px; overflow-y: auto; font-size: 13.5px; } .split-pick-list > b { padding: 0 8px 6px; }
+.split-it { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border: 0; border-radius: 7px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; } .split-it:hover { background: var(--hover); } .split-it .ellipsis { flex: 1; } .split-it small { color: var(--muted); } .split-it .st { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+
+/* nút + bộ sưu tập */
+#btn-lay { width: auto; padding: 0 7px; } #lay-cho .st { width: 8px; height: 8px; border-radius: 50%; }
+.lay-hinh { position: relative; width: 100%; aspect-ratio: 16 / 9; } .lay-hinh i { position: absolute; display: grid; place-items: center; border-radius: 3px; background: color-mix(in srgb, var(--text) 13%, transparent); color: var(--text-2); overflow: hidden; } .lay-hinh i[data-k="chat"] { background: color-mix(in srgb, var(--accent) 34%, transparent); color: var(--text); } .lay-hinh i[data-k="term"] { background: color-mix(in srgb, var(--text) 26%, transparent); }
+.lay-hinh.nho { width: 21px; height: 14px; aspect-ratio: auto; } .lay-hinh.nho i { border-radius: 1.5px; background: currentColor; color: inherit; opacity: .5; } .lay-hinh.nho i[data-k="chat"] { background: currentColor; color: inherit; opacity: 1; }
+.lay-kho { width: min(620px, 94vw); max-height: calc(100vh - 70px); overflow-y: auto; padding: 10px 12px 12px; } .lay-kho .menu-header { padding-left: 2px; }
+.lay-luoi { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 8px; margin-bottom: 6px; }
+.lay-the { display: flex; flex-direction: column; gap: 5px; width: 100%; height: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 9px; background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; } .lay-the:hover { background: var(--hover); border-color: var(--border-strong); } .lay-the[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.lay-the b { display: flex; align-items: center; gap: 6px; font-weight: 600; } .lay-the b .ellipsis { flex: 1; } .lay-the small { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.lay-cua { position: relative; } .lay-cc { position: absolute; right: 5px; top: 5px; display: none; gap: 2px; padding: 2px; border-radius: 7px; background: var(--surface); box-shadow: var(--shadow); } .lay-cua:is(:hover, :focus-within) .lay-cc { display: flex; } .lay-dt { position: absolute; left: 6px; right: 6px; bottom: 6px; width: auto; }
+.lay-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; } .lay-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border: 1px solid var(--border); border-radius: 7px; background: none; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; } .lay-chip:hover { color: var(--text); background: var(--hover); } .lay-chip.on { color: var(--text); border-color: var(--accent); background: var(--accent-soft); }
+.lay-chan { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; } .lay-chan .text-input { flex: 1; min-width: 180px; } .lay-chan small { color: var(--muted); font-size: 12px; }
+
+/* theo kiểu giao diện */
+html[data-skin] { --lay-bo: var(--bok); }
+html[data-skin] .lay-g { background: rgb(var(--p-ct) / var(--a)); box-shadow: var(--bongk); backdrop-filter: var(--mo); } html[data-skin] .lay-g[data-k="sess"] { background: rgb(var(--p-ben) / var(--a)); } html[data-skin] :is(.lay-g:is([data-k="chat"], [data-k="kb"], [data-k="auto"]), .lay-dau) { background: rgb(var(--p-chinh) / var(--a)); }
+html[data-skin].sk-sh .lay-g { background: none; backdrop-filter: none; } html[data-skin].sk-sh .lay-g[data-k="term"] { background: color-mix(in srgb, var(--term-bg) 82%, transparent); }
+html[data-skin].lay :is(#kb-page, #sched-page).lay-p { background: none; } html[data-skin].lay #term-panel.lay-p { background: none; }
+html[data-skin] :is(.lay-ma, .lay-vung > span) { border-radius: var(--r2); } html[data-skin] :is(.lay-the, .lay-chip) { border-radius: var(--r1); } html[data-skin] .lay-h { font-size: 13px; padding-inline: max(5px, calc(var(--bok) * .4)); }
+html.lay #sidebar.lay-p { container: khungben / size; }
+@container khungben (max-height: 420px) { .sb-head, .nav-sched { display: none !important; } } @container khungben (max-height: 260px) { .sb-foot { display: none !important; } }
+.perm-actions .btn { max-width: 100%; white-space: normal; text-align: left; }
+.popover.lay-kho { max-width: none; }
+html[data-skin="cyber"] .lay-h { padding-right: 24px; }
+html[data-skin="thau"] { --lay-dem: 6px; } html:is([data-skin="cham"], [data-skin="dongho"]) { --lay-dem: 6px; } html[data-skin="hiep"] { --lay-dem: 2px; }
+html[data-skin="cham"] .lay-g:not([data-k="sess"]) { background: rgb(var(--p-chinh) / var(--a)); }
+html[data-skin]:is([data-skin="dong"], [data-skin="bang80"], [data-skin="hem"]).sk-sh .lay-dau { background: rgb(var(--p-chinh) / var(--a)); }
+html.lay[data-skin="so"] #sk-deco .bd { width: 58px; height: 15px; left: 50%; right: auto; top: -8px; bottom: auto; rotate: -2deg; } html.lay[data-skin="so"] #sk-deco .b3 { display: none; }
+html.lay[data-skin="so"][data-sv="bang"] { --bongk: 0 0 0 4px #7a5230, 0 0 0 5px rgba(0, 0, 0, .35), 0 14px 22px -12px rgba(0, 0, 0, .7); }

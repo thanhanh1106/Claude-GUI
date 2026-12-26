@@ -53,7 +53,7 @@
     if (doiBien || o.lieu) lieu(); else if (M) M.u.uK = c.hieu / 100;
     if (M) M.ngung(dong() === 'tat');
     if (doiKieu) { hieu(); trangTri(); }
-    viTri(); dongHo(); poke(900);
+    viTri(); dongHo(); poke(900); if (CG.layout) CG.layout.ve(); // lề và viền mỗi kiểu một khác
     if (doiBien && CG.applyTheme && !o.tuTheme) CG.applyTheme(S().settings.theme);
     if (o.vao && CG.skinFx) CG.skinFx.vao(doiKieu);
   }
@@ -67,6 +67,7 @@
     lDeco = lLieu = null; if (tag) tag.textContent = ''; if (link) { link.remove(); link = null; }
     document.querySelectorAll('.sk-hieu, .sk-dhto').forEach((e) => e.remove());
     if (CG.app && CG.app.updateComposer) CG.app.updateComposer();
+    if (CG.layout) CG.layout.ve();
     if (CG.applyTheme && S().settings) CG.applyTheme(S().settings.theme);
   }
 
@@ -94,9 +95,9 @@
   function tick() {
     raf = 0; if (!K) return;
     const ds = [], mau = { ben: rgb1(B.p[0]), chinh: rgb1(B.p[1]), ct: rgb1(B.p[2]) };
-    for (const [m, el] of khungDs()) { if (!el || !el.isConnected) continue; const r = el.getBoundingClientRect(); if (r.width < 8 || r.height < 8 || r.right < 2 || r.left > innerWidth - 2) continue; ds.push({ key: el.id, m: mau[m] || mau.chinh, x: r.left, y: r.top, w: r.width, h: r.height, o: el.style.opacity === '' ? 1 : +el.style.opacity, ben: m }); }
+    for (const [m, el, tron] of khungDs()) { if (!el || !el.isConnected) continue; const r = el.getBoundingClientRect(); if (r.width < 8 || r.height < 8 || r.right < 2 || r.left > innerWidth - 2) continue; ds.push({ key: el.id, m: mau[m] || mau.chinh, x: r.left, y: r.top, w: r.width, h: r.height, o: el.style.opacity === '' ? 1 : +el.style.opacity, ben: m, tron: !!tron }); }
     const s = ds.map((d) => [d.key, Math.round(d.x * 2), Math.round(d.y * 2), Math.round(d.w * 2), Math.round(d.h * 2), d.o].join()).join('|');
-    if (s !== cuRect) { cuRect = s; den = Math.max(den, performance.now() + 120); if (M) M.khung(ds); veDeco(ds); }
+    if (s !== cuRect) { cuRect = s; den = Math.max(den, performance.now() + 120); if (M) M.khung(ds); veDeco(ds.filter((d) => !d.tron)); }
     if (performance.now() < den) raf = requestAnimationFrame(tick);
   }
 

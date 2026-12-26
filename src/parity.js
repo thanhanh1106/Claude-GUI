@@ -324,7 +324,7 @@
     head.classList.add('pane-drag-handle');
     head.title = (head.title ? head.title + '\n' : '') + 'Kéo đầu khung sang trái / phải vùng chat để đổi chỗ · chuột phải để chọn';
     head.addEventListener('contextmenu', (e) => {
-      if (e.target.closest('.vw-tab, input, textarea')) return;
+      if (e.target.closest('.vw-tab, input, textarea') || (CG.layout && CG.layout.on())) return;
       e.preventDefault();
       CG.menu({ x: e.clientX, y: e.clientY, getBoundingClientRect: () => ({ left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY, width: 0, height: 0 }) }, [
         { header: P.name },
@@ -333,7 +333,7 @@
       ], { checks: true });
     });
     head.addEventListener('mousedown', (e) => {
-      if (e.button !== 0 || e.target.closest('button, input, textarea, select, a, .vw-tab')) return;
+      if (e.button !== 0 || e.target.closest('button, input, textarea, select, a, .vw-tab') || (CG.layout && CG.layout.on())) return;
       const x0 = e.clientX, y0 = e.clientY;
       let zones = null, hit = null;
       const chat = $('#chat-col').getBoundingClientRect();
