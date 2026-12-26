@@ -169,5 +169,5 @@
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey && !e.shiftKey && !e.altKey && (e.key === ';' || e.code === 'Semicolon')) { e.preventDefault(); if (B.el && !B.el.classList.contains('hidden')) close(); else open(); }
   });
-  CG.btw = { open, close, ask, hiddenSids, shownConv, onInit, afterRender, onActivate, syncBtn, detach };
+  CG.btw = { open, close, ask, remember, hiddenSids, shownConv, onInit, afterRender, onActivate, syncBtn, detach };
 })();

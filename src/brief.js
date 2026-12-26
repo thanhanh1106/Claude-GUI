@@ -16,7 +16,12 @@
 ## Tệp cần đọc trước
 Chỉ trả lời bằng bản bàn giao, không gọi công cụ, không làm tiếp việc.`;
   const B = { conv: null, hen: 0 };
-  function bo() { clearInterval(B.hen); const c = B.conv; B.conv = null; if (!c) return; api.stop(c.key); c.root.remove(); S().convs.delete(c.key); }
+  function bo() { clearInterval(B.hen); const c = B.conv; B.conv = null; if (!c) return; c.root.remove(); S().convs.delete(c.key); don(c); }
+  // tệp của bản rẽ nhánh hết việc thì ẩn khỏi danh sách rồi cho vào Thùng rác; chỉ xoá đúng tệp do lần viết này tạo ra
+  async function don(c) {
+    const sid = c.sid; await Promise.resolve(api.stop(c.key)).catch(() => {}); if (!sid || sid === c.btwParent || (c.briefCu && c.briefCu.has(sid))) return;
+    if (CG.btw) CG.btw.remember(sid); setTimeout(() => api.deleteSession(sid).catch(() => {}), 1500);
+  }
   const chu = (c) => { const m = [...c.root.querySelectorAll('.md')].filter((e) => e.closest('.turn') && !e.closest('.thinking')); return m.map((e) => e.dataset.raw || e.textContent).join('\n\n').trim(); };
 
   async function open(sid) {
@@ -31,7 +36,7 @@ Chỉ trả lời bằng bản bàn giao, không gọi công cụ, không làm t
       if (B.conv) { bo(); viet.textContent = 'Viết lại'; tt.textContent = 'Đã dừng.'; mo.disabled = !ta.value.trim(); return; }
       ta.value = ''; mo.disabled = true; viet.textContent = 'Dừng'; const t0 = Date.now();
       const c = await CG.app.createConv({ cwd: p.cwd, model: kieu.value || p.model, effort: 'low', mode: 'default', title: 'Tóm tắt' });
-      c.btw = true; c.btwParent = p.sid; c.addDirs = p.addDirs || []; c.spawnOpts = { forkFrom: p.sid, tools: ['Read'], appendPrompt: 'You are writing a handoff note for a fresh session. Answer with the note only. Do not use tools, do not modify files, do not continue the task.', lean: true };
+      c.btw = true; c.btwParent = p.sid; c.briefCu = new Set((S().all || []).map((x) => x.id)); c.addDirs = p.addDirs || []; c.spawnOpts = { forkFrom: p.sid, tools: ['Read'], appendPrompt: 'You are writing a handoff note for a fresh session. Answer with the note only. Do not use tools, do not modify files, do not continue the task.', lean: true };
       B.conv = c; CG.app.placeConvs(); try { await c.send(DE, DE); } catch (e) { bo(); tt.textContent = 'Không chạy được: ' + e.message; viet.textContent = 'Thử lại'; return; }
       B.hen = setInterval(() => {
         if (!ta.isConnected) return bo(); if (B.conv !== c) return; const s = Math.round((Date.now() - t0) / 1000), v = chu(c); if (v && document.activeElement !== ta) { ta.value = v; ta.scrollTop = ta.scrollHeight; }
