@@ -550,7 +550,7 @@
     const chips = [];
     if (n.kind === 'new') chips.push(['folder', n.cwd ? basename(n.cwd) : '(chưa chọn thư mục)'], ['bot', n.agent || 'agent mặc định'], ['sparkles', n.model ? A().modelLabel(n.model) : `${A().modelLabel(S().settings.model || 'default')} (mặc định hiện tại)`]);
     if (n.branch) chips.push(['branch', `branch ${n.branch}${n.base ? ' từ ' + n.base : ''}${n.finish === 'mr' ? ' · push + MR' : ' · commit'}`]);
-    else chips.push(['cornerDownRight', n.target === 'prev' ? (i === 0 ? `session “${(p.trig.sess && p.trig.sess.title) || '?'}”` : 'session của step trước') : `session “${n.targetTitle || n.target.slice(0, 8)}”`]);
+    if (n.kind !== 'new') chips.push(['cornerDownRight', n.target === 'prev' ? (i === 0 ? `session “${(p.trig.sess && p.trig.sess.title) || '?'}”` : 'session của step trước') : `session “${n.targetTitle || n.target.slice(0, 8)}”`]);
     chips.push(['zap', modeName(n.mode)], ['gauge', n.effort ? CG.effortLabel(n.effort) : 'effort mặc định']);
     const el = h('div', { class: 'sc-node' + (U.node === i ? ' sel' : '') + (st[2] ? ' ' + st[2] : '') },
       h('div', { class: 'top' }, h('span', { class: 'tag ' + n.kind, text: n.kind === 'new' ? 'Session mới' : 'Nối tiếp session' }), h('span', { class: 'idx', text: `Step ${i + 1}` }),
