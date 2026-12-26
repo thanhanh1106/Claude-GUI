@@ -1,0 +1,18 @@
+/* Sơn mài: then đen, vàng quỳ, dấu son. Son chỉ dùng cho việc cần bạn */
+html[data-skin="son"] {
+  --bok: 5px; --r1: 6px; --r2: 4px; --net: 1.5; --lomax: .10; --vang: 224 180 100; --sonn: #c23f29; --h-d: 600; --h-co: 1.12; --tin-co: 25px; --chao-co: 56px; --adj: .48;
+  --bongk: inset 0 0 0 1px rgb(var(--vang) / .42), inset 0 1px 0 1px rgba(255, 236, 200, .10), 0 24px 44px -20px rgba(0, 0, 0, .8);
+  --k-nut: transparent; --k-nut-h: rgb(var(--vang) / .14); --k-nut-b: inset 0 0 0 1px rgb(var(--vang) / .45); --k-the: rgba(8, 4, 3, .55); --k-the-b: inset 0 0 0 1px rgb(var(--vang) / .15); --k-moi: transparent; --k-moi-b: inset 0 0 0 1px rgb(var(--vang) / .5); --k-moi-c: #f0cf8f; --k-moi-h: rgb(var(--vang) / .14);
+  --k-o: rgba(6, 3, 2, .4); --k-o-b: inset 0 0 0 1px rgb(var(--vang) / .2); --k-chon: rgb(var(--vang) / .14); --k-nhap: rgba(10, 5, 4, .72); --k-nhap-b: inset 0 0 0 1px rgb(var(--vang) / .3); --k-nhap-f: inset 0 0 0 1px rgb(var(--vang) / .8); --k-bong: rgb(var(--vang) / .1); --k-bong-b: inset 0 0 0 1px rgb(var(--vang) / .25); --k-bong-r: 6px;
+  --k-xin: radial-gradient(130% 120% at 100% 0, #fbf5e9, transparent 60%), #f2e8d6; --k-xin-c: #2a1712; --k-xin-c2: #6d5243; --k-xin-b: 0 0 0 1px #d9b36c, 0 0 0 5px #1a0f0c, 0 0 0 6px rgba(217, 179, 108, .6), 0 30px 60px -18px rgba(0, 0, 0, .8); --sk-run: #e9c27a; --sk-wait: #e0563c;
+  & .seg button.on { background: #e0b464; color: #2a170d; } & .sb-foot { border-color: rgb(var(--vang) / .18); }
+  & .st.run { border-radius: 0; rotate: 45deg; } & .st.wait { border-radius: 1px; }
+  & .perm:not(.done) { --text: #2a1712; --text-2: #57402f; --muted: #6d5243; --border: rgba(90, 50, 34, .22); --border-strong: rgba(90, 50, 34, .4); --hover: rgba(60, 30, 20, .08); --code-bg: #e6d9c0; --surface-2: #eadfca; --accent: #9d2c18 !important; --k-chinh: #b93823; --k-chinh-c: #fff3e4; --k-chinh-h: #cb4630; --k-nut-b: inset 0 0 0 1px rgba(90, 50, 34, .4); --k-nut-h: rgba(90, 50, 34, .1); --k-o: rgba(90, 50, 34, .07); --k-o-b: inset 0 0 0 1px rgba(90, 50, 34, .3); margin: 22px 8px 14px;
+    & .perm-title { font-size: 25px; padding-right: 86px; } & .hljs, & .pre { color: #3a1d15; } }
+  & .perm:not(.done)::after { content: "Chờ\A duyệt"; white-space: pre; display: grid; place-items: center; position: absolute; right: 22px; top: 18px; width: 60px; height: 60px; background: var(--sonn); color: #fff1df; font: 700 17px/1.04 var(--sk-h); text-align: center; border-radius: 3px; box-shadow: inset 0 0 0 2px var(--sonn), inset 0 0 0 3.5px rgba(255, 241, 223, .75); }
+}
+html[data-skin="son"][data-sv="son"] { --k-the: rgba(30, 5, 3, .5); --k-nhap: rgba(38, 6, 4, .7); --k-o: rgba(30, 5, 3, .35); --sk-wait: #fff0d4; }
+html[data-skin="son"][data-sv="lam"] { --k-the: rgba(3, 8, 12, .55); --k-nhap: rgba(4, 10, 15, .72); --k-o: rgba(2, 7, 11, .4); }
+html[data-skin="son"] #sk-deco span { width: 26px; height: 26px; } html[data-skin="son"] #sk-deco svg { display: block; fill: none; stroke: rgb(var(--vang) / .75); stroke-width: 1.5; } html[data-skin="son"] #sk-deco .g1 { left: 7px; top: 7px; } html[data-skin="son"] #sk-deco .g2 { right: 7px; top: 7px; rotate: 90deg; } html[data-skin="son"] #sk-deco .g3 { right: 7px; bottom: 7px; rotate: 180deg; } html[data-skin="son"] #sk-deco .g4 { left: 7px; bottom: 7px; rotate: 270deg; }
+html[data-skin="son"] #sk-deco [data-m="chinh"] .g2, html[data-skin="son"] #sk-deco .g1 { opacity: 0; }
+.dh-son canvas { display: block; } .dh-son.to { gap: 18px; } .dh-son.to .sk-so b { font: 600 38px/1 var(--sk-h); }

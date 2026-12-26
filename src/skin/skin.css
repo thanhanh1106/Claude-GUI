@@ -1,0 +1,167 @@
+/* Kiểu giao diện: phần khung dùng chung cho mọi kiểu (chỉ có tác dụng khi html có data-skin).
+   Mỗi kiểu trong skin/k/<id>.css chỉ đặt biến và vài nét riêng. Khung luôn có màu của kiểu, nền phía sau là gì cũng đọc được. */
+html[data-skin] {
+  --le: 12px; --bok: 14px; --r1: 10px; --r2: 7px; --net: 1.8; --cot: 820px; --rongc: 940px;
+  --a: calc(1 - var(--lo, .3) * var(--lomax, .1)); --mo: none; --bongk: 0 24px 44px -22px rgba(0, 0, 0, .6);
+  --k-nut: var(--surface); --k-nut-h: var(--hover); --k-nut-b: inset 0 0 0 1px var(--border-strong);
+  --k-chinh: var(--sk-a); --k-chinh-h: color-mix(in srgb, var(--sk-a) 86%, #fff); --k-chinh-c: var(--on-accent); --k-chinh-b: none;
+  --k-the: color-mix(in srgb, var(--surface) 78%, transparent); --k-the-b: inset 0 0 0 1px var(--border);
+  --k-nhap: color-mix(in srgb, var(--surface) 88%, transparent); --k-nhap-b: inset 0 0 0 1px var(--border-strong); --k-nhap-f: inset 0 0 0 1.5px var(--accent);
+  --k-gui: var(--k-chinh); --k-gui-c: var(--k-chinh-c); --k-moi: var(--k-nut); --k-moi-b: var(--k-nut-b); --k-moi-c: var(--text);
+  --k-chon: var(--active); --k-chon-b: none; --k-o: color-mix(in srgb, var(--surface) 60%, transparent); --k-o-b: inset 0 0 0 1px var(--border);
+  --k-bong: var(--user-bg); --k-bong-b: none; --k-bong-r: 16px 16px 4px 16px;
+  --h-d: 600; --h-g: 0em; --h-co: 1; --tin-co: 25px; --chao-co: 52px;
+  --k-xin: var(--surface); --k-xin-b: 0 0 0 1.5px var(--accent), var(--shadow); --k-xin-c: var(--text); --k-xin-c2: var(--text-2);
+}
+html[data-skin] body { background: var(--tron) center / cover no-repeat; font-size-adjust: var(--adj, .5); font-variant-numeric: tabular-nums lining-nums; }
+html[data-skin] #bg-veil { opacity: calc(var(--bg-veil, 0) * .3); }
+/* chất liệu khung (WebGL) nằm giữa nền và app; kiểu "cộng sáng" thì nằm trên app */
+#sk-lieu { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+#sk-lieu.tren { z-index: 2; }
+#sk-lieu canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#sk-deco { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+#sk-deco .sk-p { position: absolute; left: 0; top: 0; }
+#sk-deco .sk-p > * { position: absolute; }
+#sk-phu { position: fixed; inset: 0; z-index: 480; pointer-events: none; overflow: hidden; }
+
+/* ---------- khung nổi ---------- */
+html[data-skin] #app { padding: var(--le); gap: var(--le); }
+html[data-skin] #app.sb-hidden #sidebar { margin-left: calc(-288px - var(--le)); }
+html[data-skin] :is(#sidebar, #main) { background: none; border: 0; border-radius: var(--bok); position: relative; isolation: isolate; backdrop-filter: none; }
+html[data-skin] #main { overflow: clip; box-shadow: var(--bongk); }
+html[data-skin] :is(#sidebar, #main)::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit; background-color: rgb(var(--p-ben) / var(--a)); box-shadow: var(--bongk); backdrop-filter: var(--mo); }
+html[data-skin] #main::before { background-color: rgb(var(--p-chinh) / var(--a)); box-shadow: none; }
+html[data-skin].sk-sh :is(#sidebar, #main)::before { background-color: transparent; backdrop-filter: none; }
+/* chỉ còn khung chat: thu khung lại để chừa chỗ cho nền; vị trí trái / giữa / tràn do người dùng chọn */
+body.sk-hep #main { flex: 0 1 var(--rongc); }
+body.sk-hep.sk-giua #main { margin-inline: auto; }
+html[data-skin] #sidebar { padding: 14px 11px 10px; gap: 6px; }
+html[data-skin] #titlebar { background: none; height: 54px; padding: 0 14px 0 16px; backdrop-filter: none; }
+html[data-skin] :is(#details, #viewer, #split-col, #nb-col) { background: none; border-color: var(--border); }
+html[data-skin] #theme-dock { border-radius: var(--bok); overflow: hidden; border: 0; box-shadow: var(--bongk); background: var(--bg); backdrop-filter: none; }
+html[data-skin] :is(.sched, .skp) { background: var(--bg); backdrop-filter: none; }
+html[data-skin] #term-panel { background: var(--term-bg); }
+
+/* ---------- chữ và nút chung ---------- */
+html[data-skin] :is(.brand, #welcome-title, .modal h2, .st-inner h1, .st-group-title, .st-nav-title, .d-card-title, .sc-hdr h2, .grp-head, .pop-title, .kb-t, .lay-h) { font-family: var(--sk-h); font-weight: var(--h-d); letter-spacing: var(--h-g); }
+html[data-skin] .brand { font-size: calc(17px * var(--h-co)); }
+html[data-skin] :is(.ic svg, .icon-btn svg, .ctl svg) { stroke-width: var(--net); }
+html[data-skin] ::-webkit-scrollbar-thumb { background: var(--border-strong); background-clip: content-box; }
+html[data-skin] ::selection { background: color-mix(in srgb, var(--accent) 34%, transparent); }
+html[data-skin] :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html[data-skin] :is(textarea, input):focus-visible { outline: 0; }
+html[data-skin] .btn { border: 0; border-radius: var(--r2); background: var(--k-nut); box-shadow: var(--k-nut-b); padding: 7px 14px; }
+html[data-skin] .btn.sm { padding: 5px 10px; } html[data-skin] .btn.xs { padding: 3px 8px; }
+html[data-skin] .btn:hover:not(:disabled) { background: var(--k-nut-h); }
+html[data-skin] .btn.primary { background: var(--k-chinh); color: var(--k-chinh-c); box-shadow: var(--k-chinh-b); }
+html[data-skin] .btn.primary:hover:not(:disabled) { background: var(--k-chinh-h); filter: none; }
+html[data-skin] .btn.danger-solid { background: var(--err); color: var(--bg); box-shadow: none; }
+html[data-skin] .btn.ghost { background: none; box-shadow: none; }
+html[data-skin] :is(.icon-btn, .ctl, .title-btn, .usage-ring, .menu-item, .hero-rec, .account-btn, .f-row, .vw-tab, .sb-tab, .tb-row) { border-radius: var(--r2); }
+html[data-skin] .icon-btn.on { background: var(--k-chon); box-shadow: var(--k-chon-b); color: var(--accent); }
+html[data-skin] :is(.st-select, .text-input, .search-wrap, .perm-input, .vw-url, .vw-quick-in) { border-color: transparent; background: var(--k-o); box-shadow: var(--k-o-b); border-radius: var(--r2); }
+html[data-skin] .st-select option { background: var(--surface); color: var(--text); }
+html[data-skin] :is(.text-input, .perm-input, .vw-url):focus, html[data-skin] .search-wrap:focus-within { border-color: transparent; box-shadow: var(--k-nhap-f); }
+html[data-skin] .seg { border: 0; background: var(--k-o); box-shadow: var(--k-o-b); border-radius: calc(var(--r2) + 2px); }
+html[data-skin] .seg button { border-radius: var(--r2); }
+html[data-skin] .seg button.on { background: var(--k-chon); box-shadow: var(--k-chon-b); color: var(--text); }
+html[data-skin] kbd { font-family: inherit; border-color: var(--border-strong); border-radius: min(5px, var(--r2)); color: var(--muted); }
+html[data-skin] :is(.popover, #ac-menu, .modal) { border: 0; border-radius: calc(var(--r1) + 2px); background: var(--surface); box-shadow: inset 0 0 0 1px var(--border-strong), var(--shadow-lg); }
+html[data-skin] .modal { background: var(--bg); }
+html[data-skin] .toast { border-radius: var(--r1); }
+html[data-skin] :is(.d-card, .st-card, .theme-card, .suggestion, .sc-plan, .sc-lim, .chip, .tb-chip, .tb-btn, .sb-tab, .hist-more, .steps-chip, .rule, .q-opt, .plan-box, .turn-box, .sg-card, .sp-card, .rv-card, .limit-card) { border-radius: var(--r1); }
+html[data-skin] :is(.codeblock, .diff, .pre, .md code, .st-desc code) { border-radius: min(var(--r1), 10px); }
+
+/* ---------- thanh bên ---------- */
+html[data-skin] .sb-head { padding: 2px 4px 8px 6px; }
+html[data-skin] .brand > .logo:not(.sk-hieu) { display: none; }
+.sk-hieu { display: inline-grid; place-items: center; flex: none; min-width: 22px; height: 24px; color: var(--accent); }
+.sk-hieu svg, .sk-hieu canvas { display: block; width: 26px; height: 26px; }
+html[data-skin] #btn-new { background: var(--k-moi); box-shadow: var(--k-moi-b); color: var(--k-moi-c); border-radius: var(--r2); min-height: 38px; padding: 6px 11px; font-weight: 600; }
+html[data-skin] #btn-new:hover { background: var(--k-moi-h, var(--k-nut-h)); }
+html[data-skin] #btn-new [data-icon] { background: none; color: inherit; width: 18px; }
+html[data-skin] :is(#btn-new, .btn) kbd { color: inherit; opacity: 1; border-color: currentColor; }
+html[data-skin] .diff .ln { color: inherit; opacity: .82; } html[data-skin] .pre.cmd::before { color: inherit; opacity: .6; } html[data-skin] :is(#btn-changes, .cnt) { white-space: nowrap; flex-shrink: 0; }
+html[data-skin] .sess.active .s-time { color: var(--text-2); }
+html[data-skin] .sb-tabs { background: none; backdrop-filter: none; }
+html[data-skin] .grp-head { font-size: calc(13.5px * var(--h-co)); color: var(--text); padding-top: 9px; border-radius: var(--r2); }
+html[data-skin] .grp-head :is(.g-icon, .g-chev, .g-count) { color: var(--muted); font-family: var(--font); }
+html[data-skin] .sess { border-radius: var(--r2); min-height: 33px; }
+html[data-skin] :is(.sess.active, .m-pill) { background: var(--k-chon); box-shadow: var(--k-chon-b); }
+html[data-skin] #session-list .sess.m-pill-hide { background: transparent; box-shadow: none; }
+html[data-skin] .sess.active .s-title { font-weight: 600; }
+html[data-skin] .sess:has(.st.wait) .s-title { color: var(--text); font-weight: 600; }
+html[data-skin] .st.run { background: var(--sk-run, var(--ok)); } html[data-skin] .st.wait { background: var(--sk-wait, var(--accent)); }
+html[data-skin] #session-list .sess.m-wait { box-shadow: 0 0 0 1px var(--sk-wait, var(--accent)) inset; } html[data-skin] #session-list .sess.m-wait .s-title { color: var(--text); }
+html[data-skin] .sb-foot { border-color: var(--border); }
+html[data-skin] .avatar { background: var(--k-chinh); color: var(--k-chinh-c); border-radius: var(--sk-ava, 50%); }
+
+/* ---------- hội thoại ---------- */
+html[data-skin] #scroller { padding: 20px 34px 30px; }
+html[data-skin] #composer-wrap { padding: 0 34px 18px; }
+html[data-skin] .msg-user .bubble { background: var(--k-bong); box-shadow: var(--k-bong-b); border-radius: var(--k-bong-r); }
+/* yêu cầu ngắn hiện như tiêu đề của lượt; dài hoặc nhiều dòng thì vẫn là khối chữ thường */
+html[data-tin="to"] #conversations .msg-user.ngan { align-self: stretch; max-width: 100%; margin-top: 10px; }
+html[data-tin="to"] #conversations .msg-user.ngan .bubble { background: none; box-shadow: none; padding: 0; border-radius: 0; font: var(--h-d) var(--tin-co)/1.26 var(--sk-h); letter-spacing: var(--h-g); text-wrap: balance; color: var(--text); }
+html[data-tin="to"] #conversations .msg-user.ngan .imgs { justify-content: flex-start; }
+html[data-tin="to"] #conversations .msg-user.ngan .msg-actions { right: auto; left: -4px; }
+html[data-skin] .tool { border: 0; background: none; border-radius: var(--r1); box-shadow: none; }
+html[data-skin] .tool-head { padding: 3px 9px 3px 7px; min-height: 31px; border-radius: var(--r2); }
+html[data-skin] .turn > .tool:not(.open) { margin-block: -4px; }
+html[data-skin] .tool.open { background: var(--k-the); box-shadow: var(--k-the-b); }
+html[data-skin] .tool.open > .tool-head { padding: 6px 12px; border-radius: var(--r1) var(--r1) 0 0; }
+html[data-skin] :is(.codeblock, .diff, .pre) { border-color: var(--border); }
+html[data-skin] .turn-box { border: 0; background: none; padding: 12px 0 0; border-top: 1px solid var(--border); border-radius: 0; }
+html[data-skin] .thinking { border-left-color: var(--border-strong); }
+html[data-skin] .d-card { border: 0; background: none; padding: 4px 4px 10px; } html[data-skin] .d-card + .d-card { border-top: 1px solid var(--border); border-radius: 0; padding-top: 14px; }
+html[data-skin] #details .d-card-title { font-size: calc(15px * var(--h-co)); }
+html[data-skin] .indicator .ind-text { font-weight: 600; }
+/* ---------- xin quyền: nổi bật nhất màn hình ---------- */
+html[data-skin] .perm:not(.done) { border: 0; border-radius: var(--r1); background: var(--k-xin); box-shadow: var(--k-xin-b); color: var(--k-xin-c); padding: 20px 22px 16px; margin: 14px 6px 8px; gap: 12px; position: relative; }
+html[data-skin] .perm:not(.done) .perm-title { font: var(--h-d) calc(20px * var(--h-co))/1.25 var(--sk-h); letter-spacing: var(--h-g); }
+html[data-skin] .perm:not(.done) :is(.perm-reason, .q-opt .d) { color: var(--k-xin-c2); }
+html[data-skin] .perm:not(.done) .pre { border: 0; }
+html[data-skin] .perm:not(.done) .perm-actions .btn { min-height: 38px; padding: 7px 16px; font-size: 14px; }
+html[data-skin] .perm.done { border: 0; background: none; padding: 3px 9px 3px 7px; }
+/* ---------- ô nhập ---------- */
+html[data-skin] #composer { border: 0; border-radius: var(--sk-rn, calc(var(--r1) + 2px)); background: var(--k-nhap); box-shadow: var(--k-nhap-b); backdrop-filter: none; max-width: var(--cot); }
+html[data-skin] #composer:focus-within { box-shadow: var(--k-nhap-f); }
+html[data-skin] #main.hero #composer { box-shadow: var(--k-nhap-b), 0 18px 34px -24px rgba(0, 0, 0, .5); } html[data-skin] #main.hero #composer:focus-within { box-shadow: var(--k-nhap-f), 0 18px 34px -24px rgba(0, 0, 0, .5); }
+html[data-skin] :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; } html[data-skin] .perm:not(.done) ::placeholder { color: var(--k-xin-c2); }
+html[data-skin] .btw-btn.busy { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+html[data-skin] :is(.ctl, .tb-chip, .btw-btn) { white-space: nowrap; } html[data-skin] #titlebar .tb-chip { flex-shrink: 0; }
+html[data-skin] body.fx-border #composer.working::before { border-radius: inherit; inset: 0; background: conic-gradient(from var(--fx-ang), transparent 0 55%, var(--accent) 80%, color-mix(in srgb, var(--accent) 40%, #fff) 92%, transparent); }
+html[data-skin] body.fx-border #composer.working { box-shadow: var(--k-nhap-b); }
+html[data-skin] .send { background: var(--k-gui); color: var(--k-gui-c); border-radius: var(--r2); box-shadow: var(--k-chinh-b); } html[data-skin] .send:hover:not(:disabled) { background: var(--k-chinh-h); }
+html[data-skin] .send.stop { background: var(--text); color: var(--bg); box-shadow: none; }
+html[data-skin] .split-composer { border: 0; background: var(--k-nhap); box-shadow: var(--k-nhap-b); border-radius: var(--r1); } html[data-skin] .split-composer:focus-within { box-shadow: var(--k-nhap-f); }
+html[data-skin] :is(#tasks-bar, #child-bar) { background: var(--k-the); border: 0; box-shadow: var(--k-the-b); border-radius: var(--r1) var(--r1) 0 0; } html[data-skin] #child-bar { border-radius: var(--r1); }
+/* ---------- phiên mới ---------- */
+html[data-skin] .welcome-logo { display: none; }
+html[data-skin] #welcome-title { font-size: var(--chao-co); line-height: 1.05; font-weight: var(--h-d); text-wrap: balance; }
+html[data-skin] .suggestion { border: 0; background: var(--k-nut); box-shadow: var(--k-nut-b); color: var(--text); } html[data-skin] .suggestion:hover { background: var(--k-nut-h); }
+html[data-skin] .hero-rec-title { color: var(--muted); }
+/* ---------- đồng hồ ngữ cảnh ---------- */
+.sk-dh { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: var(--text-2); position: relative; }
+.sk-dh b { font-weight: 600; color: var(--text); }
+html[data-skin] #ctl-usage { width: auto; min-width: 34px; padding: 0 6px; gap: 6px; }
+.sk-dhto { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 4px 0 12px; } .sk-dhto .sk-dh { font-size: 13px; }
+/* thu nhỏ khung vào ô nổi: không dính khung bo của kiểu */
+html[data-skin] :is(#viewer, #term-panel).cg-mini { background: var(--bg); }
+/* chế độ nhẹ */
+body.cg-lite #sk-lieu { display: none; }
+/* ---------- chọn kiểu trong Cài đặt ---------- */
+.sk-nhom { font-size: 12.5px; color: var(--muted); margin: 16px 2px 8px; font-weight: 600; } .sk-nhom:first-child { margin-top: 2px; }
+.sk-luoi { display: grid; grid-template-columns: repeat(auto-fill, minmax(206px, 1fr)); gap: 16px 14px; }
+.sk-o { display: block; text-align: left; background: none; border: 0; padding: 0; color: var(--text); border-radius: 10px; }
+.sk-anh { display: block; position: relative; border-radius: 9px; overflow: hidden; aspect-ratio: 16 / 10; background: var(--surface-2); box-shadow: 0 0 0 1px var(--border-strong); transition: box-shadow .16s; }
+.sk-anh img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s cubic-bezier(.2, .8, .2, 1); } .sk-o:hover .sk-anh img { transform: scale(1.04); }
+.sk-o.on .sk-anh { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4.5px var(--accent); }
+.sk-o b { display: block; font-weight: 600; font-size: 13.5px; margin-top: 8px; } .sk-o small { display: block; font-size: 12px; line-height: 1.4; color: var(--muted); margin-top: 1px; }
+.sk-mauds { display: flex; flex-wrap: wrap; gap: 7px; }
+.sk-mau { display: inline-flex; align-items: center; gap: 7px; border: 0; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); border-radius: 999px; padding: 4px 12px 4px 5px; font-size: 12.5px; color: var(--text-2); }
+.sk-mau i { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(127, 127, 127, .5); } .sk-mau.on { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--text); font-weight: 600; }
+.sk-keo { display: flex; align-items: center; gap: 10px; } .sk-keo output { width: 42px; text-align: right; font-size: 12.5px; color: var(--muted); }
+/* ô nhập hẹp (chia đôi, mở Chi tiết): bỏ bớt chữ phụ thay vì xuống dòng */
+html[data-skin] .composer-bar { container: thanh / inline-size; } .sk-dh { white-space: nowrap; }
+@container thanh (max-width: 520px) { html[data-skin] .btw-btn.busy { font-size: 0; gap: 0; padding: 5px; } html[data-skin] #ctl-usage .sk-so { display: none; } }

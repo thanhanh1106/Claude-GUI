@@ -1,0 +1,21 @@
+/* Kính: kính mờ nổi trên nền; màu nhấn chỉ dùng cho việc cần bạn và nút chính */
+html[data-skin="kinh"] {
+  --bok: 16px; --r1: 12px; --r2: 8px; --lomax: .27; --mo: blur(30px) saturate(1.25) brightness(.55); --w: 255 255 255; --h-d: 600; --chao-co: 56px;
+  --bongk: inset 0 1px 0 rgb(var(--w) / .17), inset 0 0 0 1px rgb(var(--w) / .07), 0 26px 50px -24px rgba(0, 0, 0, .75);
+  --k-nut: rgb(var(--w) / .09); --k-nut-h: rgb(var(--w) / .16); --k-nut-b: inset 0 1px 0 rgb(var(--w) / .10); --k-the: rgba(3, 5, 7, .42); --k-the-b: inset 0 0 0 1px rgb(var(--w) / .07);
+  --k-o: rgba(0, 0, 0, .28); --k-o-b: inset 0 0 0 1px rgb(var(--w) / .06); --k-nhap: rgba(3, 5, 7, .46); --k-nhap-b: inset 0 0 0 1px rgb(var(--w) / .12); --k-nhap-f: inset 0 0 0 1px rgb(var(--w) / .36);
+  --k-bong: rgb(var(--w) / .13); --k-bong-b: inset 0 1px 0 rgb(var(--w) / .16); --k-gui: var(--text); --k-gui-c: var(--bg);
+  --k-chon-b: inset 0 1px 0 rgb(var(--w) / .1);
+  --k-xin: linear-gradient(105deg, transparent calc(100% - 128px), var(--sk-a) calc(100% - 127.5px) calc(100% - 94px), transparent calc(100% - 93.5px) calc(100% - 78px), var(--sk-a) calc(100% - 77.5px) calc(100% - 44px), transparent calc(100% - 43.5px)) no-repeat, linear-gradient(180deg, #2b3239, #1a2026); --k-xin-b: inset 0 1px 0 rgb(255 255 255 / .22), 0 24px 48px -20px rgba(0, 0, 0, .8);
+  & :is(.brand, #welcome-title, .perm-title, .st-inner h1) { font-stretch: 92%; }
+  & #welcome-title { letter-spacing: -.02em; }
+  & .perm:not(.done) { overflow: hidden; & .perm-title, & .perm-reason { padding-right: 120px; } & .pre { background: rgba(6, 8, 10, .86); } }
+  & .code-bar { background: none; }
+}
+html[data-skin="kinh"] .sk-hieu .soc { width: 22px; height: 20px; background: linear-gradient(105deg, transparent 14%, var(--sk-a) 14% 40%, transparent 40% 54%, var(--sk-a) 54% 80%, transparent 80%); }
+html[data-sv="suong"][data-skin="kinh"] { --w: 18 28 40; --mo: blur(30px) saturate(1.3); --lomax: .13; --k-the: rgba(255, 255, 255, .62); --k-nhap: rgba(255, 255, 255, .7); --k-o: rgba(18, 28, 40, .06);
+  --bongk: inset 0 1px 0 #fff, inset 0 0 0 1px rgba(255, 255, 255, .6), 0 24px 44px -22px rgba(10, 20, 34, .55);
+  --k-xin: linear-gradient(105deg, transparent calc(100% - 128px), var(--sk-a) calc(100% - 127.5px) calc(100% - 94px), transparent calc(100% - 93.5px) calc(100% - 78px), var(--sk-a) calc(100% - 77.5px) calc(100% - 44px), transparent calc(100% - 43.5px)) no-repeat, #fff; --k-xin-b: 0 0 0 1px rgba(18, 28, 40, .12), 0 18px 34px -18px rgba(10, 20, 34, .5);
+  & .perm:not(.done) .pre { background: #eef2f6; } }
+.dh-kinh svg { width: 34px; height: 31px; margin: -3px 0; } .dh-kinh line { stroke: var(--border-strong); stroke-width: 4; } .dh-kinh line.on { stroke: var(--text); } .dh-kinh line.do { stroke: #ff5140; opacity: .75; } .dh-kinh .kimn { fill: var(--sk-a); } .dh-kinh .truc { fill: var(--bg); stroke: var(--muted); stroke-width: 1.5; }
+.dh-kinh.to { display: grid; justify-items: center; } .dh-kinh.to svg { width: 208px; height: auto; margin: 0 0 -46px; } .dh-kinh.to line { stroke-width: 2; } .dh-kinh.to .sk-so b { font: 600 32px/1 var(--sk-h); }

@@ -292,7 +292,7 @@
     renderUser(text, images, opts = {}) {
       this.closeTurn();
       const lk = CG.lark && text && text.startsWith(CG.lark.LK_MARK);
-      const el = h('div', { class: 'msg-user' + (opts.cmd ? ' cmd' : '') + (opts.queued ? ' queued' : '') + (lk ? ' lark' : '') });
+      const el = h('div', { class: 'msg-user' + (opts.cmd ? ' cmd' : '') + (opts.queued ? ' queued' : '') + (lk ? ' lark' : '') + (text && text.length <= 120 && !text.includes('\n') && !opts.cmd && !opts.queued && !lk ? ' ngan' : '') });
       if (images && images.length) el.append(h('div', { class: 'imgs' }, images.map((src) => h('img', { src }))));
       if (text) el.append(h('div', { class: 'bubble', text }));
       if (opts.queued) el.append(h('div', { class: 'queued-tag', text: 'Đã gửi giữa turn — Claude sẽ đọc ở bước kế tiếp' }));
@@ -1627,7 +1627,7 @@
     const pct = c.ctx ? Math.min(1, c.ctx / ctxWindowOf(c)) : 0;
     const r = 7, C = 2 * Math.PI * r;
     const col = pct > 0.85 ? 'var(--err)' : pct > 0.65 ? 'var(--warn)' : 'var(--accent)';
-    b.innerHTML = `<svg viewBox="0 0 20 20" width="20" height="20"><circle cx="10" cy="10" r="${r}" fill="none" stroke="var(--border-strong)" stroke-width="2.4"/><circle cx="10" cy="10" r="${r}" fill="none" stroke="${col}" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="${(C * pct).toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 10 10)"/></svg>`;
+    if (!(CG.skin && CG.skin.ring(b, pct * 100))) b.innerHTML = `<svg viewBox="0 0 20 20" width="20" height="20"><circle cx="10" cy="10" r="${r}" fill="none" stroke="var(--border-strong)" stroke-width="2.4"/><circle cx="10" cy="10" r="${r}" fill="none" stroke="${col}" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="${(C * pct).toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 10 10)"/></svg>`;
     const lim = planLimits();
     const ses = lim.find((x) => x.group === 'session'), wk = lim.find((x) => x.group === 'weekly');
     b.title = [`Context ${Math.round(pct * 100)}%`, ses ? `Session 5 giờ ${Math.round(ses.pct)}%` : '', wk ? `Tuần ${Math.round(wk.pct)}%` : ''].filter(Boolean).join(' · ');
@@ -3051,7 +3051,7 @@
       c.persisted ? envRow('Session ID', c.sid, () => { navigator.clipboard.writeText(c.sid); toast('Đã sao chép session ID'); }, 'copy') : null,
       S.info && S.info.claude_code_version ? envRow('Claude CLI', S.info.claude_code_version, null, 'terminal') : null));
     // Sử dụng
-    body.append(card('Sử dụng', null, usageRows(c)));
+    body.append(card('Sử dụng', null, CG.skin ? CG.skin.big(CG.app.ctxPct(c) * 100) : null, usageRows(c)));
   }
 
   // ---------- View mode ----------
@@ -3353,7 +3353,7 @@
       background: bg, foreground: v('--text', '#eee'),
       cursor: v('--accent', '#d97757'), cursorAccent: bg,
       selectionBackground: v('--term-sel', 'rgba(128,128,128,.35)'),
-      ...(CG.themes && CG.themes.cur ? CGTheme.ansi(CG.themes.cur) : light ? LIGHT_ANSI : {}),
+      ...(CG.skin && CG.skin.on() ? CGTheme.ansi(CG.skin.theme()) : CG.themes && CG.themes.cur ? CGTheme.ansi(CG.themes.cur) : light ? LIGHT_ANSI : {}),
     };
   }
   function termFor(c) {
@@ -3660,11 +3660,13 @@
     // Tự đổi chủ đề theo giờ (Cài đặt › Giao diện) → chủ đề thực tế có thể khác chủ đề đã lưu
     if (CG.decor) theme = CG.decor.resolveTheme(theme || 'system');
     const x = CG.themes ? CG.themes.use(theme) : null; // theme của kho ("x:<id>"); null = chủ đề có sẵn
-    api.setNativeTheme(theme || 'system', x ? { dark: !!x.dark, bg: CGTheme.pal(x).bg } : null);
+    const sk = CG.skin && CG.skin.theme(); // kiểu giao diện đang bật thì màu của app theo kiểu (theme chỉ còn quyết định nền / cảnh)
+    api.setNativeTheme(theme || 'system', sk || x ? { dark: !!(sk || x).dark, bg: CGTheme.pal(sk || x).bg } : null);
     CG.themeNow = theme || 'system';
     if (x) { /* themestore.js đã đặt data-theme="x" và bảng màu */ }
     else if (CUSTOM_THEMES.includes(theme)) document.documentElement.dataset.theme = theme;
     else delete document.documentElement.dataset.theme;
+    if (sk) document.documentElement.dataset.theme = 'skin';
     // đợi CSS (prefers-color-scheme đổi theo Windows/nativeTheme) rồi cập nhật màu terminal
     setTimeout(applyTermTheme, 60);
     if (CG.decor && S.settings) CG.decor.applyBg(); // theme có cảnh riêng / tương phản cao → ảnh nền tạm tắt
@@ -3902,6 +3904,7 @@
     S.home = await api.home();
     S.appInfo = await api.appInfo();
     api.setZoom(S.settings.zoom || 1);
+    if (CG.skin) await CG.skin.apply({ tuTheme: true });
     applyTheme(S.settings.theme);
     applyMdHl(S.settings.mdHl);
     try { S.claudeSettings = (await api.claudeSettings()).data || {}; } catch {}

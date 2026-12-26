@@ -9,6 +9,15 @@
   if (window.CGTheme && theme.startsWith('x:live-')) { try { CGTheme.tuneFrom(await api.getSettings()); } catch {} }
   if (window.CGTheme && CGTheme.get(theme)) CGTheme.use(theme);
   else if (theme && !theme.startsWith('x:')) document.documentElement.dataset.theme = theme;
+  // đang dùng kiểu giao diện nào thì cửa sổ tách ra theo màu + phông của kiểu đó
+  try {
+    const SK = window.CGSkinList, s = (await api.getSettings()).skin || {}, k = SK && SK.by[s.id];
+    if (k) {
+      const b = k.v[(s.v || {})[k.id]] || Object.values(k.v)[0], st = document.createElement('style');
+      st.textContent = CGTheme.css({ kind: 'color', dark: b.d ? 1 : 0, c: SK.c120(SK.pal(b)) }, 'html[data-theme="skin"]') + `html[data-theme="skin"]{--font:${k.f},"Segoe UI",sans-serif;--mono:${k.mono}}`;
+      document.head.append(st); document.documentElement.dataset.theme = 'skin';
+    }
+  } catch {}
   try { const st = await api.getSettings(); if (st && st.mdHl && st.mdHl !== 'default') document.documentElement.dataset.mdhl = st.mdHl; } catch {}
   const ext = (p.split('.').pop() || '').toLowerCase();
   document.getElementById('po-name').textContent = p.split(/[\\/]/).pop();

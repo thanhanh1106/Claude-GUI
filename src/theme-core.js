@@ -15,8 +15,8 @@
   const pal = (t) => Object.fromEntries(D.K.map((k, i) => [k, '#' + t.c.substr(i * 6, 6)]));
   const VARS = { '--bg': 'bg', '--sidebar': 'side', '--surface': 'surf', '--surface-2': 'surf2', '--text': 'text', '--text-2': 'text2', '--muted': 'muted', '--faint': 'faint', '--border': 'border', '--border-strong': 'border2', '--accent': 'acc', '--on-accent': 'on', '--user-bg': 'user', '--code-bg': 'code', '--ok': 'ok', '--err': 'err', '--warn': 'warn', '--blue': 'blue', '--add-fg': 'ok', '--del-fg': 'err', '--logo': 'acc', '--term-bg': 'code' };
   // Viết thành thẻ <style> (không đặt inline) để "Màu nhấn" tự chọn của người dùng vẫn đè lên được
-  function css(t) {
-    const p = pal(t), a = (c, v) => `color-mix(in srgb, ${c} ${v}%, transparent)`, k = t.dark ? [.3, .25, .55] : [.04, .06, .16], R = ':root[data-theme="x"]';
+  function css(t, R = ':root[data-theme="x"]') {
+    const p = pal(t), a = (c, v) => `color-mix(in srgb, ${c} ${v}%, transparent)`, k = t.dark ? [.3, .25, .55] : [.04, .06, .16];
     const v = Object.entries(VARS).map(([n, x]) => `${n}:${p[x]}`);
     v.push(`color-scheme:${t.dark ? 'dark' : 'light'}`, `--hover:${a(p.text, 7)}`, `--active:${a(p.text, 12)}`, `--accent-hover:color-mix(in srgb, ${p.acc} 84%, ${t.dark ? '#fff' : '#000'})`, `--accent-soft:${a(p.acc, 15)}`,
       `--add-bg:${a(p.ok, 15)}`, `--del-bg:${a(p.err, 15)}`, `--term-sel:${a(p.acc, 28)}`, `--shadow:0 1px 2px rgba(0,0,0,${k[0]}), 0 4px 16px rgba(0,0,0,${k[1]})`, `--shadow-lg:0 10px 40px rgba(0,0,0,${k[2]})`);
@@ -43,5 +43,5 @@
   }
   // theme do mod đặt (settings.modThemes): cảnh nằm trong thư mục dữ liệu của app
   function addMod(t) { if (t && t.id && /^[0-9a-f]{120}$/.test(t.c || '')) all.set(t.id, { kind: t.svg ? 'scene' : 'color', id: t.id, name: t.name, by: t.by, fam: 'mod', cat: ['mod'], dark: t.dark, c: t.c, op: .5, blur: 12, mod: 1, src: t.svg ? 'file:///' + encodeURI(t.svg.replace(/\\/g, '/')).replace(/#/g, '%23').replace(/\?/g, '%3F') : '', at: t.at }); }
-  window.CGTheme = { addMod, tuneLive, tuneFrom, all, get, pal, use, ansi, fam: D.fam };
+  window.CGTheme = { css, addMod, tuneLive, tuneFrom, all, get, pal, use, ansi, fam: D.fam };
 })();

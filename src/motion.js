@@ -345,17 +345,22 @@
   }
   if (sc) sc.addEventListener('scroll', () => { if (!scT) scT = setTimeout(measure, 120); }, { passive: true });
 
+  // kiểu giao diện có diễn hoạt riêng thì dùng của kiểu
+  const fx = (n, ...a) => !!(CG.skinFx && CG.skinFx.run(n, ...a));
   function permIn(el) {
+    if (fx('the', el)) return;
     A(el, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], 300);
     A(el, [{ boxShadow: '0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent)' }, { boxShadow: '0 0 0 5px color-mix(in srgb, var(--accent) 35%, transparent)' }, { boxShadow: '0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent)' }], 900, { delay: 250 });
   }
   // thẻ xin quyền đã trả lời: thu thành một dòng — mờ / trượt nhẹ (không đo chiều cao để tránh forced layout)
   function permDone(el) {
+    if (fx('duyet', el)) return;
     A(el, [{ opacity: 0.4, transform: 'scaleY(.92)', transformOrigin: 'top' }, { opacity: 1, transform: 'none', transformOrigin: 'top' }], 240);
     const ic = el.querySelector('.perm-title .ic');
     if (ic) A(ic, [{ transform: 'scale(.3)' }, { transform: 'none' }], 380, { easing: SPRING, delay: 120, fill: 'backwards' });
   }
   function shake(el) {
+    if (fx('loi', el)) return;
     A(el, [{ transform: 'none' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(2px)' }, { transform: 'none' }], 400, { easing: 'ease-out' });
     A(el, [{ boxShadow: '0 0 0 3px color-mix(in srgb, var(--err) 45%, transparent)' }, { boxShadow: '0 0 0 0 transparent' }], 700);
   }
@@ -391,7 +396,7 @@
       if (!live || b.classList.contains('msg-user') || b.querySelector(':scope > .msg-user')) continue;
       if (b.classList.contains('perm') && !b.classList.contains('done')) permIn(b);
       else if (b.classList.contains('errbox')) { A(b, [{ opacity: 0 }, { opacity: 1 }], 160); shake(b); }
-      else if (!b.classList.contains('msg-actions')) A(b, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 220);
+      else if (!b.classList.contains('msg-actions') && !fx('hien', b)) A(b, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 220);
     }
     if (fresh && sc && dist > 120) { unseen += fresh; paintChip(); }
   }, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });

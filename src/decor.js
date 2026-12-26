@@ -92,6 +92,11 @@
     window.addEventListener('focus', kick);
   }
   function applyBg() {
+    veBg();
+    // kiểu giao diện tự lo phần khung và chữ: bỏ các lớp làm dịu dành cho giao diện nguyên bản (chữ nằm thẳng trên ảnh)
+    if (CG.skin && CG.skin.on()) { document.body.classList.remove('has-bg', 'has-scene', 'bg-glass', 'bg-calm'); CG.skin.viTri(); }
+  }
+  function veBg() {
     const c = cfg();
     const T = CG.themes, sc = T ? T.scene() : null;
     const b = !(T && T.hidesWall()) && c.bg && c.bg.path ? { ...BG_DEFAULT, ...c.bg } : null;

@@ -295,6 +295,7 @@
       const c = D.cfg(true);
       const sv = (patch) => D.save(patch).then(() => render());
       const b = c.bg ? { ...D.BG_DEFAULT, ...c.bg } : null;
+      if (CG.skin) el.append(...CG.skin.settings({ group, row, render }));
       // --- Ảnh nền
       const thumb = h('div', { class: 'bg-thumb' }, b ? null : 'Chưa có ảnh nền');
       if (b) {
