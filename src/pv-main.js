@@ -174,6 +174,7 @@ module.exports = ({ BrowserWindow, app, send, settings, previewUrl, dirsOf, ownP
   const PS = new Map(); // khoá session → trang
   const HALT = new Set(); // session bị người dùng bấm Dừng
   const watch = new Set();
+  const CUOI = new Map(); // khoá session → { jpg, t, st }: hình cuối, giữ cả sau khi trang đóng để mở lại tab vẫn có cái mà xem
   const opts = () => ({ hosts: settings().previewCtlHosts || [], ports: ownPorts() });
   const bad = (u) => checkUrl(u, opts());
   const ours = (wc) => { for (const P of PS.values()) if (!P.win.isDestroyed() && P.win.webContents === wc) return P; return null; };
@@ -201,6 +202,18 @@ module.exports = ({ BrowserWindow, app, send, settings, previewUrl, dirsOf, ownP
   }
   const push = (P, type, o = {}) => send('pv:ev', { key: P.key, type, ...o });
   const st = (P) => ({ url: P.win.isDestroyed() ? '' : P.win.webContents.getURL(), title: P.win.isDestroyed() ? '' : P.win.webContents.getTitle(), vw: P.vw, vh: P.vh, halted: HALT.has(P.key), log: P.log.slice(-40) });
+  const giu = (P, jpg) => { P.hinh = Date.now(); CUOI.delete(P.key); CUOI.set(P.key, { jpg, t: P.hinh, st: st(P) }); while (CUOI.size > 8) CUOI.delete(CUOI.keys().next().value); };
+  // trạng thái gửi cho tab: kèm hình gần nhất; trang đã đóng thì trả hình cuối + dong
+  function xem(key) { const P = PS.get(key), c = CUOI.get(key), song = P && !P.win.isDestroyed(); return song || c ? { ...(song ? st(P) : { ...c.st, dong: true }), ...(c ? { jpg: c.jpg, t: c.t } : {}) } : null; }
+  // Lấy cho được một hình mới. Trang đứng yên thì trình duyệt ẩn không tự vẽ lại, nên đợi một chút không thấy hình thì chụp thẳng.
+  async function layHinh(P) {
+    if (P.win.isDestroyed() || P.dead) return;
+    if (watch.has(P.key)) { P.wc.invalidate(); await sleep(300); if (P.win.isDestroyed()) return; }
+    // khung vẽ vừa tới có thể vẫn là hình trước thao tác nên luôn chụp thêm một lần, trừ khi trang vẽ tiếp trong lúc chụp
+    const t1 = Date.now();
+    const r = await cdp(P, 'Page.captureScreenshot', { format: 'jpeg', quality: 62 }, 6000).catch(() => null);
+    if (!r || P.win.isDestroyed() || P.hinh > t1) return; const jpg = Buffer.from(r.data, 'base64'); giu(P, jpg); if (watch.has(P.key)) push(P, 'frame', { jpg });
+  }
   // người dùng đọc nhật ký: tên loại phần tử bằng tiếng Việt
   const VI = { button: 'nút', link: 'liên kết', textbox: 'ô', searchbox: 'ô tìm', combobox: 'ô chọn', checkbox: 'ô đánh dấu', radio: 'lựa chọn', switch: 'công tắc', slider: 'thanh kéo', spinbutton: 'ô số', tab: 'tab', menuitem: 'mục', option: 'mục', heading: 'tiêu đề', listitem: 'dòng', row: 'dòng', img: 'ảnh', clickable: 'chỗ' };
   const act = (P, text, at) => { text = text.replace(/(^| )([a-z]+) "([^"]*)"/g, (m, a, r, n) => (VI[r] ? `${a}${VI[r]} “${n}”` : m)); P.log.push({ t: Date.now(), text }); if (P.log.length > 200) P.log.splice(0, 100); push(P, 'act', { ...st(P), text, at }); };
@@ -214,7 +227,7 @@ module.exports = ({ BrowserWindow, app, send, settings, previewUrl, dirsOf, ownP
     wire(wc.session);
     wc.setAudioMuted(true);
     wc.setFrameRate(watch.has(key) ? 10 : 1);
-    wc.on('paint', (_e, _r, img) => { if (!watch.has(key) || !img || img.isEmpty()) return; push(P, 'frame', { jpg: img.toJPEG(62) }); });
+    wc.on('paint', (_e, _r, img) => { if (!watch.has(key) || !img || img.isEmpty() || wc.getURL() === 'about:blank') return; const jpg = img.toJPEG(62); giu(P, jpg); push(P, 'frame', { jpg }); });
     const guard = (e, u) => { const url = u || e.url, why = bad(url); if (why && url !== 'about:blank') { e.preventDefault(); P.notes.push(`Navigation to ${cut(url, 160)} was blocked: ${why}`); } else if (asStatic(url) !== url) { e.preventDefault(); setTimeout(() => { if (!win.isDestroyed()) wc.loadURL(asStatic(url)).catch(() => {}); }, 0); } };
     wc.on('will-navigate', guard); wc.on('will-redirect', (e, u, _i, main) => { if (e.isMainFrame !== undefined ? e.isMainFrame : main) guard(e, u); });
     wc.setWindowOpenHandler(({ url }) => { const why = bad(url); if (why) P.notes.push(`New window ${cut(url, 160)} was blocked: ${why}`); else { P.notes.push(`The page opened a new window; it was loaded in the same page: ${cut(url, 160)}`); setTimeout(() => { if (!win.isDestroyed()) wc.loadURL(asStatic(url)).catch(() => {}); }, 0); } return { action: 'deny' }; });
@@ -427,7 +440,7 @@ module.exports = ({ BrowserWindow, app, send, settings, previewUrl, dirsOf, ownP
     if (a.then === 'screenshot' && !P.dead) return { content: [{ type: 'text', text: s }, await shot(P)], isError: !!fail };
     return fail ? { error: s } : s;
   }
-  function close(P) { if (!P) return; PS.delete(P.key); if (!P.win.isDestroyed()) P.win.destroy(); }
+  function close(P) { if (!P) return; const c = CUOI.get(P.key); if (c && !P.win.isDestroyed()) c.st = st(P); PS.delete(P.key); if (!P.win.isDestroyed()) P.win.destroy(); }
   // trang để không 15 phút thì đóng cho nhẹ máy
   const idle = setInterval(() => { for (const P of [...PS.values()]) if (!P.busy && Date.now() - P.used > 15 * 60e3) close(P); }, 60e3);
   if (idle.unref) idle.unref();
@@ -436,14 +449,14 @@ module.exports = ({ BrowserWindow, app, send, settings, previewUrl, dirsOf, ownP
     // mỗi session làm tuần tự: hai lời gọi cùng lúc không giẫm nhau
     call(key, name, a) {
       const prev = QS.get(key) || Promise.resolve();
-      const p = prev.then(async () => { const P0 = PS.get(key); if (P0) P0.busy++; try { return await call(key, name, a || {}); } catch (e) { const P = PS.get(key); return { error: e.message + (P && !P.win.isDestroyed() ? news(P, Date.now() - 1500) : '') }; } finally { if (P0) P0.busy--; } });
+      const p = prev.then(async () => { const P0 = PS.get(key); if (P0) P0.busy++; try { return await call(key, name, a || {}); } catch (e) { const P = PS.get(key); return { error: e.message + (P && !P.win.isDestroyed() ? news(P, Date.now() - 1500) : '') }; } finally { if (P0) P0.busy--; const P1 = PS.get(key); if (P1 && name !== 'preview_read') layHinh(P1).catch(() => {}); } });
       QS.set(key, p.catch(() => {}));
       return p;
     },
-    watch(key, on) { const P = PS.get(key); if (on) watch.add(key); else watch.delete(key); if (P && !P.win.isDestroyed()) { P.wc.setFrameRate(on ? 10 : 1); if (on) P.wc.invalidate(); return st(P); } return null; },
+    watch(key, on) { const P = PS.get(key); if (on) watch.add(key); else watch.delete(key); if (P && !P.win.isDestroyed()) { P.wc.setFrameRate(on ? 10 : 1); if (on) layHinh(P).catch(() => {}); } return on ? xem(key) : null; },
     halt(key, on) { if (on) HALT.add(key); else HALT.delete(key); const P = PS.get(key); if (P) { if (on && !P.win.isDestroyed()) P.wc.stop(); push(P, 'state', st(P)); } return true; },
-    state: (key) => { const P = PS.get(key); return P && !P.win.isDestroyed() ? st(P) : null; },
-    close: (key) => { HALT.delete(key); QS.delete(key); close(PS.get(key)); },
+    state: xem,
+    close: (key) => { HALT.delete(key); QS.delete(key); close(PS.get(key)); CUOI.delete(key); },
     closeAll: () => { for (const P of [...PS.values()]) close(P); },
   };
 };

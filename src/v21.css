@@ -50,10 +50,11 @@
 .pv-stage { flex: 1; min-height: 120px; position: relative; display: grid; place-items: center; padding: 14px; overflow: hidden; container-type: size; }
 .pv-frame { --ar: 1.6; position: relative; width: min(100cqw, 100cqh * var(--ar)); aspect-ratio: 1.6; border-radius: 10px; overflow: hidden; border: 1px solid var(--border-strong); box-shadow: 0 6px 24px rgba(0, 0, 0, .16); background: #fff; opacity: 0; transition: opacity .2s; }
 .pv-stage.ready .pv-frame { opacity: 1; }
-.pv-stage.gone .pv-frame { opacity: .45; filter: grayscale(.6); }
+.pv-stage.gone.ready .pv-frame { opacity: .8; }
+.pv-cu { position: absolute; left: 50%; bottom: 22px; translate: -50% 0; max-width: calc(100% - 32px); padding: 4px 12px; border-radius: 8px; background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--border-strong), var(--shadow); font-size: 12.5px; text-align: center; } .pv-cu:empty { display: none; }
 .pv-cv { display: block; width: 100%; height: 100%; }
 .pv-wait { position: absolute; display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; }
-.pv-stage.ready .pv-wait, .pv-stage.gone .pv-wait { display: none; }
+.pv-stage.ready .pv-wait { display: none; } .pv-wait { flex-wrap: wrap; justify-content: center; text-align: center; max-width: 42ch; padding: 0 16px; }
 .pv-dot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 45%, transparent); border: 2px solid var(--accent); opacity: 0; pointer-events: none; transition: left .18s ease-out, top .18s ease-out; }
 .pv-dot.go { animation: pv-dot 1.5s ease-out; }
 @keyframes pv-dot { 0% { opacity: 1; transform: scale(1.7); } 25% { opacity: 1; transform: scale(.8); } 70% { opacity: .85; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
