@@ -34,6 +34,7 @@
         if (a) a.onfinish = a.oncancel = done; else done();
       }
     }
+    if (CG.skinHanh && CG.skinHanh.doi()) return; // kiểu giao diện có màn chuyển cảnh riêng
     // tiêu đề: chữ mới trôi lên
     const t = $('#chat-title');
     if (t) anim(t, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260 });
@@ -55,6 +56,7 @@
     requestAnimationFrame(() => {
       const to = b.getBoundingClientRect(), from = src.getBoundingClientRect();
       if (!to.height) return;
+      if (CG.skinHanh) CG.skinHanh.gui(el);
       anim(b, [{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(.96)`, opacity: .35 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,.9,.25,1.05)' });
     });
   }
@@ -67,11 +69,13 @@
     if (el.classList.contains('open')) {
       const hh = body.scrollHeight;
       anim(body, [{ height: '0px', opacity: 0, overflow: 'hidden' }, { height: hh + 'px', opacity: 1, overflow: 'hidden' }], { duration: Math.min(320, 160 + hh / 6) });
+      if (CG.skinHanh) CG.skinHanh.the(body, true);
     } else {
       // đã ẩn bằng CSS → dựng lại tạm để thu dần
       el.classList.add('open', 'm-closing');
       const hh = body.scrollHeight;
       const a = anim(body, [{ height: hh + 'px', opacity: 1, overflow: 'hidden' }, { height: '0px', opacity: 0, overflow: 'hidden' }], { duration: Math.min(260, 140 + hh / 8) });
+      if (CG.skinHanh) CG.skinHanh.the(body, false);
       const done = () => el.classList.remove('open', 'm-closing');
       if (a) a.onfinish = a.oncancel = done; else done();
     }
@@ -79,7 +83,7 @@
 
   // ----- bảng chi tiết trượt vào, các thẻ hiện so le
   function details(opening) {
-    if (!on() || !opening) return;
+    if (!on() || !opening || (CG.skinHanh && CG.skinHanh.chay())) return;
     const d = $('#details');
     if (!d) return;
     anim(d, [{ opacity: 0, transform: 'translateX(24px)' }, { opacity: 1, transform: 'none' }], { duration: 300 });
@@ -88,7 +92,7 @@
 
   // ----- cây phiên con vừa mở: các dòng con hiện dần
   function tree(rows) {
-    if (!on()) return;
+    if (!on() || (CG.skinHanh && CG.skinHanh.nhom(rows))) return;
     rows.forEach((r, i) => anim(r, [{ opacity: 0, transform: 'translateX(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 220, delay: 28 * i, fill: 'backwards' }));
   }
 
@@ -109,6 +113,8 @@
   const A = (el, kf, d, o = {}) => { try { return el.animate(kf, { duration: d, easing: o.easing || EASE, fill: o.fill || 'none', delay: o.delay || 0, iterations: o.iterations || 1 }); } catch { return null; } };
   const $ = (s, r = document) => r.querySelector(s);
   const isEl = (n) => n && n.nodeType === 1;
+  // kiểu giao diện tự lo hành động này (skin/hanh.js) thì trả true, còn lại dùng chuyển động chung
+  const H = (n, ...a) => !!(CG.skinHanh && on() && CG.skinHanh[n](...a));
   const watch = (el, fn, opt) => { if (!el) return null; const o = new MutationObserver(fn); o.observe(el, opt); return o; };
   const hist = () => document.body.classList.contains('m-hist');
   const check = (sz) => (CG.svg ? CG.svg('check', sz) : '✓');
@@ -213,19 +219,22 @@
       const box = el.querySelector('.modal');
       const subs = box ? [...box.querySelectorAll(':scope > h2')] : [];
       freeze(el); if (box) freeze(box); subs.forEach(freeze);
+      const sk = H('menuRa', el, box);
       rename(el, 'modal-bg', 'm-g-bg'); if (box) rename(box, 'modal', 'm-g-modal');
       A(el, [{ opacity: 1 }, { opacity: 0 }], 180, { easing: OUT, fill: 'forwards' });
-      const a = A(box || el, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)' }], 160, { easing: OUT, fill: 'forwards' });
+      const a = A(box || el, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: sk ? 'none' : 'scale(.96)' }], sk ? 90 : 160, { easing: OUT, fill: 'forwards' });
       setTimeout(() => el.remove(), 200);
       return a;
     }
     freeze(el);
+    const sk = H('menuRa', el);
     rename(el, 'popover', 'm-g-pop'); rename(el, 'menu', 'm-g-menu');
-    A(el, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-3px) scale(.98)' }], 110, { easing: OUT, fill: 'forwards' });
+    A(el, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: sk ? 'none' : 'translateY(-3px) scale(.98)' }], sk ? 70 : 110, { easing: OUT, fill: 'forwards' });
     setTimeout(() => el.remove(), 130);
   }
   // menu vừa mở: các mục hiện so le
   function menuIn(el) {
+    if (H('chay')) return;
     const items = [...el.querySelectorAll(':scope > .menu-item, :scope > .menu-header, :scope > .menu-sep')].slice(0, 16);
     items.forEach((it, i) => A(it, [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], 150, { delay: 12 * i, fill: 'backwards' }));
   }
@@ -263,6 +272,7 @@
   function sessDone(row) {
     const st = row.querySelector(':scope > .st');
     if (!st) return;
+    H('diem', st, { z: .8 });
     const m = document.createElement('span');
     m.className = 'm-done';
     m.innerHTML = check(11) + '<i></i>';
@@ -280,21 +290,26 @@
     skip: () => { const q = $('#session-search'); return !!(q && q.value.trim()); },
     change(el, a, b) {
       if (!a || !b || el.classList.contains('grp-head')) return;
-      if (a.title && b.title && a.title !== b.title) { const t = el.querySelector('.s-title'); if (t) A(t, [{ opacity: 0, transform: 'translateY(9px)' }, { opacity: 1, transform: 'none' }], 300); }
+      if (a.title && b.title && a.title !== b.title) { const t = el.querySelector('.s-title'); if (t && !H('vao', t)) A(t, [{ opacity: 0, transform: 'translateY(9px)' }, { opacity: 1, transform: 'none' }], 300); }
       if (/\b(run|wait)\b/.test(a.st) && !/\b(run|wait)\b/.test(b.st)) sessDone(el);
       for (const c of BADGES) if (b.b.includes(c) && !a.b.includes(c)) { const x = el.querySelector(':scope > .' + c); if (x) A(x, [{ transform: 'scale(0)' }, { transform: 'scale(1)' }], 350, { easing: SPRING }); }
     },
-    enter(el) { if (!el.classList.contains('grp-head')) { el.classList.add('m-new'); setTimeout(() => el.classList.remove('m-new'), 1100); } },
+    enter(el) { if (!el.classList.contains('grp-head') && !H('dong', el)) { el.classList.add('m-new'); setTimeout(() => el.classList.remove('m-new'), 1100); } },
     // nhóm vừa mở ra → các dòng của nhóm hiện so le (nhóm khác đã trượt xuống nhờ FLIP)
     bulkEnter(els, prev) {
       for (const head of document.querySelectorAll('#session-list .grp-head:not(.collapsed)')) {
         const p = prev.get(sessKey(head));
         if (!p || !p.info || !p.info.col) continue;
-        let n = head.nextElementSibling, i = 0;
+        let n = head.nextElementSibling, i = 0; const ds = [];
+        for (let x = n; x && !x.classList.contains('grp-head'); x = x.nextElementSibling) ds.push(x);
+        if (H('nhom', ds)) continue;
         while (n && !n.classList.contains('grp-head') && i < 14) { A(n, [{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }], 200, { delay: 30 * i, fill: 'backwards' }); n = n.nextElementSibling; i++; }
       }
     },
-    leave(el, p) { if (!el.classList.contains('grp-head')) ghostAt($('#session-list'), el, p, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-40px)' }], 240); },
+    leave(el, p) {
+      if (el.classList.contains('grp-head')) return; const sk = H('chay');
+      ghostAt($('#session-list'), el, p, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: sk ? 'none' : 'translateX(-40px)' }], sk ? 100 : 240); if (sk) H('dongRa', el);
+    },
   });
   if (SB) watch($('#session-list'), SB.scan, { childList: true, subtree: true });
 
@@ -354,12 +369,14 @@
   }
   // thẻ xin quyền đã trả lời: thu thành một dòng — mờ / trượt nhẹ (không đo chiều cao để tránh forced layout)
   function permDone(el) {
+    H('bao', el, !el.querySelector('.perm-title .t-err'));
     if (fx('duyet', el)) return;
     A(el, [{ opacity: 0.4, transform: 'scaleY(.92)', transformOrigin: 'top' }, { opacity: 1, transform: 'none', transformOrigin: 'top' }], 240);
     const ic = el.querySelector('.perm-title .ic');
     if (ic) A(ic, [{ transform: 'scale(.3)' }, { transform: 'none' }], 380, { easing: SPRING, delay: 120, fill: 'backwards' });
   }
   function shake(el) {
+    H('bao', el, false);
     if (fx('loi', el)) return;
     A(el, [{ transform: 'none' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(2px)' }, { transform: 'none' }], 400, { easing: 'ease-out' });
     A(el, [{ boxShadow: '0 0 0 3px color-mix(in srgb, var(--err) 45%, transparent)' }, { boxShadow: '0 0 0 0 transparent' }], 700);
@@ -439,7 +456,7 @@
       seen.set(key, st);
       if (st === 'completed' && was && was !== 'completed' && on()) {
         const box = li.querySelector('.box');
-        if (box) { A(box, [{ transform: 'scale(.3)' }, { transform: 'none' }], 380, { easing: SPRING }); drawTick(box); }
+        if (box) { H('diem', box, { z: .8 }); A(box, [{ transform: 'scale(.3)' }, { transform: 'none' }], 380, { easing: SPRING }); drawTick(box); }
         li.classList.add('m-strk'); setTimeout(() => li.classList.remove('m-strk'), 700);
       }
     }
@@ -465,12 +482,14 @@
 
   // nút Gửi ↔ Dừng: biểu tượng xoay vào; vòng chạy quanh nút khi đang làm là CSS (.send.stop::after)
   const send = $('#btn-send');
-  let wasStop = send ? send.classList.contains('stop') : false;
+  let wasStop = send ? send.classList.contains('stop') : false, sendConv = null;
   watch(send, () => {
     const st = send.classList.contains('stop');
     if (st === wasStop) return;
     wasStop = st;
     const s = send.querySelector('svg');
+    if (CG.S.active === sendConv) H('diem', send, { z: 1.3 }); // đổi session thì nút cũng đổi, không tính
+    sendConv = CG.S.active;
     if (s && on()) A(s, [{ transform: `rotate(${st ? 90 : -90}deg) scale(.3)`, opacity: 0 }, { transform: 'none', opacity: 1 }], 240, { easing: SPRING });
   }, { attributes: true, attributeFilter: ['class'] });
 
@@ -484,23 +503,25 @@
       if (v === last) return;
       const had = last;
       last = v;
-      if (had && on()) A(el, [{ opacity: 0, transform: 'translateY(7px)' }, { opacity: 1, transform: 'none' }], 220);
+      if (had && on() && !H('vao', el)) A(el, [{ opacity: 0, transform: 'translateY(7px)' }, { opacity: 1, transform: 'none' }], 220);
     }, { childList: true, characterData: true, subtree: true });
   }
 
   // tệp đính kèm: chip mới phóng vào, chip bị bỏ co lại (bóng ma tại chỗ cũ, các chip khác tự dồn)
   const atts = $('#attachments');
   const attKey = (el) => el.title || (el.querySelector('img') || {}).src || el.textContent;
-  let attPrev = [];
+  let attPrev = [], attO = null; // attO: ô của chip cuối cùng, để tan đúng chỗ khi cả hàng chip bị ẩn
   watch(atts, (recs) => {
     if (recs.every((r) => [...r.addedNodes, ...r.removedNodes].every((n) => isEl(n) && n.classList.contains('m-ghost')))) return;
     const cur = [...atts.children].filter((c) => !c.classList.contains('m-ghost'));
     const keys = cur.map(attKey);
     const prev = attPrev;
     attPrev = keys;
+    if (keys.length === 1) { const c = cur[0], do1 = () => { if (!c.isConnected) return; const r = c.getBoundingClientRect(); attO = { x: r.left, y: r.top, w: r.width, h: r.height }; }; do1(); requestAnimationFrame(do1); }
+    else if (!keys.length && prev.length === 1 && attO) { H('tan', attO, null); attO = null; }
     if (!on() || !prev.length && keys.length > 2) return;
     const fresh = cur.filter((c, i) => !prev.includes(keys[i]));
-    if (fresh.length <= 3) fresh.forEach((c, i) => A(c, [{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'none' }], 260, { easing: SPRING, delay: 60 * i, fill: 'backwards' }));
+    if (fresh.length <= 3 && !fresh.map((c) => H('vao', c, 420)).some(Boolean)) fresh.forEach((c, i) => A(c, [{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'none' }], 260, { easing: SPRING, delay: 60 * i, fill: 'backwards' }));
     const goneKeys = prev.filter((k) => !keys.includes(k));
     if (goneKeys.length !== 1 || keys.length === 0) return;
     for (const r of recs) for (const n of r.removedNodes) {
@@ -510,6 +531,7 @@
       n.style.pointerEvents = 'none';
       atts.insertBefore(n, cur[idx] || null);
       const w = n.offsetWidth;
+      H('ra', n);
       const a = A(n, [{ opacity: 1, transform: 'none', maxWidth: w + 'px', marginRight: '0px' }, { opacity: 0, transform: 'scale(.6)', maxWidth: '0px', marginRight: '-8px' }], 180, { easing: OUT, fill: 'forwards' });
       const done = () => n.remove();
       if (a) { a.onfinish = a.oncancel = done; setTimeout(done, 330); } else done();
@@ -536,8 +558,9 @@
   watch(ac, (recs) => {
     if (recs.every(mine)) return;
     const open = !ac.classList.contains('hidden');
-    if (open && !acOpen && on()) [...ac.querySelectorAll(':scope > .menu-item')].slice(0, 12).forEach((it, i) => A(it, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 180, { delay: 18 * i, fill: 'backwards' }));
-    if (open && !acOpen && on()) A(ac, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 180);
+    const sk = open && !acOpen && H('vao', ac, 280);
+    if (open && !acOpen && on() && !sk) [...ac.querySelectorAll(':scope > .menu-item')].slice(0, 12).forEach((it, i) => A(it, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 180, { delay: 18 * i, fill: 'backwards' }));
+    if (open && !acOpen && on() && !sk) A(ac, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 180);
     const onlySel = recs.every((r) => r.type === 'attributes' && r.target !== ac);
     acOpen = open;
     if (open) paintAcPill(onlySel); else if (acPill) { acPill.remove(); acPill = null; }
@@ -563,7 +586,7 @@
   const tabs = $('#vw-tablist');
   const TB = tabs && flipList(tabs, {
     sel: '.vw-tab', key: (el) => el.title || null, maxChange: 8, dur: 200,
-    enter(el) { A(el, [{ maxWidth: '0px', opacity: 0, paddingLeft: '0px', paddingRight: '0px' }, { maxWidth: '200px', opacity: 1 }], 180); },
+    enter(el) { A(el, [{ maxWidth: '0px', opacity: 0, paddingLeft: '0px', paddingRight: '0px' }, { maxWidth: '200px', opacity: 1 }], 180); H('gian', el, 340); },
   });
   if (TB) watch(tabs, TB.scan, { childList: true });
 
@@ -580,7 +603,7 @@
     return closing || el.classList.contains('hidden');
   }
   function paneIn(el) {
-    if (!el || el.classList.contains('hidden') || !on()) return;
+    if (!el || el.classList.contains('hidden') || !on() || H('khungVao')) return;
     const d = sideOf(el);
     A(el, [{ transform: `translateX(${d * 36}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], 260);
   }
@@ -589,6 +612,7 @@
     if (CG.layout && CG.layout.on()) return hide();
     if (el._mOut) return;
     if (el.classList.contains('hidden') || !on() || !el.offsetWidth) return hide();
+    if (H('khungRa', el, hide)) return;
     const par = el.parentElement, pr = par.getBoundingClientRect(), r = el.getBoundingClientRect(), d = sideOf(el);
     const prev = el.getAttribute('style');
     if (getComputedStyle(par).position === 'static') par.style.position = 'relative';
@@ -620,7 +644,7 @@
     if (hero === wasHero) return;
     wasHero = hero;
     if (hero) {
-      if (on()) {
+      if (on() && !H('chinh')) {
         const parts = [$('#welcome .welcome-logo') || $('#welcome svg'), $('#welcome-title'), comp, ...(($('#hero-below') && [...$('#hero-below').children]) || [])].filter(Boolean).slice(0, 10);
         parts.forEach((p, i) => A(p, [{ opacity: 0, transform: `translateY(${p === comp ? 18 : 12}px)` }, { opacity: 1, transform: 'none' }], 320, { delay: 30 + 45 * i, fill: 'backwards' }));
       }

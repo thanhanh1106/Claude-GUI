@@ -7,7 +7,7 @@
   const { $, h, icon } = CG, S = () => CG.S, goc = document.documentElement;
   const DEF = { id: '', v: {}, dong: 'du', hieu: 100, lo: 30, cot: 'tu', tin: true };
   const cfg = () => { const s = (S().settings && S().settings.skin) || {}; return { ...DEF, ...s, v: { ...(s.v || {}) } }; };
-  const lite = () => !!(S().settings && S().settings.liteMode), reduced = () => !!(CG.decor && CG.decor.reduced && CG.decor.reduced());
+  const lite = () => !!(S().settings && S().settings.liteMode), reduced = () => !!(CG.decor && CG.decor.cfg().reduceMotion);
   const rgb3 = (x) => SK.hx(x).join(' '), rgb1 = (x) => SK.hx(x).map((v) => v / 255);
   let K = null, B = null, vid = ''; // kiểu, biến thể đang áp
   const on = () => !!K;
@@ -55,6 +55,7 @@
     if (doiKieu) { hieu(); trangTri(); }
     viTri(); dongHo(); if (CG.vua) CG.vua.lai(); poke(900); if (CG.layout) CG.layout.ve(); // lề và viền mỗi kiểu một khác
     if (doiBien && CG.applyTheme && !o.tuTheme) CG.applyTheme(S().settings.theme);
+    dongCu = dong(); if (api0.khiDoi) api0.khiDoi();
     if (o.vao && CG.skinFx) CG.skinFx.vao(doiKieu);
   }
   function tat() {
@@ -68,6 +69,7 @@
     document.querySelectorAll('.sk-hieu, .sk-dhto').forEach((e) => e.remove());
     if (CG.app && CG.app.updateComposer) CG.app.updateComposer();
     if (CG.layout) CG.layout.ve();
+    if (api0.khiDoi) api0.khiDoi();
     if (CG.applyTheme && S().settings) CG.applyTheme(S().settings.theme);
   }
 
@@ -172,9 +174,10 @@
   // ---------- nhịp làm việc: báo cho chất liệu, biển đèn, bánh răng ----------
   const DANG = { idle: 'Đang mở', busy: 'Đang làm', wait: 'Chờ bạn', done: 'Xong rồi', error: 'Hỏng' };
   function trangThai() { const c = S().active; if (!c) return 'idle'; if (c.perms && c.perms.size) return 'wait'; if (c.busy) return 'busy'; if (c.lastEnd && Date.now() - c.lastEnd.t < 20000) return c.lastEnd.kind === 'error' ? 'error' : 'done'; return 'idle'; }
-  let ttCu = '', tuLuc = 0;
+  let ttCu = '', tuLuc = 0, dongCu = '';
   function nhip() {
-    if (!K || document.hidden) return; const t = trangThai();
+    if (!K || document.hidden) return; const t = trangThai(), dn = dong();
+    if (dn !== dongCu) { dongCu = dn; document.body.dataset.skDong = dn; if (M) M.ngung(dn === 'tat'); if (api0.khiDoi) api0.khiDoi(); } // vừa bật / tắt Giảm hiệu ứng, chế độ nhẹ
     if (M) M.u.uV += ((t === 'busy' ? .9 : t === 'wait' ? .12 : .15) - M.u.uV) * .5;
     if (t === ttCu) return; const tu = ttCu; ttCu = t; if (t === 'busy' && tu !== 'wait') tuLuc = Date.now(); document.body.dataset.skTt = t;
     const b = $('#sk-bien'); if (b) { b.className = 'sk-bien ' + t; b.querySelector('p').textContent = DANG[t]; if (tu && CG.skinFx) CG.skinFx.bien(b); }
@@ -210,7 +213,8 @@
       const bv = bienOf(k, c);
       out.push(group(k.n, null,
         row('Màu', null, h('div', { class: 'sk-mauds' }, Object.entries(k.v).map(([v, b]) => h('button', { class: 'sk-mau' + (v === bv ? ' on' : ''), onclick: (e) => pick({ v: { [k.id]: v } }, e).then(render) }, h('i', { style: { background: `linear-gradient(135deg,${b.p[1]} 0 48%,${b.a} 48%)` } }), b.n)))),
-        row('Chuyển động', reduced() ? 'Đang bật Giảm hiệu ứng nên mọi chuyển động đều tắt.' : 'Hiệu ứng lúc đổi kiểu, xin quyền, làm xong việc.', seg([['du', 'Đủ'], ['nhe', 'Nhẹ'], ['tat', 'Tắt']], c.dong, (v) => save({ dong: v }).then(() => { apply(); render(); }))),
+        row('Chuyển động', reduced() ? 'Đang bật Giảm hiệu ứng nên mọi chuyển động đều tắt.' : 'Đủ: mở, đóng, bấm, gửi tin, đổi session đều chạy theo chất của kiểu. Nhẹ: chuyển động chung, không dùng shader.', seg([['du', 'Đủ'], ['nhe', 'Nhẹ'], ['tat', 'Tắt']], c.dong, (v) => save({ dong: v }).then(() => { apply(); render(); }))),
+        c.dong === 'du' && !reduced() && window.CGChieu && CGChieu[k.id] ? h('div', { class: 'st-row stack' }, h('div', { class: 'st-text' }, h('div', { class: 'st-label', text: CGChieu[k.id].n }), h('div', { class: 'st-desc', text: CGChieu[k.id].mo + '. Chạy trong khung chat lúc Claude làm.' })), CGChieuChay.dai(k, k.v[bv])) : null,
         row('Chất liệu khung', 'Vân giấy, đá, vải, ánh đèn trên mặt khung. Kéo về 0 thì khung là màu trơn, nhẹ máy nhất.', keo('hieu', 0)),
         row('Độ trong của khung', 'Cho thấy nền phía sau nhiều hơn. Có chặn trên để chữ luôn đọc được.', keo('lo', 0)),
         row('Vị trí khung chat', 'Áp dụng khi không mở Preview, Chi tiết hay Terminal. Tự động: nền sống thì nép trái, còn lại ở giữa.', seg([['tu', 'Tự động'], ['trai', 'Trái'], ['giua', 'Giữa'], ['tran', 'Tràn']], c.cot, (v) => save({ cot: v }).then(() => { apply(); render(); }))),

@@ -58,13 +58,13 @@
     for (const id of L.PANES) { const e = K[id].el(); if (e) { e.classList.remove('lay-p', 'lay-an'); for (const v of ['x', 'y', 'w', 'h']) e.style.removeProperty('--l' + v); } }
     const t = Y.truoc || ['sess']; for (const P of A().sidePanes()) if (P.giu || (P.i && P.conv)) A().closeSide(P);
     if (CG.kanban) CG.kanban.show(false); if (CG.sched) CG.sched.close(true); for (const id of ['sess', 'prev', 'ct', 'term', 'nb']) if (mo(id) !== t.includes(id)) K[id].dat(t.includes(id));
-    Y.mo = ''; nut(); if (CG.skin) CG.skin.viTri(); dispatchEvent(new Event('resize')); luu(); if (!im) toast('Đã về layout mặc định.');
+    Y.mo = ''; nut(); if (CG.skin) CG.skin.viTri(); dispatchEvent(new Event('resize')); if (CG.skinHanh) CG.skinHanh.layout(); luu(); if (!im) toast('Đã về layout mặc định.');
   }
   // mở đúng các khung có trong danh sách, đóng khung còn lại
   function dongBo(ds) { for (const id of L.PANES) { if (id === 'chat' || id === 'mod') continue; const v = ds.includes(id); if (v !== !!(K[id].el() && mo(id))) K[id].dat(v); } }
   function apply(m, o = {}) {
     if (!m.id) { if (Y.bat) { nho(); tat(true); thongBao(m.name); } return; }
-    nho(); Y.luot++; const moiBat = !Y.bat; bat(); Y.max = null; Y.id = m.id; Y.tree = L.valid(L.clone(m.tree)); nhanKhung(); const ids = L.ids(Y.tree); dongBo(ids); ve(!moiBat); if (moiBat && CG.motion && CG.motion.on()) for (const f of Y.khung.values()) f.animate([{ opacity: 0 }, { opacity: 1 }], 260);
+    nho(); Y.luot++; const moiBat = !Y.bat; bat(); Y.max = null; Y.id = m.id; Y.tree = L.valid(L.clone(m.tree)); nhanKhung(); const ids = L.ids(Y.tree); dongBo(ids); ve(!moiBat); if (!(CG.skinHanh && CG.skinHanh.layout()) && moiBat && CG.motion && CG.motion.on()) for (const f of Y.khung.values()) f.animate([{ opacity: 0 }, { opacity: 1 }], 260);
     dienChat(ids); luu(); if (!o.im) thongBao(m.name);
   }
   const thongBao = (t) => { document.querySelectorAll('.toast.lay-bao').forEach((x) => x.remove()); toast(`Đã chuyển sang “${t}”`, 'lay-bao', { label: 'Hoàn tác', fn: undo }); };

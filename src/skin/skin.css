@@ -23,6 +23,16 @@ html[data-skin] #bg-veil { opacity: calc(var(--bg-veil, 0) * .3); }
 #sk-deco .sk-p { position: absolute; left: 0; top: 0; }
 #sk-deco .sk-p > * { position: absolute; }
 #sk-phu { position: fixed; inset: 0; z-index: 480; pointer-events: none; overflow: hidden; }
+/* chuyển cảnh bằng shader (man.js), nhịp gửi tin, dải cảnh lúc Claude làm (chieu.js) */
+#sk-man { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 9300; pointer-events: none; display: none; }
+#sk-man.on { display: block; }
+.sk-gui { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 470; pointer-events: none; }
+.sk-dai { display: block; flex: 0 0 100%; width: 100%; height: 52px; margin-bottom: 5px; }
+.indicator:has(.sk-dai) .logo { display: none; }
+.st-row .sk-dai { flex: none; margin: 4px 0 2px; }
+#sk-che { position: fixed; inset: 0; z-index: 9200; pointer-events: none; animation: sk-che 0s 2.5s forwards; }
+@keyframes sk-che { to { visibility: hidden; } }
+html.sk-du :is(.popover, .modal, .toast, .sched, .skp, .lightbox, .an, .sc-drawer) { animation: none; }
 
 /* ---------- khung nổi ---------- */
 html[data-skin] #app { padding: var(--le); gap: var(--le); }
