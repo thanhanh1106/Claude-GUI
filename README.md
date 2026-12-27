@@ -4,10 +4,16 @@ Giao diện desktop cho Claude Code, bố cục theo bản Claude Code desktop m
 
 ## Dùng
 
-- Chạy `dist\ClaudeGUI-3.0.2-portable.exe` (không cần cài). Máy chỉ cần có `claude` CLI đã đăng nhập.
+- Chạy `dist\ClaudeGUI-3.0.3-portable.exe` (không cần cài). Máy chỉ cần có `claude` CLI đã đăng nhập.
 - Nếu `claude` không nằm trong PATH: Cài đặt (`Ctrl ,`) → Claude Code → "Đường dẫn Claude CLI".
 
 ## Tính năng
+
+**Mới ở 3.0.3**
+- **Khung trong, thấy nền phía sau**: app đo màu ảnh nền (cả nền sống và cảnh động) rồi tự chọn độ trong để chữ vẫn đủ tương phản. Trong Cài đặt › Giao diện & trang trí, mỗi kiểu ghi "Hợp nền" hoặc "Nên để đặc", lọc được theo nền đang dùng.
+- **11 kiểu đổi màu theo theme** đang chọn (kho theme lẫn chủ đề có sẵn, sáng lẫn tối); 8 kiểu giữ màu riêng.
+- **Thư mục máy** (`Ctrl+Shift+O`): duyệt thư mục ngay trong app, kéo tệp hoặc thư mục vào chat, terminal, Preview. Chọn nhiều, ghim thư mục, xem dạng ảnh nhỏ, tệp mới tự hiện. Chỉ đọc, không sửa hay xoá tệp nào. Hình thư mục và chuyển động riêng cho từng kiểu.
+- **Neo khung ở 8 chỗ**: bốn cạnh và bốn góc, có khung xem trước. Thêm mẫu layout "Kéo tệp".
 
 **Mới ở 3.0.2**
 - **Mỗi kiểu giao diện một chất chuyển động:** mở, đóng, đổi session, menu, hộp thoại, bấm nút, gửi tin đều có hiệu ứng riêng (shader WebGL), thêm 19 cảnh chạy lúc Claude đang làm. Chỉnh Đủ / Nhẹ / Tắt trong Cài đặt › Giao diện & trang trí.

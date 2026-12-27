@@ -846,6 +846,12 @@
   // Có gì mới + hướng dẫn (8 bước, robot dẫn đường)
   // =====================================================================
   const NEWS = {
+    '3.0.3': [
+      ['image', 'Khung trong, nhìn thấy nền phía sau', 'App đo đúng ảnh nền bạn đang dùng rồi tự chọn độ trong: nền lộ hai bên, cột chữ vẫn đủ rõ. Mỗi kiểu có nhãn "Hợp nền" hoặc "Nên để đặc". Muốn tự chỉnh thì vào Cài đặt › Giao diện & trang trí › Lộ nền.', true],
+      ['palette', 'Đổi theme là kiểu đổi màu theo', '11 kiểu như Cyberpunk, Hẻm đêm, Kính, Phốt-pho nhận màu của theme bạn chọn, kể cả theme sáng. 8 kiểu còn lại giữ màu riêng và có ghi rõ.', true],
+      ['folder', 'Thư mục máy ngay trong app', 'Ctrl+Shift+O rồi kéo tệp hoặc cả thư mục vào chat, terminal, Preview, khỏi mở File Explorer. Tệp vừa tải về hiện lên ngay. Hình thư mục và chuyển động vẽ riêng cho từng kiểu.', true],
+      ['columns', 'Neo khung ở 8 chỗ', 'Kéo tab tới bốn cạnh hoặc bốn góc, thấy trước đúng chỗ khung sẽ nằm. Có thêm mẫu layout "Kéo tệp" để Thư mục máy ở góc dưới phải.'],
+    ],
     '3.0.2': [
       ['zap', 'Mọi thao tác chạy theo chất của kiểu', 'Mở, đóng, đổi session, menu, hộp thoại, bấm nút, xoá… mỗi kiểu một hiệu ứng shader riêng: Hiệp sĩ cháy như giấy, Thuỷ mặc loang mực, Buồng lái quét ra-đa, Đồng thau mở cửa bánh răng.', true],
       ['play', 'Cảnh riêng lúc Claude đang làm', '19 cảnh: đám cưới chuột rước kiệu, cá chép mực, tô phở neon, hiệp sĩ 8-bit nhảy gạch, tàu hoả ký tự… Claude chờ bạn trả lời thì cảnh chạy chậm lại.', true],
@@ -918,7 +924,7 @@
     const st = S().settings;
     let items = NEWS[v] || (force ? NEWS['1.7.0'] : null);
     if (!items) return;
-    if (v === '3.0.2' && !force) { const cu = st.seenVersion || ''; if (cu !== '3.0.1') items = [...items, ...NEWS['3.0.1']]; if (!/^3\./.test(cu)) items = [...NEWS['3.0.0'], ...items]; } // nhảy cóc phiên bản thì gộp cả điểm mới của các bản bỏ qua
+    if (v === '3.0.3' && !force) { const cu = st.seenVersion || ''; if (cu !== '3.0.2') { items = [...items, ...NEWS['3.0.2']]; if (cu !== '3.0.1') items = [...items, ...NEWS['3.0.1']]; if (!/^3\./.test(cu)) items = [...NEWS['3.0.0'], ...items]; } } // nhảy cóc phiên bản thì gộp cả điểm mới của các bản bỏ qua
     if (!force && st.seenVersion === v) return;
     api.setSettings({ seenVersion: v }).then((s) => { S().settings = s; });
     const bot = h('div', { class: 'wn-bot' });
@@ -928,10 +934,10 @@
     let m = null;
     const close = () => m && m.close();
     m = modal(null, body, [
-      v === '3.0.2' ? h('button', { class: 'btn', text: 'Chỉnh chuyển động', onclick: () => { close(); CG.openSettings('look'); } }) : h('button', { class: 'btn', text: 'Để sau', onclick: () => { close(); renderNav(); } }),
+      v === '3.0.3' ? h('button', { class: 'btn', text: 'Mở Thư mục máy', onclick: () => { close(); if (CG.thuMuc && !(CG.layout && CG.layout.has('tm'))) CG.thuMuc.toggle(true); } }) : h('button', { class: 'btn', text: 'Để sau', onclick: () => { close(); renderNav(); } }),
       v === '3.0.0' ? h('button', { class: 'btn', text: 'Thử đổi layout', onclick: () => { close(); if (CG.layout) CG.layout.open(); } }) : null,
       v === '3.0.0' ? h('button', { class: 'btn primary', text: 'Chọn kiểu giao diện', onclick: () => { close(); CG.openSettings('look'); } })
-        : v === '3.0.2' ? h('button', { class: 'btn primary', text: 'Đã hiểu', onclick: () => { close(); renderNav(); } })
+        : v === '3.0.3' ? h('button', { class: 'btn primary', text: 'Đã hiểu', onclick: () => { close(); renderNav(); } })
         : v === '2.1.0' || v === '2.3.0' || v === '2.3.1' ? h('button', { class: 'btn primary', text: v === '2.1.0' ? 'Kết nối điện thoại' : 'Mở trang Điện thoại', onclick: () => { close(); CG.openSettings('phone'); } })
         : h('button', { class: 'btn primary', text: 'Xem hướng dẫn Autopilot (1 phút)', onclick: () => { close(); openPage(); setTimeout(tour, 250); } }),
     ].filter(Boolean), { cls: 'wn-modal' });
