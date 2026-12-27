@@ -4,15 +4,17 @@
 window.CGShade = (() => {
   const N = 8; // số khung tối đa (bố cục tự xếp có thể có nhiều khung)
   const DAU = `#version 300 es
-precision highp float;out vec4 o;uniform vec2 uR,uM,uX;uniform float uT,uK,uV,uB,uD,uCs,uBo,uCat,uAl,uTren;uniform vec4 uP[${N}];uniform vec3 uMa[${N}];uniform float uO[${N}];uniform int uSo;uniform vec3 uN,uS,uG;
+precision highp float;out vec4 o;uniform vec2 uR,uM,uX;uniform float uT,uK,uV,uB,uD,uCs,uBo,uCat,uAl,uTren;uniform vec4 uP[${N}];uniform vec3 uMa[${N}];uniform float uO[${N}];uniform vec4 uC[${N}],uA[${N}];uniform int uSo;uniform vec3 uN,uS,uG;
 float h1(float n){return fract(sin(n*127.1)*43758.5453);}float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}vec2 h22(vec2 p){return vec2(h2(p),h2(p+37.7));}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);}
 float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*ns(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
 float hg(float x){return exp(-x*x);}float ke(vec2 p,float b,float w){vec2 q=abs(fract(p/b-.5)-.5)*b;return max(smoothstep(w,w*.3,q.x),smoothstep(w,w*.3,q.y));}
 float sd(vec2 p,vec4 r){vec2 h=r.zw*.5,c=p-r.xy-h,q=abs(c)-h+uBo;float d=length(max(q,0.))+min(max(q.x,q.y),0.)-uBo;if(uCat>0.)d=max(d,(abs(c.x+c.y)-(h.x+h.y-uCat))*.7071);return d;}
+// độ đặc theo chỗ: uC = [cột chữ trái, phải, vùng chữ khác từ, đến], uA = [chỗ trống, chỗ có chữ, dải tiêu đề, cao dải tiêu đề]; mép khung luôn giữ một nét
+float dac(vec2 p,float d,vec4 R,vec4 c,vec4 a){float k=smoothstep(c.x-90.,c.x-16.,p.x)*(1.-smoothstep(c.y+16.,c.y+90.,p.x));if(c.w>c.z)k=max(k,smoothstep(c.z-10.,c.z,p.x)*(1.-step(c.w,p.x)));float v=mix(a.x,a.y,k);if(a.w>0.)v=max(v,a.z*(1.-smoothstep(a.w,a.w+26.,R.y+R.w-p.y)));return max(v,min(1.,v+.45)*smoothstep(-2.4,-1.,d));}
 vec3 chat(vec3 m,vec2 p,vec2 l,float d,vec4 R,int i);
 void main(){vec2 p=gl_FragCoord.xy/uCs;float d=1e5;int i=0;for(int k=0;k<${N};k++){if(k>=uSo)break;float x=sd(p,uP[k]);if(x<d){d=x;i=k;}}if(d>1.){o=vec4(0.);return;}
-vec4 R=uP[i];float A=smoothstep(.5,-.5,d)*uO[i]*uAl;vec3 k=chat(uMa[i],p,uM*uR/uCs,d,R,i);if(uB<2.6){float r=length(p-uX*uR/uCs);k+=uG*exp(-pow((r-uB*620.)/60.,2.))*exp(-uB*1.7)*.35;}o=vec4(k*A,A*(1.-uTren));}
+vec4 R=uP[i];float A=smoothstep(.5,-.5,d)*uO[i]*uAl*(uTren>.5?1.:dac(p,d,R,uC[i],uA[i]));vec3 k=chat(uMa[i],p,uM*uR/uCs,d,R,i);if(uB<2.6){float r=length(p-uX*uR/uCs);k+=uG*exp(-pow((r-uB*620.)/60.,2.))*exp(-uB*1.7)*.35;}o=vec4(k*A,A*(1.-uTren));}
 `;
   const C = 'vec3 chat(vec3 m,vec2 p,vec2 l,float d,vec4 R,int i){float g=length(p-l);float I=float(i);';
   const MAT = {
@@ -39,7 +41,7 @@ return m*(1.+((soi-.62)*(.125+.12*hx)+nep*.045+(h2(floor(p*vec2(.05,.40)))-.5)*.
     // Băng từ 80: lưới phối cảnh chạy về phía người xem ở chân khung, trời loé hồng ở đường chân trời
     bang80: C + `float y=p.y-R.y,H=150.;vec3 c=m*(1.+(y/R.w-.5)*.16*uK);c+=mix(uN,uS,(p.x-R.x)/R.z)*.055*exp(-abs(y-H)/34.)*uK;if(y<H){float k=(H-y)/H;float X=(p.x-R.x-R.z*.5)/(k*64.+5.),Z=1.6/(k+.055)+uT*(.35+uV*.9);float a=smoothstep(.055/(k+.2),0.,abs(fract(X-.5)-.5)),b=smoothstep(.10*(.4+1./(k*9.+.6)),0.,abs(fract(Z-.5)-.5));c+=mix(uN,uS,(p.x-R.x)/R.z)*max(a,b)*smoothstep(0.,.30,k)*.16*uK;}c+=uN*exp(d*.5)*.22*uK+uS*.04*hg(g/280.)*uK;return c;}`,
     // Phốt-pho: dòng quét, thanh cuộn chậm, mép ống tối
-    crt: C + `float f=.985+.015*sin(uT*31.);vec3 c=m*f*(1.-(.5+.5*sin(p.y*2.094))*.30*uK);float y=fract((p.y-R.y)/R.w+uT*.06);c+=uN*.026*pow(y,5.)*uK;c+=uN*.030*hg(g/260.)*uK;c+=uN*.014*(h2(floor(p*.5)+floor(uT*20.))-.5)*uK;c*=1.-.42*exp(d*.024)*uK;c+=uN*smoothstep(-2.,-.8,d)*.20*uK;return c;}`,
+    crt: C + `float f=.985+.015*sin(uT*31.),q=mix(1.,.2,smoothstep(.35,.6,dot(m,vec3(.3,.59,.11))));vec3 c=m*f*(1.-(.5+.5*sin(p.y*2.094))*.30*q*uK);float y=fract((p.y-R.y)/R.w+uT*.06);c+=uN*.026*pow(y,5.)*uK;c+=uN*.030*hg(g/260.)*uK;c+=uN*.014*(h2(floor(p*.5)+floor(uT*20.))-.5)*uK;c*=1.-.42*q*exp(d*.024)*uK;c+=uN*smoothstep(-2.,-.8,d)*.20*q*uK;return c;}`,
     // Buồng lái: vòng ngắm, tia quét ra-đa, lưới toạ độ, đường ngắm theo chuột
     lai: C + `vec3 c=m*(1.+(p.y-R.y)/R.w*.10*uK);c=mix(c,uN,ke(p-R.xy,30.,.9)*.045*uK);vec2 q=vec2(R.x+R.z*.5,R.y+R.w*.06);float r=length(p-q);c=mix(c,uN,smoothstep(1.3,.3,abs(mod(r,130.)-65.))*.085*uK);float an=atan(p.y-q.y,p.x-q.x)/6.2832;float s=fract(an+uT*(.03+.09*uV));c+=uN*.075*pow(s,9.)*smoothstep(620.,0.,r)*uK;if(abs(p.x-l.x)<.5||abs(p.y-l.y)<.5)c=mix(c,uN,.11*uK);c+=uN*smoothstep(-1.8,-.7,d)*(.22+.4*hg(g/280.))*uK;return c;}`,
     // Đồng cỏ: giấy màu nước, mây trôi trên đầu khung, cỏ lay dưới chân; ban đêm là đom đóm
@@ -70,15 +72,15 @@ c+=uS*smoothstep(-1.6,-.6,d)*.30*uK+uS*smoothstep(1.1,.2,abs(d+6.))*.13*uK;retur
     g.useProgram(pr); g.bindVertexArray(g.createVertexArray());
     const loc = {}, U = (n) => (n in loc ? loc[n] : (loc[n] = g.getUniformLocation(pr, n)));
     const u = { uT: Math.random() * 40, uK: 1, uV: .15, uB: 60, uD: 0, uM: [.7, .4], uX: [.5, .5], uBo: 14, uCat: 0, uAl: 1, uTren: 0, uN: [1, 1, 1], uS: [1, 1, 1], uG: [1, 1, 1], ...o.u };
-    const P = new Float32Array(N * 4), M = new Float32Array(N * 3), O = new Float32Array(N); let so = 0;
+    const P = new Float32Array(N * 4), M = new Float32Array(N * 3), O = new Float32Array(N), C4 = new Float32Array(N * 4), A4 = new Float32Array(N * 4).fill(1); let so = 0;
     const m = { x: .7, y: .4 }; let net = 1, raf = 0, tr = 0, chet = false, dung = false, cham = 0, dong = performance.now(), hen = 0;
     const co = () => { const d = Math.min(1.25, devicePixelRatio || 1) * net; cv.width = Math.max(2, Math.round(innerWidth * d)); cv.height = Math.max(2, Math.round(innerHeight * d)); u.uCs = cv.width / Math.max(1, innerWidth); };
-    // khung: [{ x, y, w, h, m: [r, g, b], o }] theo toạ độ cửa sổ (gốc trên trái)
-    function khung(ds) { so = Math.min(N, ds.length); ds.slice(0, N).forEach((k, i) => { P.set([k.x, innerHeight - k.y - k.h, k.w, k.h], i * 4); M.set(k.m, i * 3); O[i] = k.o; }); if (dung && !chet) ve(); }
+    // khung: [{ x, y, w, h, m: [r, g, b], o, c, a }] theo toạ độ cửa sổ (gốc trên trái); c, a: xem dac() ở trên
+    function khung(ds) { so = Math.min(N, ds.length); ds.slice(0, N).forEach((k, i) => { P.set([k.x, innerHeight - k.y - k.h, k.w, k.h], i * 4); M.set(k.m, i * 3); O[i] = k.o; C4.set(k.c || [0, 0, 0, 0], i * 4); A4.set(k.a || [1, 1, 1, 0], i * 4); }); if (dung && !chet) ve(); }
     function ve() {
       u.uM[0] += (m.x - u.uM[0]) * .10; u.uM[1] += (m.y - u.uM[1]) * .10;
       g.viewport(0, 0, cv.width, cv.height); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); if (!so) return;
-      g.uniform2f(U('uR'), cv.width, cv.height); g.uniform1i(U('uSo'), so); g.uniform4fv(U('uP[0]'), P); g.uniform3fv(U('uMa[0]'), M); g.uniform1fv(U('uO[0]'), O);
+      g.uniform2f(U('uR'), cv.width, cv.height); g.uniform1i(U('uSo'), so); g.uniform4fv(U('uP[0]'), P); g.uniform3fv(U('uMa[0]'), M); g.uniform1fv(U('uO[0]'), O); g.uniform4fv(U('uC[0]'), C4); g.uniform4fv(U('uA[0]'), A4);
       for (const n in u) { const v = u[n], w = U(n); if (w) Array.isArray(v) ? g['uniform' + v.length + 'fv'](w, v) : g.uniform1f(w, v); }
       g.drawArrays(g.TRIANGLES, 0, 3);
     }

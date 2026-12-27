@@ -2,7 +2,7 @@
 // Lõi của layout tự xếp, không đụng DOM: cây chia ngang / dọc, lá là một nhóm tab. Dùng cho layout.js và test.
 // nút chia: { dir: 'row' | 'col', size: [phần trăm…], kids: [nút…] } · nhóm tab: { tabs: ['chat', 'prev'…], on: 'chat' }
 ((root, make) => { if (typeof module === 'object' && module.exports) module.exports = make(); else root.CGLayoutCore = make(); })(typeof self !== 'undefined' ? self : this, () => {
-  const PANES = ['sess', 'chat', 'chat2', 'chat3', 'chat4', 'prev', 'ct', 'term', 'nb', 'kb', 'auto', 'mod'], CHATS = ['chat', 'chat2', 'chat3', 'chat4'];
+  const PANES = ['sess', 'chat', 'chat2', 'chat3', 'chat4', 'prev', 'ct', 'term', 'nb', 'kb', 'auto', 'mod', 'tm'], CHATS = ['chat', 'chat2', 'chat3', 'chat4'];
   const GAP = 6, MINW = 190, MINH = 96, HEAD = 32;
   const g = (...tabs) => ({ tabs, on: tabs[0] }), row = (size, ...kids) => ({ dir: 'row', size, kids }), col = (size, ...kids) => ({ dir: 'col', size, kids });
   const PRESETS = [
@@ -15,6 +15,7 @@
     { id: 'bon-session', name: 'Bốn session', why: 'Trông bốn việc cùng lúc.', tree: row([50, 50], col([50, 50], g('chat'), g('chat3')), col([50, 50], g('chat2'), g('chat4'))) },
     { id: 'sieu-rong', name: 'Siêu rộng', why: 'Năm cột cho màn hình 21:9 trở lên.', tree: row([14, 25, 21, 22, 18], g('sess'), g('chat'), g('chat2'), g('prev'), col([62, 38], g('ct'), g('term'))) },
     { id: 'man-doc', name: 'Màn hình dọc', why: 'Xếp chồng cho màn hình xoay đứng.', tree: col([32, 44, 24], g('prev', 'ct'), g('chat'), g('sess', 'term')) },
+    { id: 'keo-tep', name: 'Kéo tệp', why: 'Thư mục máy ở góc dưới phải, kéo thẳng tệp vào chat.', tree: row([18, 50, 32], g('sess'), g('chat'), col([55, 45], g('prev'), g('tm', 'term'))) },
   ];
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const isChat = (id) => CHATS.includes(id), sum = (a) => a.reduce((x, y) => x + y, 0);
@@ -44,27 +45,33 @@
   const shape = (n) => { if (!n) return ''; if (n.tabs) return n.tabs.join('+'); const s = sum(n.size); return `${n.dir}(${n.kids.map((k, i) => Math.round((n.size[i] / s) * 50) + ':' + shape(k)).join(',')})`; };
   // mọi hàm dời khung sửa hộp { tree }
   function detach(o, id) { const x = groupOf(o.tree, id); if (!x) return; x.tabs = x.tabs.filter((t) => t !== id); if (x.on === id) x.on = x.tabs[0]; }
-  function beside(o, target, side, node) {
+  function beside(o, target, side, node, pct = 50) {
     const dir = side === 'left' || side === 'right' ? 'row' : 'col', after = side === 'right' || side === 'bottom', p = parentOf(o.tree, target);
-    if (p && p.dir === dir) { const i = p.kids.indexOf(target), half = p.size[i] / 2; p.size[i] = half; p.kids.splice(i + (after ? 1 : 0), 0, node); p.size.splice(i + (after ? 1 : 0), 0, half); return; }
-    const s = { dir, size: [50, 50], kids: after ? [target, node] : [node, target] }; if (p) p.kids[p.kids.indexOf(target)] = s; else o.tree = s;
+    if (p && p.dir === dir) { const i = p.kids.indexOf(target), v = (p.size[i] * pct) / 100; p.size[i] -= v; p.kids.splice(i + (after ? 1 : 0), 0, node); p.size.splice(i + (after ? 1 : 0), 0, v); return; }
+    const s = { dir, size: after ? [100 - pct, pct] : [pct, 100 - pct], kids: after ? [target, node] : [node, target] }; if (p) p.kids[p.kids.indexOf(target)] = s; else o.tree = s;
   }
   function edge(o, side, node, pct = 26) {
     const dir = side === 'left' || side === 'right' ? 'row' : 'col', after = side === 'right' || side === 'bottom', r = o.tree;
     if (!r) { o.tree = node; return; }
     if (r.dir === dir) { const v = (sum(r.size) * pct) / (100 - pct); if (after) { r.kids.push(node); r.size.push(v); } else { r.kids.unshift(node); r.size.unshift(v); } } else o.tree = { dir, size: after ? [100 - pct, pct] : [pct, 100 - pct], kids: after ? [r, node] : [node, r] };
   }
-  // thả khung id vào d = { zone: 'tab' | cạnh, grp, at, edge }
+  // góc cửa sổ (tl, tr, bl, br): tìm nhóm đang nằm ở góc đó. Nhóm chiếm hết bề ngang thì cắt một phần bên cạnh, còn lại cắt trên / dưới của cột đó
+  function corner(o, z, node) {
+    const ph = z.includes('r'), duoi = z.includes('b'); let n = o.tree, coCot = false; if (!n) { o.tree = node; return; }
+    while (!n.tabs) { if (n.dir === 'row') coCot = true; n = n.kids[(n.dir === 'row' ? ph : duoi) ? n.kids.length - 1 : 0]; }
+    coCot ? beside(o, n, duoi ? 'bottom' : 'top', node, 42) : beside(o, n, ph ? 'right' : 'left', node, 34);
+  }
+  // thả khung id vào d = { zone: 'tab' | cạnh | góc, grp, at, edge }; edge = neo vào mép cửa sổ (4 cạnh, 4 góc)
   function place(o, id, d) {
     if (d.zone === 'tab') { const same = d.grp.tabs.indexOf(id); let at = d.at == null ? d.grp.tabs.length : d.at; if (same >= 0 && same < at) at--; if (same < 0) detach(o, id); else d.grp.tabs.splice(same, 1); d.grp.tabs.splice(at, 0, id); d.grp.on = id; }
-    else { if (!d.edge && d.grp.tabs.length === 1 && d.grp.tabs[0] === id) return; detach(o, id); d.edge ? edge(o, d.zone, g(id)) : beside(o, d.grp, d.zone, g(id)); }
+    else { if (!d.edge && d.grp.tabs.length === 1 && d.grp.tabs[0] === id) return; detach(o, id); o.tree = clean(o.tree); d.edge ? (d.zone.length === 2 ? corner(o, d.zone, g(id)) : edge(o, d.zone, g(id))) : beside(o, d.grp, d.zone, g(id)); }
     o.tree = clean(o.tree) || g(id);
   }
   // khung vừa được mở mà chưa có chỗ: đặt vào chỗ hợp lý
   function add(o, id) {
-    if (groupOf(o.tree, id)) return; const n = g(id), chat = groupOf(o.tree, 'chat'), mate = { prev: ['ct', 'nb', 'mod'], ct: ['prev', 'nb', 'mod'], nb: ['ct', 'prev', 'mod'], mod: ['ct', 'nb', 'prev'] }[id], m = mate && mate.map((x) => groupOf(o.tree, x)).find(Boolean);
+    if (groupOf(o.tree, id)) return; const n = g(id), chat = groupOf(o.tree, 'chat'), mate = { prev: ['ct', 'nb', 'mod'], ct: ['prev', 'nb', 'mod'], nb: ['ct', 'prev', 'mod'], mod: ['ct', 'nb', 'prev'], tm: ['term'] }[id], m = mate && mate.map((x) => groupOf(o.tree, x)).find(Boolean);
     if (id === 'sess') edge(o, 'left', n, 21); else if (id === 'term') beside(o, chat, 'bottom', n); else if (isChat(id)) beside(o, [...CHATS].reverse().map((x) => groupOf(o.tree, x)).find(Boolean) || chat, 'right', n);
-    else if (id === 'kb' || id === 'auto') { chat.tabs.push(id); chat.on = id; } else if (m) { m.tabs.push(id); m.on = id; } else edge(o, 'right', n, 34);
+    else if (id === 'kb' || id === 'auto') { chat.tabs.push(id); chat.on = id; } else if (m) { m.tabs.push(id); m.on = id; } else if (id === 'tm') { if (o.tree.tabs) edge(o, 'right', n, 28); else corner(o, 'br', n); } else edge(o, 'right', n, 34);
     o.tree = clean(o.tree);
   }
   function mirror(n) { if (n.tabs) return n; if (n.dir === 'row') { n.kids.reverse(); n.size.reverse(); } n.kids.forEach(mirror); return n; }
@@ -92,5 +99,5 @@
     const goc = n.goc || n, cho = n.cho || n.kids.map((_, k) => k), hien = sum(cho.map((k) => goc.size[k])), tong = sum(px), out = px.slice(); out[i] = v; out[i + 1] = two - v;
     cho.forEach((k, j) => { goc.size[k] = (out[j] / tong) * hien; }); return v;
   }
-  return { PANES, CHATS, GAP, HEAD, MINW, MINH, PRESETS, g, row, col, clone, isChat, groups, ids, groupOf, parentOf, clean, open, valid, shape, detach, beside, edge, place, add, mirror, minOf, spread, measure, resize };
+  return { PANES, CHATS, GAP, HEAD, MINW, MINH, PRESETS, g, row, col, clone, isChat, groups, ids, groupOf, parentOf, clean, open, valid, shape, detach, beside, edge, corner, place, add, mirror, minOf, spread, measure, resize };
 });

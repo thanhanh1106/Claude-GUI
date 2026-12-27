@@ -4348,6 +4348,7 @@ function registerIpc() {
   ipcMain.handle('sk:usage', () => skUsage());
   ipcMain.handle('sk:draft', (_e, o) => skDraft(o || {}));
 
+  require('./src/tm-main.js')({ ipcMain, app, nativeImage, send });
   ipcMain.handle('shell:openPath', (_e, p) => shell.openPath(p));
   ipcMain.handle('shell:showItem', (_e, p) => shell.showItemInFolder(p));
   ipcMain.handle('shell:openExternal', (_e, url) => { if (/^https?:\/\//i.test(url)) return shell.openExternal(url); });

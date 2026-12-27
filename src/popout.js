@@ -13,7 +13,8 @@
   try {
     const SK = window.CGSkinList, s = (await api.getSettings()).skin || {}, k = SK && SK.by[s.id];
     if (k) {
-      const b = k.v[(s.v || {})[k.id]] || Object.values(k.v)[0], st = document.createElement('style');
+      const vc = (s.v || {})[k.id], tt = vc === 'theme' && k.th ? CGTheme.get(theme) : null; if (vc === 'theme' && k.th && !tt) throw 0; // theo theme có sẵn của app: đã đặt data-theme ở trên
+      const b = tt ? SK.tuTheme(CGTheme.pal(tt), tt.name) : k.v[vc] || Object.values(k.v)[0], st = document.createElement('style');
       st.textContent = CGTheme.css({ kind: 'color', dark: b.d ? 1 : 0, c: SK.c120(SK.pal(b)) }, 'html[data-theme="skin"]') + `html[data-theme="skin"]{--font:${k.f},"Segoe UI",sans-serif;--mono:${k.mono}}`;
       document.head.append(st); document.documentElement.dataset.theme = 'skin';
     }

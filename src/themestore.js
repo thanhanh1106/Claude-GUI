@@ -56,7 +56,7 @@
     const s = S().settings, at = dc().autoTheme, was = hidesWall();
     if (at.on) { const slot = CG.decor.autoDay() ? 'light' : 'dark', decor = { ...(s.decor || {}), autoTheme: { ...at, [slot]: id } }; S().settings = { ...s, decor }; pend = { decor }; }
     else { S().settings = { ...s, theme: id }; pend = { theme: id }; }
-    CG.applyTheme(S().settings.theme);
+    CG.applyTheme(S().settings.theme); const moi = T.get(id); if (!quiet && CG.skin && CG.skin.on() && moi && moi.kind === 'color') CG.skin.nhanTheme();
     clearTimeout(saveT); saveT = setTimeout(flush, 300); // lướt nhanh bằng phím: chỉ lưu cái cuối
     if (!quiet && dc().bg && !lite()) {
       if (hidesWall() && !was) toast(cur.hc ? 'Ảnh nền tạm tắt: theme tương phản cao cần nền trơn.' : 'Ảnh nền tạm tắt: theme này có cảnh riêng.');

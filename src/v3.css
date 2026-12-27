@@ -55,7 +55,7 @@ html[data-skin] #kb-page { background: rgb(var(--p-chinh)); border-radius: inher
 #vw-alltabs .vw-n { min-width: 16px; height: 16px; font-size: 11px; line-height: 16px; top: -4px; right: -4px; border-radius: 8px; }
 /* thanh tiêu đề: tên session luôn còn chỗ, các món khác nhường dần (vua.js) */
 #titlebar > * { flex: none; } #titlebar > .spacer { flex: 1 1 0; } #titlebar > .title-wrap { flex: 0 1 auto; min-width: min(190px, 40%); } #titlebar .tb-btn, #titlebar .tb-chip { white-space: nowrap; }
-#titlebar[data-hep~="nhanh"] .tb-branch, #titlebar[data-hep~="tm"] #tb-folder-name, #titlebar[data-hep~="so"] #changes-count, #titlebar[data-hep~="tm2"] #tb-folder { display: none; }
+#titlebar[data-hep~="nhanh"] .tb-branch, #titlebar[data-hep~="tm"] #tb-folder-name, #titlebar[data-hep~="so"] #changes-count, #titlebar[data-hep~="tm2"] #tb-folder { display: none; } #titlebar[data-hep~="kin"] { gap: 1px; padding-inline: 8px 4px !important; } #titlebar[data-hep~="kin"] > .title-wrap { min-width: 92px; }
 .split-composer.has-sugg textarea { padding-right: 42px; }
 /* khung hẹp: dòng trạng thái, hộp hết lượt, xin quyền, bảng lệnh */
 .indicator { flex-wrap: wrap; row-gap: 1px; } .indicator .ind-text { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .indicator .ind-meta { white-space: nowrap; }

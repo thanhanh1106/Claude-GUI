@@ -34,6 +34,16 @@ html[data-skin] #bg-veil { opacity: calc(var(--bg-veil, 0) * .3); }
 @keyframes sk-che { to { visibility: hidden; } }
 html.sk-du :is(.popover, .modal, .toast, .sched, .skp, .lightbox, .an, .sc-drawer) { animation: none; }
 
+/* ---------- độ trong: ảnh nền hiện qua khung (skin.js tính mức đặc theo đúng ảnh) ---------- */
+#sk-mo { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+#sk-mo i { position: absolute; left: 0; top: 0; border-radius: var(--bok); backdrop-filter: blur(var(--mob, 4px)) var(--mo2, ); }
+html[data-skin="cyber"] #sk-mo i { clip-path: polygon(0 0, calc(100% - var(--cat)) 0, 100% var(--cat), 100% 100%, var(--cat) 100%, 0 calc(100% - var(--cat))); }
+html[data-skin="kinh"] { --mo2: saturate(1.2); }
+/* viền mờ ôm chữ, màu của khung; chỗ đã có nền riêng thì bỏ */
+html.sk-trong :is(#sidebar, #main, .lay-g) { text-shadow: 0 0 2px rgb(var(--p-chinh) / .85), 0 0 7px rgb(var(--p-chinh) / .7); }
+html.sk-trong :is(#sidebar, .lay-g[data-k="sess"]) { text-shadow: 0 0 2px rgb(var(--p-ben) / .85), 0 0 7px rgb(var(--p-ben) / .7); }
+html.sk-trong :is(.btn, .send, #btn-new, .avatar, .codeblock, .diff, .pre, .md code, .perm, .tool.open, #composer, .split-composer, .nb-composer, .sched, .skp, #viewer, #term-panel, .seg button.on, .suggestion, .bubble, .sess.active, #theme-dock, .settings) { text-shadow: none; }
+
 /* ---------- khung nổi ---------- */
 html[data-skin] #app { padding: var(--le); gap: var(--le); }
 html[data-skin] #app.sb-hidden #sidebar { margin-left: calc(-288px - var(--le)); }
@@ -42,6 +52,7 @@ html[data-skin] #main { overflow: clip; box-shadow: var(--bongk); }
 html[data-skin] :is(#sidebar, #main)::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit; background-color: rgb(var(--p-ben) / var(--a)); box-shadow: var(--bongk); backdrop-filter: var(--mo); }
 html[data-skin] #main::before { background-color: rgb(var(--p-chinh) / var(--a)); box-shadow: none; }
 html[data-skin].sk-sh :is(#sidebar, #main)::before { background-color: transparent; backdrop-filter: none; }
+html[data-skin].sk-trong:not(.sk-sh) :is(#sidebar, #main)::before, html[data-skin].sk-trong:not(.sk-sh) .lay-g { background: var(--nen-k); backdrop-filter: none; }
 /* chỉ còn khung chat: thu khung lại để chừa chỗ cho nền; vị trí trái / giữa / tràn do người dùng chọn */
 body.sk-hep #main { flex: 0 1 var(--rongc); }
 body.sk-hep.sk-giua #main { margin-inline: auto; }
@@ -171,5 +182,12 @@ body.cg-lite #sk-lieu { display: none; }
 .sk-mauds { display: flex; flex-wrap: wrap; gap: 7px; }
 .sk-mau { display: inline-flex; align-items: center; gap: 7px; border: 0; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); border-radius: 999px; padding: 4px 12px 4px 5px; font-size: 12.5px; color: var(--text-2); }
 .sk-mau i { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(127, 127, 127, .5); } .sk-mau.on { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--text); font-weight: 600; }
+.sk-nh { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; margin-top: 3px; color: var(--muted); } .sk-nh::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; } .sk-nh.hop { color: var(--ok); }
+.sk-loc { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; } .sk-loc small { color: var(--muted); font-size: 12.5px; }
 .sk-keo { display: flex; align-items: center; gap: 10px; } .sk-keo output { width: 42px; text-align: right; font-size: 12.5px; color: var(--muted); }
 .sk-dh { white-space: nowrap; }
+/* kiểu vốn chỉ có bản tối mà theo một theme sáng: mặt thẻ và ô nhập nhuộm từ màu chữ thay vì đen mờ */
+html.sk-theme[data-dam="0"]:is([data-skin="cyber"], [data-skin="hem"], [data-skin="lai"], [data-skin="bang80"], [data-skin="pixel"]) { --k-the: color-mix(in srgb, var(--text) 5%, transparent); --k-o: color-mix(in srgb, var(--text) 7%, transparent); --k-nhap: color-mix(in srgb, #fff 62%, transparent); }
+html.sk-theme[data-dam="0"][data-skin="hem"] { --k-nut: color-mix(in srgb, var(--text) 8%, transparent); --k-nut-h: color-mix(in srgb, var(--text) 16%, transparent); --k-nut-b: inset 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent); --k-the-b: inset 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent); --k-chon: color-mix(in srgb, var(--text) 9%, transparent); --k-nhap-b: inset 0 0 0 1px color-mix(in srgb, var(--text) 26%, transparent); --k-bong: color-mix(in srgb, var(--text) 9%, transparent); --k-gui: var(--accent); --k-gui-c: var(--on-accent); }
+html.sk-theme[data-dam="1"][data-skin="hem"] { --ong: var(--sk-s1); --ong2: var(--sk-s2); } html.sk-theme[data-skin="hem"] .seg button.on { color: var(--on-accent); }
+html.sk-theme[data-dam="0"][data-skin="lai"] { --mo: blur(8px); } html.sk-theme[data-dam="0"][data-skin="crt"] { --sang: none; }

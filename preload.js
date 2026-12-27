@@ -215,6 +215,7 @@ contextBridge.exposeInMainWorld('api', {
   apExclude: inv('ap:exclude'),
   apSkills: inv('ap:skills'),
 
+  tmDs: inv('tm:ds'), tmLoiTat: inv('tm:loi-tat'), tmAnh: inv('tm:anh'), tmTheo: inv('tm:theo'), onTmDoi: on('tm:doi'), // Thư mục máy (tm-main.js)
   openPath: inv('shell:openPath'),
   showItem: inv('shell:showItem'),
   openExternal: inv('shell:openExternal'),

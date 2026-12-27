@@ -47,7 +47,7 @@
     new MutationObserver(() => { const v = hien(e); if (v === cu) return; cu = v; if (v) { if (mo(e)) { luu(e); requestAnimationFrame(() => luu(e)); } } else tan(cho.get(e), null); }).observe(e, { attributes: true, attributeFilter: ['class'] });
   }
   const TRANG = '#sched-page, #skills-page, #rsched-page, #kb-page, #mod-pane';
-  function timKhung() { for (const q of ['#viewer', '#details', '#nb-col', '#split-col', '#term-panel']) theo($(q)); for (const e of document.querySelectorAll(TRANG)) theo(e); }
+  function timKhung() { for (const q of ['#viewer', '#details', '#nb-col', '#tm-col', '#split-col', '#term-panel']) theo($(q)); for (const e of document.querySelectorAll(TRANG)) theo(e); }
   for (const q of ['#main', '.workspace']) { const e = $(q); if (e) new MutationObserver((rs) => { for (const r of rs) for (const n of r.addedNodes) if (laEl(n) && n.matches(TRANG) && !dang.has(n)) { theo(n); if (hien(n)) mo(n); } }).observe(e, { childList: true }); }
   timKhung();
   // thanh bên trượt ra / vào: màn che chạy theo đúng chỗ nó đang trượt
@@ -102,6 +102,8 @@
       const rg = document.createRange(); rg.selectNodeContents(b); const q = rg.getBoundingClientRect(), hep = q.width && B0.w > q.width + 60 ? { x: q.left - 10, y: q.top - 5, w: q.width + 20, h: q.height + 10 } : B0; hep.h = Math.min(hep.h, 320); CH.gui(c.k, c.b, rec(cp), hep); S.no(hep.x + hep.w / 2, hep.y + hep.h / 2); return true;
     },
     menuRa(el, hop) { return chay() ? tan(rec(hop || el), hop || el, { ms: hop ? 340 : 230 }) : false; },
+    // tệp vừa đính kèm: chiêu gửi của kiểu chạy từ hàng tệp (ô A) tới chip trong ô nhập
+    bay(A, el) { if (!chay()) return false; const c = S.cur, B = rec(el); CH.gui(c.k, c.b, A, B); mo(el, { ms: 420 }); return true; },
     khungVao: () => chay(), khungRa(el, an) { if (!chay()) return false; cho.set(el, rec(el)); an(); return true; },
     the(than, mo1) { if (!chay()) return; if (mo1) gian(than, 380, $('#scroller')); else MAN.phu({ el: than, r: rec(than), ms: 230, p: nen(than), trong: $('#scroller') }); },
     dong: (el) => mo(el, { ms: 420, trong: $('#session-list') }), dongRa: (el) => tan(rec(el), el, { ms: 380, trong: $('#session-list') }),

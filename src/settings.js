@@ -127,12 +127,13 @@
         h('b', { class: 'w70', style: { background: p.text } }), h('b', { class: 'w90', style: { background: p.text } }), h('b', { class: 'w50', style: { background: p.text } }),
         h('div', { class: 'tp-box', style: { background: p.surf } }, h('i', { style: { background: p.acc } }))));
   }
+  CG.themeTen = (id) => (THEMES.find((t) => t[0] === id) || [])[1];
   function themePicker(value) {
     const grid = h('div', { class: 'theme-grid' });
     // theme của kho: những cái đã ★ và cái đang dùng hiện luôn ở đây
     for (const [id, name, p, x] of [...(CG.themes ? CG.themes.forSettings() : []), ...THEMES]) {
       const card = h('button', { class: 'theme-card' + (id === value ? ' on' : ''), title: name }, x ? CG.themes.thumb(x) : themePreview(p), h('span', { class: 'tc-name' }, id === value ? icon('check', 13) : null, name));
-      card.onclick = async () => { if (x) CG.themes.pick(id); else { await set({ theme: id }); CG.applyTheme(id); } render(); };
+      card.onclick = async () => { if (x) CG.themes.pick(id); else { await set({ theme: id }); CG.applyTheme(id); if (CG.skin && CG.skin.on() && !/^(system|light|dark)$/.test(id)) await CG.skin.nhanTheme(); } render(); };
       grid.append(card);
     }
     return grid;
@@ -422,7 +423,7 @@
       const bgOff = b && CG.themes && CG.themes.hidesWall();
       if (bgOff) bgGroup.querySelector('.st-group-desc').prepend(h('b', { text: 'Ảnh nền đang tạm tắt vì theme hiện tại ' + (CG.themes.scene() ? 'có cảnh riêng' : 'cần nền trơn') + '; đổi sang bộ màu khác là tự bật lại. ' }));
       el.append(
-        group('Chủ đề', 'Màu cho toàn bộ ứng dụng, khối code và terminal.' + (at.on ? ' Đang bật tự đổi chủ đề theo giờ (xem bên dưới).' : ''), h('div', { class: 'pad' }, CG.themes ? h('div', { class: 'st-store' }, btn('Mở kho theme…', () => CG.themes.open(), 'primary'), h('span', { text: `${CG.themes.count.toLocaleString('vi')} theme, gồm 7 nền sống và 134 cảnh động. Bấm ☆ trong kho để theme hiện luôn ở đây.` })) : null, themePicker(s.theme || 'system'))),
+        group('Chủ đề', 'Màu cho toàn bộ ứng dụng, khối code và terminal.' + (CG.skin && CG.skin.cur ? (CG.skin.cur.k.th ? ` Kiểu ${CG.skin.cur.k.n} đổi màu theo chủ đề bạn chọn.` : ` Kiểu ${CG.skin.cur.k.n} giữ màu riêng, chủ đề chỉ đổi phần nền.`) : '') + (at.on ? ' Đang bật tự đổi chủ đề theo giờ (xem bên dưới).' : ''), h('div', { class: 'pad' }, CG.themes ? h('div', { class: 'st-store' }, btn('Mở kho theme…', () => CG.themes.open(), 'primary'), h('span', { text: `${CG.themes.count.toLocaleString('vi')} theme, gồm 7 nền sống và 134 cảnh động. Bấm ☆ trong kho để theme hiện luôn ở đây.` })) : null, themePicker(s.theme || 'system'))),
         group('Màu nhấn', 'Màu của nút, link, viền… — dùng chung với mọi chủ đề.', row('Màu', null, accentRow)),
         bgGroup,
         rotGroup,

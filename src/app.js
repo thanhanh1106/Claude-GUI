@@ -2435,7 +2435,7 @@
       const x = h('button', { class: 'x', html: svg('x', 12), title: 'Bỏ', onclick: () => { S.attachments.splice(i, 1); renderAttachments(); } });
       if (a.kind === 'image') box.append(h('div', { class: 'att', title: `${a.name || 'Ảnh'} — bấm để vẽ lên ảnh` }, h('img', { src: a.url, onclick: () => CG.annotate && CG.annotate.open(a, renderAttachments) }), CG.annotate ? h('button', { class: 'an-sua', title: 'Vẽ lên ảnh trước khi gửi', html: svg('pencil', 13), onclick: () => CG.annotate.open(a, renderAttachments) }) : null, x));
       else if (a.kind === 'ctx') box.append(h('div', { class: 'ctx-chip', title: a.text }, a.url ? h('img', { src: a.url, style: 'height:18px;max-width:40px;border-radius:3px' }) : icon('code', 13), h('span', { class: 'ellipsis', text: a.name }), x));
-      else box.append(h('div', { class: 'att file', title: a.path }, icon('file', 14), h('span', { text: a.name }), x));
+      else box.append(h('div', { class: 'att file', title: a.path }, icon(a.dir ? 'folder' : 'file', 14), h('span', { text: a.name }), x));
     });
     updateComposer();
   }
@@ -3340,7 +3340,7 @@
     ['Enter / Shift Enter', 'Gửi / xuống dòng'], ['Esc', 'Dừng Claude, từ chối yêu cầu đang chờ'], ['Shift Tab', 'Đổi chế độ quyền'],
     ['Ctrl Shift M', 'Menu chế độ quyền'], ['Ctrl Shift I', 'Chọn model'], ['Ctrl Shift E', 'Chỉnh effort'],
     ['Ctrl O', 'Đổi chế độ xem (Bình thường / Suy nghĩ / Chi tiết / Tóm tắt)'], ['Ctrl ;', 'Side question (/btw) — không chen vào session chính'], ['Ctrl Shift S', 'Chọn phần tử trên trang ở Preview để đính vào chat'], ['Ctrl Shift D', 'Bảng Thay đổi'], ['Ctrl `', 'Ẩn/hiện terminal tích hợp'], ['Ctrl \\', 'Chia đôi màn hình (mở/đóng khung phải)'], ['Tab', 'Dùng câu gợi ý trong ô nhập'], ['Ctrl P', 'Mở nhanh tệp trong Preview'], ['Ctrl Shift B', 'Ẩn/hiện Preview (mỗi session một bộ tab riêng)'],
-    ['Ctrl B', 'Ẩn/hiện sidebar'], ['Ctrl Shift K', 'Bảng Kanban / danh sách session'], ['Ctrl Shift 1', 'Đổi layout, số 1 tới 9 (1 là mặc định)'], ['Ctrl ,', 'Cài đặt'], ['Ctrl /', 'Danh sách phím tắt'], ['@', 'Nhắc tới tệp'], ['/', 'Lệnh slash'], ['F12', 'DevTools'],
+    ['Ctrl B', 'Ẩn/hiện sidebar'], ['Ctrl Shift K', 'Bảng Kanban / danh sách session'], ['Ctrl Shift O', 'Thư mục máy: kéo tệp vào chat'], ['Ctrl Shift 1', 'Đổi layout, số 1 tới 9 (1 là mặc định)'], ['Ctrl ,', 'Cài đặt'], ['Ctrl /', 'Danh sách phím tắt'], ['@', 'Nhắc tới tệp'], ['/', 'Lệnh slash'], ['F12', 'DevTools'],
   ];
   function showShortcuts() {
     modal('Phím tắt', h('div', { class: 'kbd-list' }, SHORTCUTS.map(([k, d]) => h('div', { class: 'kbd-row' }, h('span', { text: d }), h('span', {}, k.split(' / ').map((g, i) => [i ? ' / ' : '', ...g.split(' ').map((x) => h('kbd', { text: x }))]))))), [], { cls: 'wide' });
@@ -3437,6 +3437,11 @@
       if (focus) t.term.focus();
     });
     updateTermTitle();
+  }
+  // dán chữ vào terminal của session đang mở (kéo tệp từ Thư mục máy); chưa có shell thì mở rồi dán
+  function termPaste(s) {
+    if (!TERM.open) toggleTerminal(true); let n = 0;
+    const thu = () => { const t = S.active && TERM.byConv.get(S.active.key); if (t && t.alive) { t.term.focus(); t.term.paste(s); } else if (n++ < 40) setTimeout(thu, 150); else toast('Terminal chưa sẵn sàng, thử lại nhé.', true); }; thu();
   }
   function toggleTerminal(on) {
     TERM.open = on != null ? on : !TERM.open;
@@ -3711,6 +3716,7 @@
     // Tự đổi chủ đề theo giờ (Cài đặt › Giao diện) → chủ đề thực tế có thể khác chủ đề đã lưu
     if (CG.decor) theme = CG.decor.resolveTheme(theme || 'system');
     const x = CG.themes ? CG.themes.use(theme) : null; // theme của kho ("x:<id>"); null = chủ đề có sẵn
+    if (CG.skin) CG.skin.theoTheme();
     const sk = CG.skin && CG.skin.theme(); // kiểu giao diện đang bật thì màu của app theo kiểu (theme chỉ còn quyết định nền / cảnh)
     api.setNativeTheme(theme || 'system', sk || x ? { dark: !!(sk || x).dark, bg: CGTheme.pal(sk || x).bg } : null);
     CG.themeNow = theme || 'system';
@@ -3905,7 +3911,7 @@
     // vừa bật Bỏ qua quyền cho việc tự động → cho phép luôn các yêu cầu quyền đang treo của phiên tự động
     flushAutoPerms: () => { if (!autoBypassOn()) return 0; let n = 0; for (const c of S.convs.values()) if (c.managed || c.mode === 'bypassPermissions') for (const card of [...c.perms.values()]) if (card.allow && card.tool !== 'AskUserQuestion' && card.tool !== 'ExitPlanMode') { card.allow(); n++; } return n; },
     sessionItems, loadInfo, refreshSessions, renderSidebar, updateComposer, refreshDetails, applyViewMode, newSession, openSession, usageRows, fetchUsage,
-    showUsageDialog, toggleTerminal, setModel, setEffort, openSide, closeSide, sidePanes: () => PHU, addSidePane: themPhu, setSide, sideMenu, updateSide, termOpen: () => TERM.open,
+    termPaste, showUsageDialog, toggleTerminal, setModel, setEffort, openSide, closeSide, sidePanes: () => PHU, addSidePane: themPhu, setSide, sideMenu, updateSide, termOpen: () => TERM.open,
     planLimits, fmtReset, models, activate, toggleDetails,
     ctxPct: (c) => (c && c.ctx ? Math.min(1, c.ctx / ctxWindowOf(c)) : 0),
     // tạo phiên mới chạy nền (không chuyển khung chính sang) — dùng cho lịch / hàng đợi
@@ -3971,6 +3977,7 @@
     if (!dir) dir = S.home;
     if (CG.kanban) CG.kanban.start();
     if (CG.layout) CG.layout.start();
+    if (CG.thuMuc) CG.thuMuc.start();
     await newSession(dir);
     refreshSessions();
     refreshExternal();

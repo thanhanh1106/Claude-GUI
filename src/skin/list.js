@@ -107,6 +107,15 @@
   }
   const c120 = (p) => K.map((k) => p[k].slice(1)).join('');
   const by = Object.fromEntries(L.map((k) => [k.id, k]));
-  const API = { L, NHOM, by, pal, c120, mix, ratio, lum, hx };
+  // Kiểu nhận màu theme: chất nằm ở hình khối và hiệu ứng nên thay màu vẫn ra chất. Các kiểu còn lại màu chính là chất liệu (giấy, vải, sơn, đồng…) nên giữ màu riêng
+  for (const id of ['kinh', 'may', 've', 'poster', 'hem', 'cyber', 'bang80', 'crt', 'lai', 'anime', 'pixel']) by[id].th = 1;
+  // bộ màu của kiểu suy từ bảng màu một theme (đủ 20 màu như K)
+  const sac = (h) => { const [r, g, b] = hx(h).map((v) => v / 255), M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m; return d < .08 ? -1 : ((M === r ? (g - b) / d : M === g ? 2 + (b - r) / d : 4 + (r - g) / d) * 60 + 360) % 360; };
+  function tuTheme(p, n) {
+    const d = lum(p.bg) < .18 ? 1 : 0, s = sac(p.acc), xa = (c) => { const v = sac(c); if (v < 0) return -1; const x = Math.abs(v - s); return s < 0 ? 1 : Math.min(x, 360 - x); };
+    const kia = [p.cyan, p.blue, p.pro, p.warn, p.ok, p.err].reduce((a, c) => (xa(c) > xa(a) ? c : a)), chu = (c, m) => du(du(c, p.bg, m), p.side, m); // hoạ tiết thứ hai lấy màu lệch sắc nhất so với màu nhấn
+    return { n, d, theme: 1, p: [p.side, p.bg, p.side], t: [chu(p.text, 7), chu(p.text2, 5.5), chu(p.muted, 4.6)], a: p.acc, on: ratio(p.on, p.acc) >= 4.5 ? p.on : lum(p.acc) > .18 ? '#0b0c10' : '#ffffff', o: p.ok, e: p.err, w: p.warn, b: p.blue, p2: p.pro, c: p.cyan, s: [p.acc, kia], nen: G(mix(p.bg, p.acc, .28), mix(p.bg, '#000000', d ? .3 : .12)) };
+  }
+  const API = { L, NHOM, by, pal, tuTheme, c120, mix, ratio, lum, hx };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else window.CGSkinList = API;
 })();

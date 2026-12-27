@@ -26,7 +26,7 @@
   const $ = (s) => document.querySelector(s);
   gan($('.composer-bar'), ['mui', 'hoi', 'cay', 'so', 'tm', 'gia', 'che', 'tm2', 'suc', 'hai', 'dho', 'gui']);
   gan($('#vw-bar'), ['dong', 'thm', 'luu', 'rut', 'hai']);
-  gan($('#titlebar'), ['nhanh', 'tm', 'so', 'tm2']);
+  gan($('#titlebar'), ['nhanh', 'tm', 'so', 'tm2', 'kin']);
   gan($('.vw-tabs'), ['pop', 'srv', 'web', 'open']);
 
   // Khung chat không bao giờ bị các khung bên cạnh bóp mất: không đủ chỗ đứng cạnh nhau thì khung ít cần nhất nổi lên trên, có bóng, đóng lại là xong

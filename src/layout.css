@@ -7,7 +7,7 @@ html.lay #main { position: absolute; inset: 0; z-index: 2; pointer-events: none;
 html.lay :is(#main, #sidebar)::before, html.lay #main::after { display: none; }
 html.lay #main > .workspace { position: absolute; inset: 0; pointer-events: none; display: block; }
 html.lay #main > :not(.workspace), html.lay .workspace > * { pointer-events: auto; }
-html.lay :is(#split-resize, #viewer-resize, #nb-resize, #term-resize, #btn-hide-sidebar) { display: none !important; }
+html.lay :is(#split-resize, #viewer-resize, #nb-resize, #tm-resize, #term-resize, #btn-hide-sidebar) { display: none !important; }
 html.lay .lay-p:not(.cg-mini), html.lay #titlebar { position: absolute !important; left: var(--lx) !important; top: var(--ly) !important; width: var(--lw) !important; height: var(--lh) !important; min-width: 0 !important; min-height: 0 !important; max-width: none; margin: 0; border: 0 !important; }
 html.lay .lay-p.lay-an { visibility: hidden !important; pointer-events: none !important; } html.lay :is(#viewer, #kb-page, #sched-page).lay-an { display: none !important; }
 html.lay .lay-p { background-color: transparent; border-radius: 0 0 var(--lay-bo, 9px) var(--lay-bo, 9px); }
@@ -37,6 +37,13 @@ body.has-bg .lay-g { background: color-mix(in srgb, var(--bg) 84%, transparent);
 .lay-ma { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 7px; max-width: 240px; padding: 7px 12px; border-radius: 8px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg), 0 0 0 1px var(--border-strong); font-size: 13px; z-index: 2; }
 .lay-vung { position: absolute; left: var(--lx); top: var(--ly); width: var(--lw); height: var(--lh); border-radius: var(--lay-bo, 9px); background: color-mix(in srgb, var(--accent) 24%, transparent); box-shadow: inset 0 0 0 2px var(--accent); display: grid; place-items: center; transition: left .1s, top .1s, width .1s, height .1s; }
 .lay-vung > span { padding: 5px 12px; border-radius: 7px; background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; box-shadow: var(--shadow); } .lay-vung.kim { background: var(--accent); border-radius: 3px; } .lay-vung.kim > span { display: none; }
+
+/* 8 đích neo hiện khi đang kéo khung, và bảng 8 hướng trong menu */
+.lay-neo { position: absolute; width: 46px; height: 40px; display: grid; place-items: center; border-radius: 9px; background: color-mix(in srgb, var(--surface) 94%, transparent); box-shadow: 0 0 0 1px var(--border-strong), var(--shadow-lg); transition: transform .14s cubic-bezier(.3, 1.5, .5, 1), background .12s; z-index: 1; } .lay-neo.on { background: var(--accent); transform: scale(1.16); }
+.lay-nh { position: relative; width: 28px; height: 20px; border-radius: 3px; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 55%, transparent); } .lay-nh::after { content: ""; position: absolute; border-radius: 2px; background: var(--accent); } .lay-neo.on .lay-nh { box-shadow: inset 0 0 0 1.5px var(--on-accent); } .lay-neo.on .lay-nh::after { background: var(--on-accent); }
+.n-tl::after { inset: 0 50% 50% 0; } .n-tr::after { inset: 0 0 50% 50%; } .n-bl::after { inset: 50% 50% 0 0; } .n-br::after { inset: 50% 0 0 50%; } .n-left::after { inset: 0 60% 0 0; } .n-right::after { inset: 0 0 0 60%; } .n-top::after { inset: 0 0 55% 0; } .n-bottom::after { inset: 55% 0 0 0; }
+.lay-8 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; padding: 2px 8px 6px; } .lay-8 button { height: 34px; display: grid; place-items: center; border: 0; border-radius: 7px; background: var(--hover); cursor: pointer; } .lay-8 button:hover:not(:disabled), .lay-8 button:focus-visible { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); } .lay-8 button:disabled { opacity: .4; cursor: default; }
+html[data-skin] :is(.lay-neo, .lay-8 button) { border-radius: var(--r2); } html[data-skin="cyber"] .lay-neo { clip-path: var(--vatn); } html[data-skin="pixel"] :is(.lay-nh, .lay-nh::after) { border-radius: 0; }
 
 /* khung hẹp / thấp thì bớt chi tiết, tính theo cỡ khung chứ không theo cỡ cửa sổ */
 html.lay #chat-col.lay-p { container: khungchat / size; }

@@ -23,6 +23,7 @@
     nb: { ten: 'Sổ tài liệu', ic: 'book', el: () => $('#nb-col'), dat: (v) => CG.nb && CG.nb.toggle(v) },
     kb: { ten: 'Kanban', ic: 'columns', el: () => $('#kb-page'), dat: (v) => CG.kanban && CG.kanban.show(v, true) },
     auto: { ten: 'Autopilot', ic: 'clock', el: () => $('#sched-page'), dat: (v) => CG.sched && (v ? CG.sched.open() : CG.sched.close(true)) },
+    tm: { ten: 'Thư mục máy', ic: 'folder', el: () => $('#tm-col'), dat: (v) => CG.thuMuc && CG.thuMuc.show(v) },
     mod: { ten: 'Mod', ic: 'plug', el: () => $('#mod-pane'), dat: () => {} },
   };
   for (const id of ['chat2', 'chat3', 'chat4']) K[id] = { ten: 'Chat', ic: 'message', el: () => (phuCo(id) ? phuCo(id).col : null), dat: (v) => { const P = v ? phu(id) : phuCo(id); if (!P) return; if (!v) return A().closeSide(P); P.giu = true; A().updateSide(P, true); } };
@@ -50,14 +51,14 @@
   // ---------- bật / tắt / áp mẫu ----------
   let lop = null, tren = null;
   function bat() {
-    if (Y.bat) return; Y.truoc = ['sess', 'prev', 'ct', 'term', 'nb', 'chat2'].filter((x) => K[x].el() && mo(x)); Y.bat = true;
+    if (Y.bat) return; Y.truoc = ['sess', 'prev', 'ct', 'term', 'nb', 'tm', 'chat2'].filter((x) => K[x].el() && mo(x)); Y.bat = true;
     lop = h('div', { id: 'lay' }); tren = h('div', { id: 'lay-tren' }); app.prepend(lop); app.append(tren); goc.classList.add('lay'); if (CG.skin) CG.skin.viTri();
   }
   function tat(im) {
     if (!Y.bat) return; Y.luot++; Y.bat = false; Y.id = ''; Y.tree = null; Y.max = null; goc.classList.remove('lay'); lop.remove(); tren.remove(); lop = tren = null; Y.khung.clear(); Y.rects = [];
     for (const id of L.PANES) { const e = K[id].el(); if (e) { e.classList.remove('lay-p', 'lay-an'); for (const v of ['x', 'y', 'w', 'h']) e.style.removeProperty('--l' + v); } }
     const t = Y.truoc || ['sess']; for (const P of A().sidePanes()) if (P.giu || (P.i && P.conv)) A().closeSide(P);
-    if (CG.kanban) CG.kanban.show(false); if (CG.sched) CG.sched.close(true); for (const id of ['sess', 'prev', 'ct', 'term', 'nb']) if (mo(id) !== t.includes(id)) K[id].dat(t.includes(id));
+    if (CG.kanban) CG.kanban.show(false); if (CG.sched) CG.sched.close(true); for (const id of ['sess', 'prev', 'ct', 'term', 'nb', 'tm']) if (K[id].el() && mo(id) !== t.includes(id)) K[id].dat(t.includes(id));
     Y.mo = ''; nut(); if (CG.skin) CG.skin.viTri(); dispatchEvent(new Event('resize')); if (CG.skinHanh) CG.skinHanh.layout(); luu(); if (!im) toast('Đã về layout mặc định.');
   }
   // mở đúng các khung có trong danh sách, đóng khung còn lại
@@ -76,7 +77,7 @@
   }
   // xếp từ màn hình đang thấy (đang ở mặc định mà muốn tự kéo)
   function tuManHinh() {
-    const r = (id) => { const e = K[id].el(); return e && mo(id) ? e.offsetWidth : 0; }, giua = ['chat', 'chat2', 'nb', 'prev', 'ct'].filter((id) => r(id)), hang = giua.length > 1 ? L.row(giua.map(r), ...giua.map((x) => L.g(x))) : L.g('chat');
+    const r = (id) => { const e = K[id].el(); return e && mo(id) ? e.offsetWidth : 0; }, giua = ['chat', 'chat2', 'nb', 'tm', 'prev', 'ct'].filter((id) => r(id)), hang = giua.length > 1 ? L.row(giua.map(r), ...giua.map((x) => L.g(x))) : L.g('chat');
     const t = r('term'), cot = t ? L.col([main.offsetHeight - K.term.el().offsetHeight, K.term.el().offsetHeight], hang, L.g('term')) : hang; return r('sess') ? L.row([r('sess'), innerWidth - r('sess')], L.g('sess'), cot) : cot;
   }
 
@@ -85,7 +86,7 @@
   function ve(dong) {
     if (!Y.bat) return; const W = app.clientWidth, H = app.clientHeight; if (!W || !H) return;
     for (const id of L.PANES) if (!trang(id) && K[id].el() && mo(id) && !L.groupOf(Y.tree, id)) { const o = { tree: Y.tree }; L.add(o, id); Y.tree = o.tree; }
-    const le = Math.max(6, Math.min(14, parseFloat(getComputedStyle(goc).getPropertyValue('--le')) || 6)), khe = Math.max(L.GAP, Math.round(le * .75)), TB = 42, dinh = le + TB + khe, dem = parseFloat(getComputedStyle(goc).getPropertyValue('--lay-dem')) || 0; // dem: bề dày viền của kiểu (đồng thau, đường khâu…)
+    const le = Math.max(6, Math.min(14, parseFloat(getComputedStyle(goc).getPropertyValue('--le')) || 6)), khe = Y.khe = Math.max(L.GAP, Math.round(le * .75)), TB = 42, dinh = le + TB + khe, dem = parseFloat(getComputedStyle(goc).getPropertyValue('--lay-dem')) || 0; // dem: bề dày viền của kiểu (đồng thau, đường khâu…)
     const cu = new Map(); if (dong && CG.motion && CG.motion.on()) for (const r of Y.rects) cu.set(r.goc, r);
     Y.view = L.open(Y.tree, (id) => !!K[id].el() && mo(id)) || { ...L.g('chat'), goc: L.groupOf(Y.tree, 'chat') };
     let { gs, sp } = L.measure(Y.view, le, dinh, W - le * 2, H - dinh - le, khe); const mx = Y.max && gs.find((r) => r.n.goc === Y.max); if (mx) { gs = [{ n: mx.n, x: le, y: dinh, w: W - le * 2, h: H - dinh - le }]; sp = []; } else Y.max = null;
@@ -138,35 +139,48 @@
   }
 
   // ---------- kéo tab ----------
+  // 8 đích ở mép cửa sổ (4 cạnh, 4 góc) hiện ra khi đang kéo; thả lên một khung thì ghép tab hoặc đặt cạnh khung đó
+  const NEO = { tl: 'Góc trên trái', top: 'Cả cạnh trên', tr: 'Góc trên phải', left: 'Cả cạnh trái', right: 'Cả cạnh phải', bl: 'Góc dưới trái', bottom: 'Cả cạnh dưới', br: 'Góc dưới phải' }, CANH = { left: 'Đặt bên trái', right: 'Đặt bên phải', top: 'Đặt phía trên', bottom: 'Đặt phía dưới' };
+  const DW = 46, DH = 40, vungCay = () => { const a = Y.rects, x = Math.min(...a.map((r) => r.x)), y = Math.min(...a.map((r) => r.y)); return { x, y, w: Math.max(...a.map((r) => r.x + r.w)) - x, h: Math.max(...a.map((r) => r.y + r.h)) - y }; };
+  const viTriNeo = () => { const v = vungCay(), k = 7, X = [v.x + k, v.x + (v.w - DW) / 2, v.x + v.w - DW - k], T = [v.y + k, v.y + (v.h - DH) / 2, v.y + v.h - DH - k]; return { tl: [X[0], T[0]], top: [X[1], T[0]], tr: [X[2], T[0]], left: [X[0], T[1]], right: [X[2], T[1]], bl: [X[0], T[2]], bottom: [X[1], T[2]], br: [X[2], T[2]] }; };
+  // xem trước = thử đặt trên bản sao của cây rồi đo lại, nên ô sáng luôn đúng chỗ khung sẽ nằm
+  function thuDat(id, d) {
+    const o = { tree: L.clone(Y.tree) }, moc = d.grp && d.grp.tabs.find((t) => t !== id); if (d.grp && !moc) return null; L.place(o, id, { ...d, grp: moc ? L.groupOf(o.tree, moc) : null }); const g = L.groupOf(o.tree, id), v = vungCay(), khe = Y.khe || L.GAP;
+    const r = L.measure(L.open(o.tree, (x) => x === id || (!!K[x].el() && mo(x))), v.x, v.y, v.w, v.h, khe).gs.find((q) => q.n.goc === g); return r ? [r.x, r.y, r.w, r.h] : null;
+  }
   function dich(x, y, id) {
-    const W = app.clientWidth, H = app.clientHeight, a = Y.rects; if (a.length === 1 && a[0].n.tabs.length === 1) return null;
-    const T = Math.min(...a.map((r) => r.y)), LE = Math.min(...a.map((r) => r.x)), R = Math.max(...a.map((r) => r.x + r.w)), D = Math.max(...a.map((r) => r.y + r.h)), w = R - LE, HH = D - T, E = 18; if (x < -20 || y < 0 || x > W + 20 || y > H + 20) return null;
-    const canh = x < LE + E ? 'left' : x > R - E ? 'right' : y > D - E ? 'bottom' : y < T && y > T - 26 ? 'top' : ''; if (canh) return { zone: canh, edge: true, box: { left: [LE, T, w * .26, HH, 'Cả cạnh trái'], right: [R - w * .26, T, w * .26, HH, 'Cả cạnh phải'], top: [LE, T, w, HH * .26, 'Cả cạnh trên'], bottom: [LE, D - HH * .26, w, HH * .26, 'Cả cạnh dưới'] }[canh] };
+    const W = app.clientWidth, H = app.clientHeight, a = Y.rects; if ((a.length === 1 && a[0].n.tabs.length === 1) || x < -20 || y < 0 || x > W + 20 || y > H + 20) return null;
+    const v = vungCay(), N = viTriNeo(), G = 8, E = 14, z = Object.keys(N).find((k) => x > N[k][0] - G && x < N[k][0] + DW + G && y > N[k][1] - G && y < N[k][1] + DH + G) || (x < v.x + E ? 'left' : x > v.x + v.w - E ? 'right' : y > v.y + v.h - E ? 'bottom' : y < v.y && y > v.y - 26 ? 'top' : '');
+    if (z) { const d = { zone: z, edge: true }, box = thuDat(id, d); return box && { ...d, box: [...box, NEO[z]] }; }
     const r = a.find((q) => x >= q.x - 5 && x <= q.x + q.w + 5 && y >= q.y - 5 && y <= q.y + q.h + 5); if (!r) return null; const minh = r.n.tabs.length === 1 && r.n.tabs[0] === id;
     if (y < r.y + L.HEAD) { if (minh) return null; let at = 0, lx = r.x + 4; for (const t of Y.khung.get(r.goc).querySelectorAll('.lay-tab')) { const b = t.getBoundingClientRect(); if (x > b.left + b.width / 2) { at = r.goc.tabs.indexOf(t.dataset.id) + 1; lx = b.right + 1; } } return { zone: 'tab', grp: r.goc, at, box: [lx - 2, r.y + 4, 4, L.HEAD - 8, ''] }; }
-    if (minh) return null; const u = (x - r.x) / r.w, v = (y - r.y - L.HEAD) / (r.h - L.HEAD), [z, m] = Object.entries({ left: u, right: 1 - u, top: v, bottom: 1 - v }).sort((p, q) => p[1] - q[1])[0];
-    if (m > .28) return { zone: 'tab', grp: r.goc, box: [r.x, r.y, r.w, r.h, 'Ghép thành tab'] }; const w2 = r.w / 2, h2 = r.h / 2;
-    return { zone: z, grp: r.goc, box: { left: [r.x, r.y, w2, r.h, 'Đặt bên trái'], right: [r.x + w2, r.y, w2, r.h, 'Đặt bên phải'], top: [r.x, r.y, r.w, h2, 'Đặt phía trên'], bottom: [r.x, r.y + h2, r.w, h2, 'Đặt phía dưới'] }[z] };
+    if (minh) return null; const u = (x - r.x) / r.w, t = (y - r.y - L.HEAD) / (r.h - L.HEAD), [c, m] = Object.entries({ left: u, right: 1 - u, top: t, bottom: 1 - t }).sort((p, q) => p[1] - q[1])[0];
+    if (m > .28) return { zone: 'tab', grp: r.goc, box: [r.x, r.y, r.w, r.h, 'Ghép thành tab'] }; const box = thuDat(id, { zone: c, grp: r.goc }); return box && { zone: c, grp: r.goc, box: [...box, CANH[c]] };
   }
+  const hinhNeo = (z) => h('i', { class: 'lay-nh n-' + z });
   function keoTab(e, id, b) {
-    if (e.button) return; const x0 = e.clientX, y0 = e.clientY; b._keo = false; let ma = null, vung = null, cur = null;
+    if (e.button) return; const x0 = e.clientX, y0 = e.clientY; b._keo = false; let ma = null, vung = null, cur = null, neo = {}; const hanh = CG.skinHanh;
     const mv = (ev) => {
       if (!ma) {
         if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return; if (Y.khoa) { xong(); return toast('Layout đang khoá.', '', { label: 'Mở khoá', fn: () => khoa(false) }); }
-        b._keo = true; if (Y.max) { Y.max = null; ve(); } ma = h('div', { class: 'lay-ma' }, icon(K[id].ic, 13), h('span', { class: 'ellipsis', text: ten(id) })); vung = h('div', { class: 'lay-vung' }, h('span')); tren.append(vung, ma); document.body.classList.add('lay-keo');
+        b._keo = true; if (Y.max) { Y.max = null; ve(); } ma = h('div', { class: 'lay-ma' }, icon(K[id].ic, 13), h('span', { class: 'ellipsis', text: ten(id) })); vung = h('div', { class: 'lay-vung' }, h('span')); tren.append(vung, ma); for (const [k, p] of Object.entries(viTriNeo())) { neo[k] = h('div', { class: 'lay-neo', style: { left: p[0] + 'px', top: p[1] + 'px' } }, hinhNeo(k)); tren.append(neo[k]); if (hanh && hanh.chay()) hanh.mo(neo[k], { ms: 260 }); } document.body.classList.add('lay-keo');
       }
-      ma.style.transform = `translate(${ev.clientX + 12}px,${ev.clientY + 10}px)`; cur = dich(ev.clientX, ev.clientY, id); vung.style.display = cur ? '' : 'none'; if (cur) { dat(vung, ...cur.box); vung.firstChild.textContent = cur.box[4]; vung.classList.toggle('kim', !cur.box[4]); }
+      ma.style.transform = `translate(${ev.clientX + 12}px,${ev.clientY + 10}px)`; cur = dich(ev.clientX, ev.clientY, id); vung.style.display = cur ? '' : 'none'; if (cur) { dat(vung, ...cur.box); vung.firstChild.textContent = cur.box[4]; vung.classList.toggle('kim', !cur.box[4]); } for (const k in neo) neo[k].classList.toggle('on', !!cur && !!cur.edge && cur.zone === k);
     };
-    const xong = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', huy); removeEventListener('keydown', phim, true); if (ma) { ma.remove(); vung.remove(); } document.body.classList.remove('lay-keo'); setTimeout(() => { b._keo = false; }, 0); };
+    const xong = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', huy); removeEventListener('keydown', phim, true); if (ma) { ma.remove(); vung.remove(); for (const k in neo) neo[k].remove(); neo = {}; } document.body.classList.remove('lay-keo'); setTimeout(() => { b._keo = false; }, 0); };
     const up = () => { const d = cur, was = ma; xong(); if (was && d) sua((o) => L.place(o, id, d)); }, huy = () => { cur = null; xong(); }, phim = (ev) => { if (ev.key === 'Escape' && ma) { ev.preventDefault(); ev.stopPropagation(); huy(); } };
     addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', huy); addEventListener('keydown', phim, true);
   }
 
   // ---------- menu của một khung ----------
+  // bảng 8 hướng trong menu: đặt khung không cần kéo, dùng được bằng bàn phím
+  const luoiNeo = (id, off) => h('div', { class: 'lay-8' }, ['tl', 'top', 'tr', 'left', '', 'right', 'bl', 'bottom', 'br'].map((z) => (z ? h('button', { title: NEO[z], 'aria-label': NEO[z], disabled: off, onclick: () => { CG.closePopover(); sua((o) => L.place(o, id, { zone: z, edge: true })); } }, hinhNeo(z)) : h('span'))));
+  // khung b vào đúng chỗ khung a đang nằm
+  function doiKhung(a, b) { nho(); const g = L.groupOf(Y.tree, a); if (!g) return; const cu = L.groupOf(Y.tree, b); if (cu) L.detach({ tree: Y.tree }, b); g.tabs[g.tabs.indexOf(a)] = b; g.on = b; Y.tree = L.valid(Y.tree); nhanKhung(); K[a].dat(false); K[b].dat(true); ve(true); luu(); }
   function menuKhung(id, r, neo) {
     const mot = r.goc.tabs.length === 1, le1 = Y.rects.length === 1 && r.n.tabs.length === 1, off = Y.khoa;
-    const canh = (t, z) => ({ label: t, disabled: off || mot, onClick: () => sua((o) => L.place(o, id, { zone: z, grp: r.goc })) }), xa = (t, z) => ({ label: t, disabled: off || le1, onClick: () => sua((o) => L.place(o, id, { zone: z, edge: true })) });
-    CG.menu(neo, [{ header: ten(id) }, { label: Y.max ? 'Thu lại' : 'Phóng to', icon: 'maximize', kbd: 'bấm đúp', onClick: () => phongTo(r.goc) }, ...(mot ? [] : ['-', { header: 'Tách khỏi nhóm tab' }, canh('Sang trái', 'left'), canh('Sang phải', 'right'), canh('Xuống dưới', 'bottom')]), '-', { header: 'Đưa ra cạnh cửa sổ' }, xa('Cạnh trái', 'left'), xa('Cạnh phải', 'right'), xa('Cạnh trên', 'top'), xa('Cạnh dưới', 'bottom'), '-', { label: 'Đóng khung', icon: 'x', disabled: id === 'chat', onClick: () => dong(id) }]);
+    const canh = (t, z) => ({ label: t, disabled: off || mot, onClick: () => sua((o) => L.place(o, id, { zone: z, grp: r.goc })) });
+    CG.menu(neo, [{ header: ten(id) }, { label: Y.max ? 'Thu lại' : 'Phóng to', icon: 'maximize', kbd: 'bấm đúp', onClick: () => phongTo(r.goc) }, ...(mot ? [] : ['-', { header: 'Tách khỏi nhóm tab' }, canh('Sang trái', 'left'), canh('Sang phải', 'right'), canh('Xuống dưới', 'bottom')]), '-', { header: 'Đặt ở cạnh hoặc góc cửa sổ' }, { element: luoiNeo(id, off || le1) }, ...(id === 'term' && !mo('tm') ? ['-', { label: 'Đổi khung này thành Thư mục máy', icon: 'folder', disabled: off, onClick: () => doiKhung(id, 'tm') }] : id === 'tm' && !mo('term') ? ['-', { label: 'Đổi khung này thành Terminal', icon: 'terminal', disabled: off, onClick: () => doiKhung(id, 'term') }] : []), '-', { label: 'Đóng khung', icon: 'x', disabled: id === 'chat', onClick: () => dong(id) }]);
   }
   function dong(id) { nho(); if (trang(id)) { const o = { tree: Y.tree }; L.detach(o, id); Y.tree = L.valid(o.tree); nhanKhung(); } K[id].dat(false); ve(true); luu(); toast(`Đã đóng ${K[id].ten}.`, '', { label: 'Mở lại', fn: undo }); }
   function moKhung(id) { if (!Y.bat) return K[id].dat(true); nho(); const o = { tree: Y.tree }; L.add(o, id); Y.tree = o.tree; L.groupOf(Y.tree, id).on = id; Y.max = null; K[id].dat(true); ve(true); if (L.isChat(id)) dienChat([id]); luu(); }
@@ -199,7 +213,7 @@
     const doiTen = (m, x) => { const i = h('input', { class: 'text-input lay-dt', value: m.name, maxlength: '30' }); x.append(i); i.focus(); i.select(); let het = false; const ok = async (co) => { if (het) return; het = true; const n = i.value.trim(); if (co && n) await luuNgay({ own: own().map((q) => (q.id === m.id ? { ...q, name: n } : q)) }); nutCu = ''; nut(); veLai(); }; i.onkeydown = (e) => { if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); ok(true); } if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); ok(false); } }; i.onblur = () => ok(true); };
     const chip = (id) => { const co = !!(K[id].el() && mo(id)); return h('button', { class: 'lay-chip' + (co ? ' on' : ''), 'aria-pressed': String(co), disabled: id === 'chat', onclick: () => { co ? dong(id) : moKhung(id); veLai(); } }, icon(K[id].ic, 13), L.isChat(id) ? 'Chat ' + id[4] : K[id].ten); };
     el.replaceChildren(...[O.length ? h('div', { class: 'menu-header', text: 'Của bạn' }) : null, O.length ? h('div', { class: 'lay-luoi' }, O.map(cuaToi)) : null, h('div', { class: 'menu-header', text: 'Mẫu có sẵn' }), h('div', { class: 'lay-luoi' }, L.PRESETS.map(the)),
-      Y.bat ? h('div', { class: 'menu-header', text: 'Bật, tắt khung' }) : null, Y.bat ? h('div', { class: 'lay-chips' }, ['sess', 'prev', 'ct', 'term', 'nb', 'kb', 'auto', 'chat2', 'chat3', 'chat4'].map(chip)) : null,
+      Y.bat ? h('div', { class: 'menu-header', text: 'Bật, tắt khung' }) : null, Y.bat ? h('div', { class: 'lay-chips' }, ['sess', 'prev', 'ct', 'term', 'tm', 'nb', 'kb', 'auto', 'chat2', 'chat3', 'chat4'].map(chip)) : null,
       h('div', { class: 'lay-chan' }, inp, h('button', { class: 'btn sm primary', text: 'Lưu', onclick: ghi }), Y.bat && khac() && cua ? h('button', { class: 'btn sm', text: 'Lưu đè', title: `Cập nhật “${b.name}” theo màn hình hiện tại`, onclick: async () => { await luuNgay({ own: own().map((q) => (q.id === b.id ? { ...q, tree: L.clone(Y.tree) } : q)) }); nutCu = ''; nut(); veLai(); toast(`Đã cập nhật “${b.name}”.`); } }) : null, Y.bat && khac() && b ? h('button', { class: 'btn sm', text: 'Trả về mẫu', onclick: () => { close(); apply(b); } }) : null),
       h('div', { class: 'lay-chan' }, !Y.bat ? h('button', { class: 'btn sm', text: 'Tự xếp từ màn hình này', title: 'Giữ nguyên các khung đang mở, từ đó kéo thả theo ý bạn', onclick: () => { close(); const t = tuManHinh(); apply({ id: 'tu-xep', name: 'Tự xếp', tree: t }); } }) : [h('button', { class: 'btn sm', text: 'Hoàn tác', disabled: !Y.hist.length, onclick: () => { undo(); veLai(); } }), h('button', { class: 'btn sm', text: 'Lật trái phải', onclick: () => { sua((o) => { L.mirror(o.tree); }); veLai(); } }), h('button', { class: 'btn sm' + (Y.khoa ? ' on' : ''), text: Y.khoa ? 'Mở khoá' : 'Khoá layout', title: 'Khoá để không kéo nhầm khung', onclick: () => { khoa(!Y.khoa); veLai(); } })], h('span', { class: 'spacer' }), h('small', { text: Y.bat ? 'Kéo tab ở đầu khung để dời, thả vào giữa khung khác để ghép tab.' : '' }))].filter(Boolean));
   }
