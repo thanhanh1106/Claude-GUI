@@ -846,6 +846,11 @@
   // Có gì mới + hướng dẫn (8 bước, robot dẫn đường)
   // =====================================================================
   const NEWS = {
+    '3.0.4': [
+      ['phone', 'Điện thoại có đủ 19 kiểu giao diện', 'Trang trên điện thoại tự theo kiểu, màu và ảnh nền của máy tính, có đủ chuyển động riêng của từng kiểu. Muốn khác thì vào Máy › Kiểu, theme, chuyển động để chọn riêng. Đang mở sẵn trang thì tải lại một lần để nhận bản mới.', true],
+      ['clock', 'Autopilot trên điện thoại làm lại', 'Xem tiến độ, tiền, thời gian còn lại và dòng thời gian của từng task. Nhắn, tạm dừng, chạy lại, sửa nội dung, đổi model và thứ tự, thêm task hoặc lập Plan mới ngay trên điện thoại.', true],
+      ['eye', 'Thêm việc làm được từ điện thoại', 'Hỏi nhanh không chen ngang Claude, xem trang Claude đang thao tác và bấm dừng, duyệt thư mục dự án, vẽ hoặc che lên ảnh trước khi gửi, mở session mới từ bản tóm tắt.', true],
+    ],
     '3.0.3': [
       ['image', 'Khung trong, nhìn thấy nền phía sau', 'App đo đúng ảnh nền bạn đang dùng rồi tự chọn độ trong: nền lộ hai bên, cột chữ vẫn đủ rõ. Mỗi kiểu có nhãn "Hợp nền" hoặc "Nên để đặc". Muốn tự chỉnh thì vào Cài đặt › Giao diện & trang trí › Lộ nền.', true],
       ['palette', 'Đổi theme là kiểu đổi màu theo', '11 kiểu như Cyberpunk, Hẻm đêm, Kính, Phốt-pho nhận màu của theme bạn chọn, kể cả theme sáng. 8 kiểu còn lại giữ màu riêng và có ghi rõ.', true],
@@ -924,7 +929,7 @@
     const st = S().settings;
     let items = NEWS[v] || (force ? NEWS['1.7.0'] : null);
     if (!items) return;
-    if (v === '3.0.3' && !force) { const cu = st.seenVersion || ''; if (cu !== '3.0.2') { items = [...items, ...NEWS['3.0.2']]; if (cu !== '3.0.1') items = [...items, ...NEWS['3.0.1']]; if (!/^3\./.test(cu)) items = [...NEWS['3.0.0'], ...items]; } } // nhảy cóc phiên bản thì gộp cả điểm mới của các bản bỏ qua
+    if (v === '3.0.4' && !force) { const cu = st.seenVersion || ''; for (const x of ['3.0.3', '3.0.2', '3.0.1']) { if (cu === x) break; items = [...items, ...NEWS[x]]; } if (!/^3\./.test(cu)) items = [...NEWS['3.0.0'], ...items]; } // nhảy cóc phiên bản thì gộp cả điểm mới của các bản bỏ qua
     if (!force && st.seenVersion === v) return;
     api.setSettings({ seenVersion: v }).then((s) => { S().settings = s; });
     const bot = h('div', { class: 'wn-bot' });
@@ -934,11 +939,10 @@
     let m = null;
     const close = () => m && m.close();
     m = modal(null, body, [
-      v === '3.0.3' ? h('button', { class: 'btn', text: 'Mở Thư mục máy', onclick: () => { close(); if (CG.thuMuc && !(CG.layout && CG.layout.has('tm'))) CG.thuMuc.toggle(true); } }) : h('button', { class: 'btn', text: 'Để sau', onclick: () => { close(); renderNav(); } }),
+      h('button', { class: 'btn', text: 'Để sau', onclick: () => { close(); renderNav(); } }),
       v === '3.0.0' ? h('button', { class: 'btn', text: 'Thử đổi layout', onclick: () => { close(); if (CG.layout) CG.layout.open(); } }) : null,
       v === '3.0.0' ? h('button', { class: 'btn primary', text: 'Chọn kiểu giao diện', onclick: () => { close(); CG.openSettings('look'); } })
-        : v === '3.0.3' ? h('button', { class: 'btn primary', text: 'Đã hiểu', onclick: () => { close(); renderNav(); } })
-        : v === '2.1.0' || v === '2.3.0' || v === '2.3.1' ? h('button', { class: 'btn primary', text: v === '2.1.0' ? 'Kết nối điện thoại' : 'Mở trang Điện thoại', onclick: () => { close(); CG.openSettings('phone'); } })
+        : v === '2.1.0' || v === '2.3.0' || v === '2.3.1' || v === '3.0.4' ? h('button', { class: 'btn primary', text: v === '2.1.0' ? 'Kết nối điện thoại' : 'Mở trang Điện thoại', onclick: () => { close(); CG.openSettings('phone'); } })
         : h('button', { class: 'btn primary', text: 'Xem hướng dẫn Autopilot (1 phút)', onclick: () => { close(); openPage(); setTimeout(tour, 250); } }),
     ].filter(Boolean), { cls: 'wn-modal' });
     if (CG.mascot && CG.mascot.createBot) { const b = CG.mascot.createBot(bot, 96); b.state('love'); setTimeout(() => b.state('done'), 1500); }
@@ -1090,15 +1094,15 @@
       return o;
     }) };
   }
-  async function remoteAct(d) {
-    const p = D.plans.find((x) => x.id === d.id && !x.demo);
-    if (!p) return { ok: false, error: 'Không còn Plan này' };
-    const r = p.run;
   // chi tiết và tệp của một Plan (điện thoại mở Plan đó mới lấy)
   async function remotePlan(d) {
     const p = D.plans.find((x) => x.id === d.id && !x.demo); if (!p || p.kind !== 'project' || !CG.autopilot) return { ok: false, error: 'Không còn Plan này' };
     return d.k ? CG.autopilot.remoteText(p, d.k, d.task) : CG.autopilot.remoteDetail(p);
   }
+  async function remoteAct(d) {
+    const p = D.plans.find((x) => x.id === d.id && !x.demo);
+    if (!p) return { ok: false, error: 'Không còn Plan này' };
+    const r = p.run;
     if (p.kind === 'project' && CG.autopilot && !['toggle'].includes(d.act)) return CG.autopilot.remoteAct(p, d.act, d.arg || {});
     switch (d.act) {
       case 'toggle': p.on = !p.on; if (p.on) p.armedAt = Date.now(); else if (busyPlan(p) || running.has(p.id)) { if (p.kind === 'project' && CG.autopilot) CG.autopilot.stop(p); else stopPlan(p); p.run.note = 'Đã tắt.'; } save(); render(); break;

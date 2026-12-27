@@ -4,10 +4,15 @@ Giao diện desktop cho Claude Code, bố cục theo bản Claude Code desktop m
 
 ## Dùng
 
-- Chạy `dist\ClaudeGUI-3.0.3-portable.exe` (không cần cài). Máy chỉ cần có `claude` CLI đã đăng nhập.
+- Chạy `dist\ClaudeGUI-3.0.4-portable.exe` (không cần cài). Máy chỉ cần có `claude` CLI đã đăng nhập.
 - Nếu `claude` không nằm trong PATH: Cài đặt (`Ctrl ,`) → Claude Code → "Đường dẫn Claude CLI".
 
 ## Tính năng
+
+**Mới ở 3.0.4 (trên điện thoại)**
+- **19 kiểu giao diện, theme, chuyển động** như trên máy tính: tự theo máy tính hoặc chọn riêng ở Máy › Kiểu, theme, chuyển động. Ảnh nền được đo để chữ phụ cũng đủ tương phản 4,5. Có ba mức chuyển động Đủ / Nhẹ / Tắt.
+- **Autopilot làm lại**: tiến độ từng task, thời gian và tiền còn lại, dòng thời gian, tin nhắn giữa các task. Nhắn, tạm dừng, chạy lại, bỏ qua; sửa nội dung, model, effort, thứ tự của task chưa chạy; thêm task, góp ý sửa Plan, lập Plan mới. Tắt "Cho duyệt quyền từ điện thoại" thì cũng không sửa hay thêm task được.
+- **Hỏi nhanh**, **mở session mới từ bản tóm tắt**, **xem trang Claude đang thao tác**, **duyệt thư mục dự án** (chỉ trong thư mục của session), **vẽ lên ảnh trước khi gửi** (chỗ che là che thật), lọc việc vừa xong chưa xem.
 
 **Mới ở 3.0.3**
 - **Khung trong, thấy nền phía sau**: app đo màu ảnh nền (cả nền sống và cảnh động) rồi tự chọn độ trong để chữ vẫn đủ tương phản. Trong Cài đặt › Giao diện & trang trí, mỗi kiểu ghi "Hợp nền" hoặc "Nên để đặc", lọc được theo nền đang dùng.
