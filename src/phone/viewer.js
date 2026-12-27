@@ -36,7 +36,7 @@ window.CGViewer = (X) => {
   async function comment(f) {
     let snap = null; if (V && V.frame) snap = await ask(V.frame); // chụp trạng thái trang trước khi đóng
     const u = V && V.frame ? f.u : ''; close(true);
-    const t = h('textarea', { class: 'fld', rows: 4, placeholder: f.k === 'html' ? 'Vd: nút mua to hơn, bỏ tab thứ ba' : 'Vd: phần cài đặt viết ngắn lại', 'aria-label': 'Góp ý' }), pic = h('div', { class: 'snap' }), ok = h('button', { class: 'btn p w', style: 'margin-top:14px', text: 'Gửi cho Claude' }); let img = null, wait = null;
+    const t = h('textarea', { class: 'fld', rows: 4, placeholder: f.k === 'html' ? 'Vd: nút mua to hơn, bỏ tab thứ ba' : 'Vd: phần cài đặt viết ngắn lại', 'aria-label': 'Góp ý' }), pic = h('div', { class: 'snap' }), ok = h('button', { class: 'btn p primary w', style: 'margin-top:14px', text: 'Gửi cho Claude' }); let img = null, wait = null;
     if (u) {
       const no = () => pic.replaceChildren(h('span', { class: 'mut', text: 'Không chụp được màn này, góp ý vẫn gửi bình thường.' }));
       if (!snap || !snap.html) no(); else {
@@ -59,13 +59,13 @@ window.CGViewer = (X) => {
     if (V !== v) return; v.f = f; v.path = f.p; v.kind = f.k; v.reload = () => open(f.p, { ...o, from: v.from, y: body.scrollTop }); if (o.y) requestAnimationFrame(() => { body.scrollTop = o.y; });
     ttl.firstChild.textContent = f.n; ttl.lastChild.textContent = sub(f);
     if (f.k === 'html' && !o.src) return html(f, v);
-    const foot = (...k) => el.append(h('div', { class: 'ft2' }, k)), say = h('button', { class: 'btn', onclick: () => comment(f) }, I('say', 20), 'Góp ý'), yes = h('button', { class: 'btn p', onclick: () => approve(f) }, I('check', 20, 2.2), 'Duyệt');
+    const foot = (...k) => el.append(h('div', { class: 'ft2' }, k)), say = h('button', { class: 'btn', onclick: () => comment(f) }, I('say', 20), 'Góp ý'), yes = h('button', { class: 'btn p primary', onclick: () => approve(f) }, I('check', 20, 2.2), 'Duyệt');
     const put = (i, l, fn) => { const b = act(i, l, fn); acts.append(b); return b; };
     if (f.k === 'md' && !o.src) { let z = +(localStorage.getItem('cg.mdz') || 1); const d = h('div', { class: 'doc a' }); X.md(d, f.text, f); d.style.fontSize = z + 'em'; body.replaceChildren(d, f.cut ? note(f) : ''); put('aa', 'Cỡ chữ', () => { z = z >= 1.29 ? 0.9 : Math.round((z + 0.2) * 10) / 10; d.style.fontSize = z + 'em'; try { localStorage.setItem('cg.mdz', z); } catch {} }); put('dl', 'Lưu về điện thoại', () => save(f)); foot(say, yes); }
     else if (f.k === 'pdf') { put('zoom', 'Phóng to', () => v.zoom && v.zoom()); put('dl', 'Lưu về điện thoại', () => save(f)); foot(say, yes); pdf(f, v, body, bad); }
     else if (f.k === 'img') { const im = h('img', { src: `/api/raw?sid=${X.sid()}&p=${encodeURIComponent(f.p)}`, alt: f.n }), w = h('div', { class: 'pim' }, im), z = () => { const on = w.classList.toggle('big'); if (on) { body.scrollLeft = (body.scrollWidth - body.clientWidth) / 2; body.scrollTop = (body.scrollHeight - body.clientHeight) / 2; } }; im.onclick = z; im.onerror = () => bad('Điện thoại không đọc được ảnh này.'); body.replaceChildren(w); put('zoom', 'Phóng to', z); put('dl', 'Lưu về điện thoại', () => save(f)); foot(say, yes); }
     else if (f.k === 'vid' || f.k === 'aud') { body.replaceChildren(h('div', { class: 'pim' }, h(f.k === 'vid' ? 'video' : 'audio', { src: f.u, controls: true, playsinline: true, preload: 'metadata' }))); put('dl', 'Lưu về điện thoại', () => save(f)); foot(say, yes); }
-    else if (f.text == null) { body.replaceChildren(h('div', { class: 'empty', style: 'padding-top:110px' }, I('file', 34, 1.4), h('b', { text: 'Không xem được loại tệp này ở đây' }), `${f.n}, ${size(f.size)}. Lưu về để mở bằng ứng dụng khác.`, h('div', { style: 'margin-top:16px' }, h('button', { class: 'btn p', onclick: () => save(f) }, I('dl', 20), 'Lưu về điện thoại')))); foot(say); }
+    else if (f.text == null) { body.replaceChildren(h('div', { class: 'empty', style: 'padding-top:110px' }, I('file', 34, 1.4), h('b', { text: 'Không xem được loại tệp này ở đây' }), `${f.n}, ${size(f.size)}. Lưu về để mở bằng ứng dụng khác.`, h('div', { style: 'margin-top:16px' }, h('button', { class: 'btn p primary', onclick: () => save(f) }, I('dl', 20), 'Lưu về điện thoại')))); foot(say); }
     else {
       let mode = o.diff ? 'diff' : 'src'; const canDiff = f.add != null;
       const src = () => { const L = f.text.split('\n'), max = 5000, d = h('div', { class: 'src' }); L.slice(0, max).forEach((l) => d.append(h('div', { text: l.replace(/\r$/, '') || ' ' }))); body.replaceChildren(d, L.length > max || f.cut ? note(f) : ''); if (f.line && d.children[f.line - 1]) { const x = d.children[f.line - 1]; x.className = 'on'; requestAnimationFrame(() => { body.scrollTop = Math.max(0, x.offsetTop - body.clientHeight / 3); }); } };
@@ -90,7 +90,7 @@ window.CGViewer = (X) => {
     el.append(body, h('button', { class: 'peek', 'aria-label': 'Hiện thanh nút', onclick: () => { el.classList.remove('full'); fit(); } }, I('back', 18, 2.4)), h('div', { class: 'rail' },
       h('div', {}, B('x', 'Đóng', () => close()), B('turn', 'Xoay dọc / ngang', () => { land = !land; fit(); }), dk, B('rot', 'Tải lại', () => { fr.src = f.u; }), B('full', 'Ẩn thanh này', () => { el.classList.add('full'); fit(); })),
       h('div', {}, B('say', 'Góp ý', (e) => { e.currentTarget.disabled = true; comment(f); }), h('button', { class: 'ib on', 'aria-label': 'Duyệt', title: 'Duyệt', onclick: () => approve(f) }, I('check', 23, 2.4)))));
-    if (f.stat) body.append(h('div', { class: 'stat' }, h('span', { text: 'Trang này ở ngoài thư mục đã tin nên đang tắt script.' }), h('button', { class: 'btn p', text: 'Cho chạy', onclick: () => open(f.p, { run: 1, from: v.from }) })));
+    if (f.stat) body.append(h('div', { class: 'stat' }, h('span', { text: 'Trang này ở ngoài thư mục đã tin nên đang tắt script.' }), h('button', { class: 'btn p primary', text: 'Cho chạy', onclick: () => open(f.p, { run: 1, from: v.from }) })));
     const rs = () => { if (V === n) fit(); }, n = { el, f, path: f.p, kind: 'html', frame: fr, from: v.from, reload: v.reload, off: () => removeEventListener('resize', rs) };
     addEventListener('resize', rs); mount(n); fit(); requestAnimationFrame(fit);
   }

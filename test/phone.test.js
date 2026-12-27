@@ -136,8 +136,8 @@ test('hướng dẫn mở được khi chưa ghép, ảnh trong trang đều có
 test('tắt duyệt từ điện thoại thì cũng không duyệt được Plan; thao tác khác vẫn được', async () => {
   const W = await boot({ phPerm: false }); try {
     const { cookie } = await W.pair();
-    for (const act of ['approve', 'apply', 'applyRun', 'arbApply']) assert.strictEqual((await W.req('POST', '/api/plan', { cookie, body: { id: 'p', act } })).st, 403, act);
+    for (const act of ['approve', 'apply', 'applyRun', 'arbApply', 'taskEdit', 'taskAdd', 'setArb']) assert.strictEqual((await W.req('POST', '/api/plan', { cookie, body: { id: 'p', act } })).st, 403, act);
     assert.strictEqual(W.asks.length, 0);
-    for (const act of ['stop', 'dropPending']) assert.strictEqual((await W.req('POST', '/api/plan', { cookie, body: { id: 'p', act } })).st, 200, act);
+    for (const act of ['stop', 'dropPending', 'taskPause', 'taskMsg', 'setPar']) assert.strictEqual((await W.req('POST', '/api/plan', { cookie, body: { id: 'p', act } })).st, 200, act);
   } finally { end(W); }
 });

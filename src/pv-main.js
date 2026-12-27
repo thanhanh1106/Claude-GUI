@@ -456,6 +456,8 @@ module.exports = ({ BrowserWindow, app, send, settings, previewUrl, dirsOf, ownP
     watch(key, on) { const P = PS.get(key); if (on) watch.add(key); else watch.delete(key); if (P && !P.win.isDestroyed()) { P.wc.setFrameRate(on ? 10 : 1); if (on) layHinh(P).catch(() => {}); } return on ? xem(key) : null; },
     halt(key, on) { if (on) HALT.add(key); else HALT.delete(key); const P = PS.get(key); if (P) { if (on && !P.win.isDestroyed()) P.wc.stop(); push(P, 'state', st(P)); } return true; },
     state: xem,
+    // điện thoại xem: không giữ truyền hình liên tục, mỗi lần hỏi chụp một hình (thưa nhất 0,9 giây một lần)
+    async chup(key) { const P = PS.get(key); if (P && !P.win.isDestroyed() && Date.now() - (P.hinh || 0) > 900) await layHinh(P).catch(() => {}); return xem(key); },
     close: (key) => { HALT.delete(key); QS.delete(key); close(PS.get(key)); CUOI.delete(key); },
     closeAll: () => { for (const P of [...PS.values()]) close(P); },
   };

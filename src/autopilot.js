@@ -2020,8 +2020,51 @@ Autopilot là trình chạy nhiều task có sẵn trong Claude GUI (không ph�
       pending: pend, arb: C.ARB[C.arbOf(P)][0], arbNow: P.arbNow ? { who: tn(P.arbNow.task), why: EVN[P.arbNow.kind] || P.arbNow.kind } : null,
       arbAsk: (P.arbAsk || []).map((q) => ({ id: q.id, who: tn(q.task), cause: q.cause || '', acts: (q.acts || []).map(C.actText) })),
       phases: [...new Set(P.tasks.map((t) => +t.phase || 1))].sort((a, b) => a - b).map((ph) => ({ ph, name: phaseName(P, ph) })),
-      tasks: P.tasks.map((t, i) => ({ id: t.id, no: i + 1, title: t.title, st: t.st || 'wait', model: MN[t.model] || t.model, effort: t.effort, phase: +t.phase || 1, sid: t.sid || '', why: t.why || '' })),
+      tasks: P.tasks.map((t, i) => ({ id: t.id, no: i + 1, title: t.title, st: t.st || 'wait', model: MN[t.model] || t.model, effort: t.effort, phase: +t.phase || 1, sid: t.sid || '', why: t.why || '', ...nhanh(p, t) })),
+      ask: (P.pauseAsk || []).length, used: +P.tasks.reduce((s, t) => s + (t.cost || 0), 0).toFixed(2), eta: conLai(p), rv: dauPlan(p),
     };
+  }
+  // vài số nhỏ cho màn danh sách của điện thoại (gửi mỗi giây nên chỉ kèm khi có)
+  function nhanh(p, t) {
+    const o = {}, g = (t.segs || [])[(t.segs || []).length - 1], c = t.st === 'run' ? convOf(t) : null, ms = ranMs(t);
+    if (g && !g.b && t.st === 'run') { o.since = g.a; o.ms = ms - (Date.now() - g.a); } else if (ms) o.ms = ms;
+    if (c && c.busy) o.act = String(CHK.has(p.id + ':' + t.id) ? 'Đang build / test' : c.activity || 'Đang suy nghĩ').slice(0, 120);
+    if (t.cost) o.cost = +t.cost.toFixed(2); if (t.cp) o.cp = 1; if ((t.pauseBy || []).length) o.giu = 1; if (t.left && !isDone(t)) o.left = 1;
+    if (t.st === 'run' && C.isLong(t.size, ms)) o.slow = 1;
+    return o;
+  }
+  // tiền và thời gian còn lại, đoán theo số liệu cũ; nhớ kết quả vì chỉ đổi khi danh sách task đổi
+  const NHO = new Map();
+  function conLai(p) {
+    const P = p.proj, rest = P.tasks.filter((t) => !isDone(t)), k = rest.map((t) => t.id + t.st + t.model + t.effort + t.size + (t.par ? 1 : 0)).join('|') + '|' + (P.maxPar || 1), cu = NHO.get(p.id); if (cu && cu.k === k && Date.now() - cu.t < 300e3) return cu.v;
+    let v = null; try { const M = L && rest.length ? learned() : null; if (M && M.n >= 5) { const T = L.total(M, rest), cap = new Map(rest.map((t) => [t, new Set(partners(P, t))])), phut = new Map(rest.map((t) => [t, (L.estimate(M, t) || {}).minMean || 0])); if (T) v = { cost: +T.cost.toFixed(2), lo: +T.lo.toFixed(2), hi: +T.hi.toFixed(2), min: Math.round(L.wall(rest, (t) => phut.get(t), (a, b) => cap.get(a).has(b), +P.maxPar || 1)), n: M.n }; } } catch {}
+    if (NHO.size > 80) NHO.clear(); NHO.set(p.id, { k, v, t: Date.now() }); return v;
+  }
+  // dấu của Plan: đổi khác thì điện thoại đang mở Plan đó mới tải lại phần chi tiết
+  function dauPlan(p) { const P = p.proj, lg = P.log || [], bd = P.board || [], s = [lg.length, (lg[lg.length - 1] || {}).t, bd.length, (bd[bd.length - 1] || {}).t, P.maxPar, C.arbOf(P), p.trig.type, P.limitReduce, (P.arbs || []).length, (P.pauseAsk || []).length, P.tasks.map((t) => [t.id, t.st, t.model, t.effort, t.size, t.phase, t.cp, t.cont, t.par, t.deps, t.title, t.acc, (t.prompt || '').length, (t.pauseBy || []).length, (t.inbox || []).length, t.advNo, (t.touches || []).length])]; let x = 5381; for (const ch of JSON.stringify(s)) x = ((x * 33) ^ ch.charCodeAt(0)) >>> 0; return x.toString(36); }
+  // mọi thứ của một Plan cho màn chi tiết trên điện thoại (tải khi mở, không nằm trong ảnh chụp mỗi giây)
+  function remoteDetail(p) {
+    const P = p.proj, cat = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n) + '…' : s; }, M = (() => { try { return L && learned(); } catch { return null; } })(), song = P.tasks.filter((t) => t.st !== 'skip');
+    const c = cost(song), o = song.reduce((s, t) => s + W.opus * EW.high * (t.size || 2), 0);
+    return {
+      ok: true, id: p.id, name: p.name, goal: P.goal || '', dir: P.dir || '', rv: dauPlan(p), maxPar: +P.maxPar || 1, unlim: UNLIM, arb: C.arbOf(P), arbs: Object.entries(C.ARB).map(([k, [a, b]]) => ({ k, n: a, d: b })), limitReduce: P.limitReduce !== false, useCheck: P.useCheck !== false, overlap: P.overlap || 'serial',
+      trig: { type: p.trig.type, text: p.trig.type === 'now' ? '' : SC()._h.trigText(p) }, mode: A().autoBypassOn() ? 'Bypass permissions' : (MODES.find((m) => m.v === P.mode) || {}).label || P.mode || '', save: o ? Math.max(0, Math.round((1 - c / o) * 100)) : 0, by: MODELS.map(([m, n]) => ({ m: n, k: song.filter((t) => t.model === m).length })).filter((x) => x.k),
+      models: MODELS.map(([v, n]) => ({ v, n })), efforts: EFFORTS.map((e) => ({ v: e.v, n: e.label })), rep: (P.rep || []).length, check: P.lastCheck ? { t: P.lastCheck.at, n: P.lastCheck.items.length } : null,
+      tasks: P.tasks.map((t) => {
+        const e = M && !isDone(t) ? L.estimate(M, t) : null, a = M && M.n >= 5 ? adviceOf(M, t) : null;
+        return { id: t.id, prompt: cat(t.prompt, 24000), acc: cat(t.acc, 3000), m: t.model, e: t.effort, size: t.size || 2, deps: t.deps || [], touches: (t.touches || []).slice(0, 20), par: !!t.par, cp: !!t.cp, cont: !!t.cont, edit: t.st !== 'run' && !isDone(t), segs: (t.segs || []).slice(-40).map((g) => [g.a, g.b || 0, g.k === 'pause' ? 1 : 0]), cung: partners(P, t).map((x) => x.id), trung: t.par && P.overlap !== 'worktree' ? P.tasks.filter((x) => x !== t && x.st !== 'skip' && canPair(P, t, x) && touchOverlap(t, x)).map((x) => x.id) : [],
+          giu: (t.pauseBy || []).map((x) => ({ by: x.by === 'user' ? 'bạn' : x.by, r: cat(x.reason, 300) })), hop: (t.inbox || []).length, left: isDone(t) ? '' : cat(t.left, 400), acc2: t.acc2 || '', bay: INF.has(p.id + ':' + t.id), chk: cat((CHK.get(p.id + ':' + t.id) || {}).cmd, 200), arb: arbiting(p, t.id), wt: t.wt && !t.wt.merged ? t.wt.branch || '1' : '',
+          est: e ? { cost: +e.cost.toFixed(2), lo: +e.lo.toFixed(2), hi: +e.hi.toFixed(2), min: Math.round(e.min || 0), n: e.n } : null, adv: a ? { to: a.model ? MN[a.model] : CG.effortLabel(a.effort), k: a.kind, save: +(a.save || 0).toFixed(2), x: cat(a.text, 400) } : null };
+      }),
+      pauseAsk: (P.pauseAsk || []).map((q, i) => ({ i, by: q.by, task: q.task, r: cat(q.reason, 600) })), arbLog: (P.arbs || []).slice(-8).reverse().map((x) => ({ task: x.task, cause: cat(x.cause, 400), acts: (x.acts || []).slice(0, 8).map((y) => cat(y, 200)), sid: x.sid || '' })),
+      board: (P.board || []).slice(-60).map((x) => ({ t: x.t, f: x.from, to: x.to, k: x.kind || '', x: cat(x.text, 1200) })), log: (P.log || []).slice(-150).map((x) => ({ t: x.t, x: cat(x.text, 400) })),
+    };
+  }
+  // vài tệp của Plan đọc được từ điện thoại; điện thoại chỉ gửi tên loại và mã task, đường dẫn do máy này ghép
+  async function remoteText(p, k, id) {
+    const P = p.proj, t = id && P.tasks.find((x) => x.id === id), f = { handoff: t && join(P.run, 'handoff', t.id + '.md'), plan: join(P.run, 'plan.md'), context: join(P.run, 'context.md'), arbiter: join(P.run, 'arbiter.md'), board: join(P.run, 'board.md') }[k];
+    if (!f) return { ok: false, error: 'Không có tệp này' }; const r = await readText(f); if (!r) return { ok: false, error: k === 'handoff' ? 'Task này chưa ghi Handoff.' : 'Chưa có tệp này.' };
+    return { ok: true, name: basename(f), text: String(r.text || '').slice(0, 300000) };
   }
   // act: run · stop · approve · apply · applyRun · dropPending · resume · taskRetry · taskSkip · taskDone · taskCont · askPlanner · skipCheck · recheck · designAccept · designAnalyze
   async function remoteAct(p, act, arg) {
@@ -2045,10 +2088,35 @@ Autopilot là trình chạy nhiều task có sẵn trong Claude GUI (không ph�
       case 'skipCheck': P.hold = null; (P.checkedPhases = P.checkedPhases || []).push(+hd.phase); run(p); break;
       case 'recheck': { const ok = await recheckPlan(p, A().convs().find((x) => x.sid === P.plannerSid && !x.rs)); return { ok: true, changed: !!ok }; }
       case 'designAccept': await acceptDesign(p); resume(); break;
+      // ----- từ màn chi tiết trên điện thoại
+      case 'taskPause': if (!t || isDone(t)) return { ok: false, error: 'Task này đã xong' }; { const chay = INF.has(p.id + ':' + t.id), m = await applyPause(p, t, 'user', chay ? 'Người dùng tạm dừng' : 'Người dùng tạm giữ', false); return { ok: true, msg: chay ? m : 'Đã giữ lại, task chỉ chạy khi bạn cho chạy tiếp' }; }
+      case 'taskGo': if (!t) return { ok: false, error: 'Không thấy task' }; releasePause(p, t, '*', ''); break;
+      case 'taskMsg': { const v = String((arg && arg.text) || '').trim(); if (!t || !v) return { ok: false, error: 'Chưa có nội dung' }; if (isDone(t)) return { ok: false, error: 'Task này đã xong, không nhận tin nữa' }; boardAdd(p, { from: 'user', to: t.id, kind: 'msg', text: v }); return { ok: true, msg: await deliver(p, t, `📨 [Người dùng nhắn] ${v}`, 'user') }; }
+      case 'taskEdit': {
+        if (!t) return { ok: false, error: 'Không thấy task' }; if (t.st === 'run' || isDone(t)) return { ok: false, error: 'Task đang chạy hoặc đã xong, không sửa được' }; const s = (arg && arg.set) || {}, doi = [];
+        if (typeof s.title === 'string' && s.title.trim()) { t.title = s.title.trim().slice(0, 200); doi.push('tên'); } if (typeof s.prompt === 'string') { t.prompt = s.prompt.slice(0, 60000); doi.push('prompt'); } if (typeof s.acc === 'string') { t.acc = s.acc.slice(0, 4000); doi.push('Acceptance'); }
+        if (s.m && MN[s.m]) { t.model = s.m; doi.push('model'); } if (s.e && EFFORTS.some((x) => x.v === s.e)) { t.effort = s.e; doi.push('effort'); } if (+s.size >= 1 && +s.size <= 5) { t.size = Math.round(+s.size); doi.push('độ lớn'); }
+        for (const [k, n] of [['cp', 'Checkpoint'], ['par', 'Parallel'], ['cont', 'nối session']]) if (typeof s[k] === 'boolean') { t[k] = s[k]; doi.push(n); }
+        if (Array.isArray(s.deps)) { const ok = s.deps.filter((d) => d !== t.id && P.tasks.some((x) => x.id === d) && !dependsOn(P, P.tasks.find((x) => x.id === d), t)); t.deps = [...new Set(ok)]; doi.push('thứ tự'); }
+        if (doi.length) log(p, `Task ${taskNo(P, t.id)}: sửa ${doi.join(', ')} (từ điện thoại)`); save(); render(); kick(p); break;
+      }
+      case 'taskAdd': { const s = (arg && arg.set) || {}, ten = String(s.title || '').trim(); if (!ten || !String(s.prompt || '').trim()) return { ok: false, error: 'Cần tên task và việc phải làm' }; const ph = P.tasks.some((x) => (+x.phase || 1) === +s.phase) ? +s.phase : Math.max(1, ...P.tasks.map((x) => +x.phase || 1)); const n = { id: 't' + Date.now().toString(36).slice(-5), phase: ph, title: ten.slice(0, 200), prompt: String(s.prompt).slice(0, 60000), acc: String(s.acc || '').slice(0, 4000), model: okModel(s.m), effort: okEff(s.e), size: Math.max(1, Math.min(5, Math.round(+s.size) || 2)), why: 'Thêm từ điện thoại', deps: [], cp: !!s.cp, cont: false, st: 'wait', sid: '' }; P.tasks.push(n); log(p, `Thêm task ${P.tasks.length}: ${n.title}`); save(); render(); kick(p); return { ok: true, id: n.id }; }
+      case 'taskDel': if (!t || t.st !== 'wait') return { ok: false, error: 'Chỉ xoá được task chưa chạy' }; P.tasks.splice(P.tasks.indexOf(t), 1); for (const x of P.tasks) x.deps = x.deps.filter((d) => d !== t.id); log(p, `Xoá task: ${t.title}`); save(); render(); break;
+      case 'advTake': case 'advSkip': { const M = learned(), ds = (t ? [t] : P.tasks).map((x) => [x, M && adviceOf(M, x)]).filter((x) => x[1]); if (!ds.length) return { ok: false, error: 'Gợi ý không còn' }; for (const [x, a] of ds) act === 'advTake' ? applyAdvice(p, x, a) : (x.advNo = advKey(x)); save(); render(); break; }
+      case 'pauseYes': case 'pauseNo': {
+        const q = (P.pauseAsk || []).find((x) => arg && x.task === arg.task && x.by === arg.id); if (!q) return { ok: false, error: 'Yêu cầu này đã được trả lời' }; const by = taskBy(p, q.by), tt = taskBy(p, q.task); P.pauseAsk = P.pauseAsk.filter((x) => x !== q); save(); render();
+        if (act === 'pauseNo') { if (by) deliver(p, by, `❌ [Người dùng không đồng ý tạm dừng ${q.task}] Phối hợp bằng post_note thay vì tạm dừng.`, 'user'); } else if (tt && !isDone(tt)) { const m = await applyPause(p, tt, q.by, q.reason, false); if (by) deliver(p, by, `✅ [Người dùng đồng ý tạm dừng ${q.task}] ${m} Gọi read_board để chắc ${q.task} đã dừng trước khi sửa phần dùng chung; sửa xong thì resume_task.`, 'user'); }
+        break;
+      }
+      case 'setPar': { const n = Math.round(+(arg && arg.v)); if (!(n >= 1 && n <= UNLIM)) return { ok: false, error: 'Số task không đúng' }; P.maxPar = n; log(p, `Số task chạy cùng lúc → ${n >= UNLIM ? 'không giới hạn' : n}`); save(); render(); kick(p); break; }
+      case 'setArb': { const k = String((arg && arg.v) || ''); if (!C.ARB[k]) return { ok: false, error: 'Không rõ mức Arbiter' }; P.arb = k; P.arbSet = true; delete P.policy; log(p, 'Arbiter mode → ' + C.ARB[k][0]); save(); render(); break; }
+      case 'setTrig': { const k = String((arg && arg.v) || ''); if (!['now', 'reset5'].includes(k)) return { ok: false, error: 'Không rõ lúc chạy' }; p.trig.type = k; p.armedAt = Date.now(); p.run.firedAt = 0; save(); render(); break; }
+      case 'setLimit': P.limitReduce = !!(arg && arg.v); save(); render(); kick(p); break;
+      case 'feedback': { const v = String((arg && arg.text) || '').trim(); if (!v) return { ok: false, error: 'Chưa có nội dung' }; await askPlanner(p, 'Góp ý của người dùng về Plan: ' + v, '💬 Góp ý Plan: ' + v.slice(0, 100)); return { ok: true, msg: 'Đã gửi góp ý, Claude đang sửa Plan' }; }
       case 'designAnalyze': P.designReq = { text: 'Phát hiện tự động trước ' + phaseName(P, hd.phase), items: hd.items }; await askPlannerDesign(p); break;
       default: return { ok: false, error: 'Không rõ thao tác' };
     }
     return { ok: true };
   }
-  CG.autopilot = { progress: () => C.progress(plans()), onToolResult, onToolDone, onTurnEnd, submitPlan, arbDecide, commandText, recheckPlan, run, stop, status, renderFlow, planFromComposer, skillsDialog, remoteView, remoteAct, xs, _intake: intake, _tick: tick20, _scan: scan, _callArb: callArb, _doAct: doAct, _feed: feed, _finishTask: finishTask, _hold: hold, _designCheck: designCheck, _applyPending: applyPending, _pickNext: pickNext, _partners: partners };
+  CG.autopilot = { progress: () => C.progress(plans()), onToolResult, onToolDone, onTurnEnd, submitPlan, arbDecide, commandText, recheckPlan, run, stop, status, renderFlow, planFromComposer, skillsDialog, remoteView, remoteDetail, remoteText, remoteAct, xs, _intake: intake, _tick: tick20, _scan: scan, _callArb: callArb, _doAct: doAct, _feed: feed, _finishTask: finishTask, _hold: hold, _designCheck: designCheck, _applyPending: applyPending, _pickNext: pickNext, _partners: partners };
 })();

@@ -39,6 +39,16 @@
   }
   const prefOf = (it, c) => { const st = S().settings || {}, pf = c || A().sessPrefOf(it.id) || {}, m = pf.model || st.model || 'default', x = c ? A().ctxPct(c) : 0; return { m, mn: cut(A().modelLabel(m), 40), e: eff(m, pf.effort || (c ? '' : st.effort)), q: modeNow(c, it.cwd), ...(x ? { cx: Math.round(x * 100) } : {}) }; };
   const modeNow = (c, dir) => { const m = c ? c.mode : A().modeFor(dir); return m === 'bypassPermissions' && !(S().settings || {}).allowBypass ? 'default' : m; };
+  // giao diện đang dùng ở máy này, để điện thoại "Giống máy tính": kiểu, biến thể màu, bảng màu của theme, nền
+  function look() {
+    const st = S().settings || {}, sk = st.skin || {}, K = window.CGSkinList, T = window.CGTheme, D = CG.decor, o = {}; if (!K || !T || !D) return o;
+    const id = D.resolveTheme(st.theme || 'system'), x = T.get(id), c = D.cfg(), cur = CG.skin && CG.skin.on && CG.skin.on() ? CG.skin.cur : null;
+    if (cur) { o.id = cur.id; o.v = cur.v; if (o.v === 'theme') o.b = cur.b; if (sk.hieu != null) o.h = sk.hieu; }
+    else if (x) { o.pal = T.pal(x); o.dark = x.dark ? 1 : 0; } else if (/^(light|dark)$/.test(id)) o.sd = id; else if (CG.skin && CG.skin.palTheme) { const p = CG.skin.palTheme(); if (p) { o.pal = p; o.dark = K.lum(p.bg) < .18 ? 1 : 0; } }
+    if (x) o.ten = x.name; if (/^#[0-9a-f]{6}$/i.test(c.accent || '') && !cur) o.acc = c.accent;
+    const sc = CG.themes && CG.themes.scene ? CG.themes.scene() : null; if (sc && sc.live) o.nen = { k: 'song', id: sc.live }; else if (sc && !sc.mod) o.nen = { k: 'canh', id: sc.id }; else if (!sc && c.bg && c.bg.path && c.bg.kind !== 'video' && !(CG.themes && CG.themes.hidesWall())) { let r = 7; for (const ch of c.bg.path) r = ((r * 31) ^ ch.charCodeAt(0)) >>> 0; const f = c.bg.focal || {}; o.nen = { k: 'anh', id: r.toString(36), x: Math.round((+f.x || .5) * 100), y: Math.round((+f.y || .5) * 100) }; }
+    if (!o.id && x && x.op) o.op = x.op; return o;
+  }
   const fresh = new Set(); // session trống mở từ điện thoại, chưa có tin nào
   const waitAsk = (hd) => hd && !['planning', 'check'].includes(hd.kind);
   function home() {
@@ -53,6 +63,7 @@
       if (c) {
         if (c.busy) { o.st = c.perms.size ? 'wait' : 'run'; o.since = c.turnStart || 0; o.act = cut(c.activity || 'Đang suy nghĩ', 120); } else if (c.working) { o.st = 'bg'; o.act = 'Việc nền đang chạy'; }
         if (c.perms.size) o.asks = [...c.perms.entries()].map(([id, card]) => askOf(c, id, card)).filter(Boolean);
+        const pv = CG.pv && CG.pv.co ? CG.pv.co(c.key) : 0; if (pv) o.pv = pv;
         if (c.lastEnd && !c.busy) { o.end = c.lastEnd.t; if (c.lastEnd.kind === 'error') o.err = 1; }
       }
       return o;
@@ -60,11 +71,11 @@
     let plans = [];
     try {
       const r = CG.sched ? CG.sched.remoteSnapshot() : null;
-      if (r && r.ok) plans = r.plans.slice(0, 40).map((p) => { const P = p.proj; return { ...p, need: !!(p.missed || (P && (!P.approved || P.pending || (P.arbAsk || []).length || (waitAsk(P.hold) && p.state !== 'running')))) }; });
+      if (r && r.ok) plans = r.plans.slice(0, 40).map((p) => { const P = p.proj; return { ...p, need: !!(p.missed || (P && (!P.approved || P.pending || (P.arbAsk || []).length || (waitAsk(P.hold) && p.state !== 'running') || P.ask))) }; });
     } catch {}
     const dirs = [], sd = new Set();
     for (const d of [st.lastDir, ...its.map((x) => x.cwd)]) { const k = String(d || '').toLowerCase().replace(/[\\/]+$/, ''); if (!k || sd.has(k) || /[\\/]\.claude-gui[\\/]|[\\/]worktrees?[\\/]/i.test(d)) continue; sd.add(k); dirs.push({ p: d, n: basename(d) }); if (dirs.length >= 14) break; }
-    return { ok: true, host: st.lanName || String((INFO.tailscale && INFO.tailscale.dns) || '').split('.')[0] || INFO.host || '', perm: st.phPerm !== false, opt: options(), sess, plans, dirs, dir: st.lastDir || (dirs[0] && dirs[0].p) || '',
+    return { ok: true, host: st.lanName || String((INFO.tailscale && INFO.tailscale.dns) || '').split('.')[0] || INFO.host || '', perm: st.phPerm !== false, look: (() => { try { return look(); } catch { return {}; } })(), opt: options(), sess, plans, dirs, dir: st.lastDir || (dirs[0] && dirs[0].p) || '',
       lim: ((A().planLimits && A().planLimits()) || []).map((l) => ({ g: l.group, l: l.label, p: Math.round(l.pct), r: l.reset ? new Date(l.reset).getTime() : 0 })) };
   }
 
@@ -98,7 +109,13 @@
     if (d.mode != null) { if (!modesOk().some((m) => m.v === d.mode)) return { error: 'Quyền này chưa được bật trên máy tính' }; if ((S().settings || {}).phPerm === false && !['default', 'plan'].includes(d.mode)) return { error: 'Máy tính đang đặt: chỉ nới quyền tại máy tính.' }; o.mode = d.mode; }
     return o;
   }
-  const PLAN_ACT = new Set(['toggle', 'run', 'stop', 'missedRun', 'missedSkip', 'approve', 'apply', 'applyRun', 'dropPending', 'resume', 'taskRetry', 'taskSkip', 'taskDone', 'taskCont', 'askPlanner', 'skipCheck', 'recheck', 'designAccept', 'designAnalyze', 'arbApply', 'arbDrop', 'arbCall']);
+  const PLAN_ACT = new Set(['toggle', 'run', 'stop', 'missedRun', 'missedSkip', 'approve', 'apply', 'applyRun', 'dropPending', 'resume', 'taskRetry', 'taskSkip', 'taskDone', 'taskCont', 'askPlanner', 'skipCheck', 'recheck', 'designAccept', 'designAnalyze', 'arbApply', 'arbDrop', 'arbCall', 'taskPause', 'taskGo', 'taskMsg', 'taskEdit', 'taskAdd', 'taskDel', 'advTake', 'advSkip', 'pauseYes', 'pauseNo', 'setPar', 'setArb', 'setTrig', 'setLimit', 'feedback']);
+  // chỉ chuyển những trường đã biết, đúng kiểu; giá trị nào hợp lệ thì autopilot.js kiểm tiếp
+  function planArg(a) {
+    const o = {}; if (!a || typeof a !== 'object') return o; for (const k of ['task', 'id']) if (typeof a[k] === 'string') o[k] = a[k].slice(0, 60); if (a.only) o.only = true; if (typeof a.text === 'string') o.text = a.text.slice(0, 20000); if (['string', 'number', 'boolean'].includes(typeof a.v)) o.v = typeof a.v === 'string' ? a.v.slice(0, 40) : a.v;
+    if (a.set && typeof a.set === 'object') { const s = (o.set = {}); for (const k of ['title', 'prompt', 'acc', 'm', 'e']) if (typeof a.set[k] === 'string') s[k] = a.set[k].slice(0, 60000); for (const k of ['size', 'phase']) if (typeof a.set[k] === 'number') s[k] = a.set[k]; for (const k of ['cp', 'par', 'cont']) if (typeof a.set[k] === 'boolean') s[k] = a.set[k]; if (Array.isArray(a.set.deps)) s.deps = a.set.deps.filter((x) => typeof x === 'string').slice(0, 200); }
+    return o;
+  }
   async function onReq(d) {
     const op = d.op;
     if (op === 'cmds') return { ok: true, cmds: A().allCommands().filter((c) => !c.local || c.name === 'autopilot').slice(0, 400).map((c) => ({ n: c.name, d: cut(c.description || '', 140), a: cut(c.argumentHint || '', 60) })) };
@@ -134,11 +151,22 @@
     }
     if (op === 'plan') {
       if (!PLAN_ACT.has(d.act)) return { ok: false, error: 'Không rõ thao tác' };
-      const v = await CG.sched.remoteAct({ id: String(d.id || ''), act: d.act, arg: d.arg && typeof d.arg === 'object' ? { task: d.arg.task, id: d.arg.id, only: !!d.arg.only } : {}, from: d.from });
+      const v = await CG.sched.remoteAct({ id: String(d.id || ''), act: d.act, arg: planArg(d.arg), from: d.from });
       if (v.ok) toast(`📱 ${d.from} vừa điều khiển Plan`);
       return v;
     }
+    if (op === 'planView') return CG.sched.remotePlan({ id: String(d.id || ''), k: d.k ? String(d.k) : '', task: String(d.task || '') });
     let c = convNow(d.sid);
+    if (op === 'pvKey') return { ok: true, key: c && CG.pv && CG.pv.co(c.key) ? c.key : '' };
+    // hỏi nhanh, tóm tắt: bản rẽ nhánh chỉ đọc, session chính không bị thêm gì
+    if (op === 'btw' || op === 'brief') {
+      const X = op === 'btw' ? CG.btw && CG.btw.xa : CG.brief && CG.brief.xa; if (!X) return { ok: false, error: 'Máy tính chưa có tính năng này' };
+      if (d.act === 'get') return { ok: true, ...X.xem(d.sid) }; if (d.act === 'bo') { X.bo(d.sid); return { ok: true }; }
+      if (!c) { if (!known(d.sid)) return { ok: false, error: 'Không còn session này trên máy tính' }; c = await A().convFor(d.sid); } if (!c) return { ok: false, error: 'Không mở được session này' };
+      if (op === 'btw') return X.hoi(c, d.q, d.model); if (d.act === 'viet') return X.viet(c);
+      if (d.act === 'mo') { const st = S().settings || {}, m = c.mode && c.mode !== 'plan' && !(st.phPerm === false && c.mode !== 'default') ? c.mode : 'default', r = await X.mo(c, d.text, d.viec, m); if (r.ok) A().renderSidebar(); return r; }
+      return { ok: false, error: 'Không rõ thao tác' };
+    }
     if (op === 'send' || op === 'pref') {
       if (!c) { if (!known(d.sid)) return { ok: false, error: 'Không còn session này trên máy tính' }; c = await A().convFor(d.sid); }
       if (!c) return { ok: false, error: 'Không mở được session này' };

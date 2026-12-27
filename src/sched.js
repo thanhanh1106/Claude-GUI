@@ -1094,6 +1094,11 @@
     const p = D.plans.find((x) => x.id === d.id && !x.demo);
     if (!p) return { ok: false, error: 'Không còn Plan này' };
     const r = p.run;
+  // chi tiết và tệp của một Plan (điện thoại mở Plan đó mới lấy)
+  async function remotePlan(d) {
+    const p = D.plans.find((x) => x.id === d.id && !x.demo); if (!p || p.kind !== 'project' || !CG.autopilot) return { ok: false, error: 'Không còn Plan này' };
+    return d.k ? CG.autopilot.remoteText(p, d.k, d.task) : CG.autopilot.remoteDetail(p);
+  }
     if (p.kind === 'project' && CG.autopilot && !['toggle'].includes(d.act)) return CG.autopilot.remoteAct(p, d.act, d.arg || {});
     switch (d.act) {
       case 'toggle': p.on = !p.on; if (p.on) p.armedAt = Date.now(); else if (busyPlan(p) || running.has(p.id)) { if (p.kind === 'project' && CG.autopilot) CG.autopilot.stop(p); else stopPlan(p); p.run.note = 'Đã tắt.'; } save(); render(); break;
@@ -1106,5 +1111,5 @@
     return { ok: true };
   }
   setTimeout(pushSids, 3000);
-  CG.sched = { planBadge: (pid) => { const p = D.plans.find((x) => x.id === pid); return p ? planBadge(p) : null; }, queueAfter, remoteSnapshot, remoteAct, sidMap: schedSids, planRunning: (pid) => { const p = D.plans.find((x) => x.id === pid); return !!(p && (p.run.state === 'running' || running.has(p.id))); }, addSuggest, pendingQueue, _h: { save, render, waitEnd, waitIdle, limitOut, limits, fmtTime, trigText, resumeTime }, _newPlan: newPlan, nextFire, open: openPage, close: closePage, tour, whatsNew, templates, _go: go, _end: endTour, get plans() { return D.plans; }, runPlan, tick, _D: D, _U: U };
+  CG.sched = { planBadge: (pid) => { const p = D.plans.find((x) => x.id === pid); return p ? planBadge(p) : null; }, queueAfter, remoteSnapshot, remotePlan, remoteAct, sidMap: schedSids, planRunning: (pid) => { const p = D.plans.find((x) => x.id === pid); return !!(p && (p.run.state === 'running' || running.has(p.id))); }, addSuggest, pendingQueue, _h: { save, render, waitEnd, waitIdle, limitOut, limits, fmtTime, trigText, resumeTime }, _newPlan: newPlan, nextFire, open: openPage, close: closePage, tour, whatsNew, templates, _go: go, _end: endTour, get plans() { return D.plans; }, runPlan, tick, _D: D, _U: U };
 })();

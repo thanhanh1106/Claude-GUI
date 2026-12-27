@@ -172,3 +172,9 @@ using('tệp của trình đọc PDF có đủ, đường dẫn lạ thì không
   assert.match((await W.req('GET', '/pdfjs/pdf.min.mjs')).h['content-type'], /javascript/);
   for (const p of ['/pdfjs/..%2fapp.js', '/pdfjs/../../main.js', '/pdfjs/x/y.js', '/pdfjs/LICENSE']) assert.strictEqual((await W.req('GET', p)).st, 404, p);
 });
+using('duyệt thư mục: chỉ trong thư mục của session, ẩn .git và node_modules', async (W) => {
+  W.put('du-an/.git/config', 'x'); W.put('du-an/node_modules/a/b.js', '1'); const ls = async (p, sid = SID) => { const r = await W.req('GET', `/api/ls?sid=${sid}&p=${encodeURIComponent(p)}`, { cookie: W.ck }); return { st: r.st, j: JSON.parse(r.t) }; };
+  const g = await ls(''); assert.strictEqual(g.st, 200); assert.strictEqual(g.j.root, 'du-an'); assert.deepStrictEqual(g.j.at, []); assert.ok(g.j.dirs.includes('lib') && g.j.dirs.includes('src')); assert.ok(!g.j.dirs.some((d) => /^(\.git|node_modules)$/.test(d))); assert.ok(g.j.files.some((f) => f.n === 'README.md'));
+  assert.deepStrictEqual((await ls('src')).j.at, ['src']);
+  for (const p of ['..', '../ngoai', 'lib/../../ngoai', 'C:\\Windows', '\\\\may\\chia', '/etc', W.P('ngoai')]) assert.ok((await ls(p)).st >= 400, p); assert.ok((await ls('khong-co')).st >= 400); assert.ok((await ls('', SID2)).st >= 400);
+});

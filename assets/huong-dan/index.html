@@ -102,7 +102,7 @@ details li { margin: 5px 0; }
 <section class="scr">
   <img src="viec.jpg" width="780" height="1688" loading="lazy" alt="Màn Việc với hai thẻ đang chờ trả lời">
   <div><h3>Màn Việc: chỗ nào cần bạn thì nằm trên cùng</h3>
-    <ul><li>Thẻ viền cam là Claude đang dừng lại chờ bạn. Bấm trả lời ngay tại đây, không cần mở vào trong.</li><li>Dưới đó là việc đang chạy, việc vừa xong và các việc cũ hơn.</li><li>Bấm vào tên việc để mở cuộc trò chuyện.</li></ul></div>
+    <ul><li>Thẻ viền cam là Claude đang dừng lại chờ bạn. Bấm trả lời ngay tại đây, không cần mở vào trong.</li><li>Dưới đó là việc đang chạy, Plan của Autopilot, rồi tới các việc cũ hơn.</li><li>Lọc theo dự án, hoặc chọn <b>Chờ xem</b> để thấy việc vừa xong mà bạn chưa mở.</li><li>Bấm vào tên việc để mở cuộc trò chuyện.</li></ul></div>
 </section>
 <section class="scr">
   <img src="quyen.jpg" width="780" height="1688" loading="lazy" alt="Thẻ xin quyền chạy lệnh, có nút Từ chối và Cho phép">
@@ -117,7 +117,7 @@ details li { margin: 5px 0; }
 <section class="scr">
   <img src="chat.jpg" width="780" height="1688" loading="lazy" alt="Khung trò chuyện có thẻ tệp dưới câu trả lời, nhãn model, quyền và tệp nằm trên ô nhập">
   <div><h3>Trò chuyện</h3>
-    <ul><li>Nhắn tiếp ở ô dưới cùng. Nút <b>+</b> để kèm ảnh, tệp hoặc chọn lệnh, skill.</li><li>Đang chạy mà nhắn thêm thì Claude nhận ngay, không phải chờ xong.</li><li>Nút vuông là dừng lại.</li><li>Dòng "4 bước…" mở ra xem Claude đã làm những gì.</li><li>Bấm một câu dưới <b>Bước tiếp theo</b> là gửi luôn câu đó.</li><li>Nút <b>⋯</b> ở góc trên: đổi tên, nén context, xem Claude đã sửa gì trong code.</li></ul></div>
+    <ul><li>Nhắn tiếp ở ô dưới cùng. Nút <b>+</b> để kèm ảnh, tệp hoặc chọn lệnh, skill.</li><li>Đang chạy mà nhắn thêm thì Claude nhận ngay, không phải chờ xong.</li><li>Nút vuông là dừng lại.</li><li>Dòng "4 bước…" mở ra xem Claude đã làm những gì.</li><li>Bấm một câu dưới <b>Bước tiếp theo</b> là gửi luôn câu đó.</li><li>Nút <b>⋯</b> ở góc trên: đổi tên, nén context, duyệt thư mục dự án, xem Claude đã sửa gì trong code.</li><li>Chạm vào ảnh sắp gửi để vẽ mũi tên, khoanh, đánh số hoặc che kín chỗ riêng tư.</li><li><b>Hỏi nhanh</b>: hỏi về việc đang làm mà không chen ngang Claude.</li><li><b>Trình duyệt</b>: hiện khi Claude tự mở trang để kiểm tra, xem được hình và bấm dừng.</li></ul></div>
 </section>
 <section class="scr">
   <img src="chon.jpg" width="780" height="1688" loading="lazy" alt="Tấm chọn model và năm mức effort">
@@ -130,9 +130,14 @@ details li { margin: 5px 0; }
     <ul><li>Bấm <b>Session mới</b> ở màn Việc, ghi việc cần làm, chọn thư mục, model, effort rồi bấm <b>Bắt đầu</b>.</li><li>Để trống ô việc thì mở sẵn một session trống, nhắn sau.</li><li>Lần sau điện thoại nhớ lựa chọn gần nhất.</li><li>Đang gõ dở mà thoát ra thì chữ vẫn còn đó.</li></ul></div>
 </section>
 <section class="scr">
-  <img src="plan.jpg" width="780" height="1688" loading="lazy" alt="Một Plan đang chờ xử lý vì task chưa đạt tiêu chí">
-  <div><h3>Màn Plan</h3>
-    <ul><li>Theo dõi từng task của Autopilot, dừng hoặc cho chạy tiếp.</li><li>Task chưa đạt thì chọn cách xử lý ngay trên thẻ.</li><li>Lập Plan mới và sửa chi tiết vẫn làm trên máy tính.</li></ul></div>
+  <img src="plan.jpg" width="780" height="1688" loading="lazy" alt="Một Plan đang chạy: tiến độ, thời gian và tiền còn lại, danh sách task">
+  <div><h3>Màn Autopilot</h3>
+    <ul><li>Mỗi Plan có tiến độ từng task, thời gian và tiền đã dùng, ước lượng phần còn lại.</li><li>Task đang chạy thì nhắn thêm hoặc tạm dừng được ngay. Task chưa chạy thì sửa được nội dung, model, effort, thứ tự.</li><li>Chỗ nào cần bạn quyết thì có thẻ riêng ở trên cùng: duyệt Plan, task chưa đạt, đề xuất của Arbiter.</li><li><b>Diễn biến</b>: dòng thời gian và tin nhắn giữa các task. <b>Cài đặt</b>: số task chạy cùng lúc, cách xử lý khi tắc.</li><li>Bấm <b>+</b> để tả việc lớn, Claude chia thành task rồi gửi lại cho bạn duyệt.</li></ul></div>
+</section>
+<section class="scr">
+  <img src="giao-dien.jpg" width="780" height="1688" loading="lazy" alt="Màn chọn giao diện với các kiểu vẽ bằng màu và chữ riêng">
+  <div><h3>Đổi giao diện</h3>
+    <ul><li>Mặc định điện thoại theo đúng kiểu, màu và ảnh nền của máy tính.</li><li>Muốn khác thì vào <b>Máy › Kiểu, theme, chuyển động</b>, chọn một trong 19 kiểu hoặc một theme bất kỳ. Chỉ đổi trên điện thoại này.</li><li>Máy nóng hoặc hao pin thì để <b>Chuyển động</b> ở mức Nhẹ hoặc Tắt.</li></ul></div>
 </section>
 
 <h2 id="tep">Mở tệp và demo</h2>

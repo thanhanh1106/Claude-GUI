@@ -3988,7 +3988,7 @@ const busyKeys = new Set();
 let MODS = null; // ổ cắm mod (src/mods-main.js)
 let PHTS = {}; // Tailscale của máy này (tên máy hợp lệ cho trang điện thoại)
 let FIND = null; // tìm trong nội dung chat (src/search-main.js)
-let PH = null; // Claude GUI trên điện thoại (src/phone-main.js)
+let PH = null, PHNEN = null; // Claude GUI trên điện thoại (src/phone-main.js); ảnh nền đã thu nhỏ cho nó
 // Chụp lại màn demo mà điện thoại đang xem (để gửi kèm góp ý). Trang là bản tĩnh do điện thoại gửi: CSP chặn mọi script, cửa sổ ẩn dùng
 // phiên riêng không có cookie, chỉ lấy tệp qua đúng mã /v/ của trang đó và ảnh / font https.
 async function phShot(url, w, h) {
@@ -4158,6 +4158,13 @@ function registerIpc() {
     subs: (sid, sub, on) => { if (on) { if (!rsSubs.has(sid)) rsSubs.set(sid, new Set()); rsSubs.get(sid).add(sub); } else if (rsSubs.has(sid)) rsSubs.get(sid).delete(sub); rsLive(); },
     names: () => [os.hostname(), PHTS.dns, String(PHTS.dns || '').split('.')[0]], tsIp: () => lanAddrs().find((a) => /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a)) || '', version: app.getVersion(), dev: isDev,
     dir: path.join(__dirname, 'src', 'phone'), nm: path.join(__dirname, 'node_modules'), assets: path.join(__dirname, 'assets'), find: (q) => FIND.search(q, 20, 1),
+    // ảnh nền đang dùng ở máy này, thu nhỏ cho điện thoại; điện thoại chỉ nói "cho xin ảnh nền", đường dẫn lấy từ cài đặt
+    nen: async () => {
+      const b = (settings.decor || {}).bg, f = b && b.path, ext = path.extname(f || '').slice(1).toLowerCase(); if (!f || b.kind === 'video' || !BG_EXT.includes(ext) || BG_VIDEO.has(ext)) return null;
+      try { const st = fs.statSync(f), tag = crypto.createHash('sha256').update(f + st.size + st.mtimeMs).digest('hex').slice(0, 20); if (PHNEN && PHNEN.tag === tag) return PHNEN; const im = nativeImage.createFromPath(f), s = im.getSize(), k = Math.min(1, 1500 / Math.max(s.width, s.height, 1));
+        if (!im.isEmpty()) return (PHNEN = { tag, type: 'image/jpeg', buf: (k < 1 ? im.resize({ width: Math.round(s.width * k), quality: 'good' }) : im).toJPEG(80) }); return st.size < 4e6 ? (PHNEN = { tag, type: MIME[ext] || 'image/webp', buf: await fs.promises.readFile(f) }) : null; } catch { return null; }
+    },
+    pv: (key) => PV.chup(key), pvHalt: (key, on) => PV.halt(key, on),
     files: { sess: (sid) => { const file = rsFileOf(sid); if (!file) return null; let cwd = ''; try { cwd = (sessionMeta(file, fs.statSync(file)) || {}).cwd || ''; } catch {} return { file, cwd }; }, resolve: (b, p, hints) => resolveFile(b, p, hints, false), mime: MIME, staticCsp: STATIC_CSP, mayRun: (f, cwd) => PV.mayRun(f, cwd), home: os.homedir(),
       thumb: (p, w) => { try { const im = nativeImage.createFromPath(p), s = im.getSize(); if (!(s.width > w)) return null; const r = im.resize({ width: w, quality: 'good' }); return /\.png$/i.test(p) ? r.toPNG() : r.toJPEG(78); } catch { return null; } }, shot: phShot, upDir: path.join(app.getPath('userData'), 'phone-files') } });
   const phInfo = async () => { const t = await rsTailscale(); PHTS = t; return { ...PH.info(), host: os.hostname(), tailscale: t, lans: lanAddrs().filter((a) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a)), guide: await previewUrl(path.join(__dirname, 'assets', 'huong-dan', 'index.html')).catch(() => '') }; }; // mở được cả khi tính năng đang tắt

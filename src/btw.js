@@ -127,6 +127,26 @@
     c.root.remove();
     S().convs.delete(c.key);
   }
+  // ---------- hỏi từ điện thoại: không mở khung nào ở máy này, mỗi session một cuộc hỏi ----------
+  const XA = new Map(); // sid session chính → { c, qs, t }
+  function xaBo(sid) { const x = XA.get(sid); if (!x) return; XA.delete(sid); api.stop(x.c.key); x.c.root.remove(); S().convs.delete(x.c.key); }
+  setInterval(() => { for (const [k, x] of XA) if (!x.c.busy && Date.now() - x.t > 20 * 60e3) xaBo(k); }, 60e3);
+  const xaMoi = (p) => !!(p.busy && !p.turnText && !p.turnTools && !(p.cost > 0) && p.count <= 3);
+  async function xaHoi(p, q, model) {
+    q = String(q || '').trim().slice(0, 8000); if (!q) return { ok: false, error: 'Chưa có câu hỏi' }; if (!p || !p.sid || p.btw || p.nb || p.rs || p.child || (!p.started && !p.persisted)) return { ok: false, error: 'Session này chưa có hội thoại để hỏi' };
+    if (xaMoi(p)) return { ok: false, error: 'Session đang khởi động, chờ Claude bắt đầu trả lời rồi hỏi' };
+    let x = XA.get(p.sid); if (x && x.c.busy) return { ok: false, error: 'Đang trả lời câu trước' };
+    if (!x) {
+      const m = ['sonnet', 'haiku'].includes(model) && !(model === 'haiku' && (p.ctx || 0) > 190000) ? model : (S().settings || {}).btwModel || p.model, c = await CG.app.createConv({ cwd: p.cwd, model: m, effort: 'low', mode: 'default', title: '💬 Side question' });
+      c.btw = true; c.btwParent = p.sid; c.addDirs = p.addDirs || []; c.spawnOpts = { forkFrom: p.sid, tools: ['Read', 'Grep', 'Glob'], appendPrompt: RULE, lean: true }; x = { c, qs: [], t: 0 }; XA.set(p.sid, x); CG.app.placeConvs();
+    }
+    x.qs.push({ q, n: x.c.root.querySelectorAll('.turn').length }); x.t = Date.now(); /* n: câu trả lời là lượt thứ mấy của cuộc hỏi */ await x.c.send(q, q); return { ok: true, ...xaXem(p.sid) };
+  }
+  function xaXem(sid) {
+    const x = XA.get(sid); if (!x) return { busy: false, qa: [] }; const ts = [...x.c.root.querySelectorAll('.turn')], loi = x.c.lastEnd && x.c.lastEnd.kind === 'error' && !x.c.busy;
+    const chu = (t) => (t ? [...t.querySelectorAll('.md')].filter((e) => !e.closest('.thinking')).map((e) => e.dataset.raw || e.textContent).join('\n\n').trim() : '');
+    return { busy: !!x.c.busy, act: x.c.busy ? String(x.c.activity || '').slice(0, 100) : '', cost: +(x.c.cost || 0).toFixed(3), err: loi ? 'Không trả lời được câu này' : '', qa: x.qs.map((q) => ({ q: q.q, a: chu(ts[q.n]).slice(0, 60000) })) };
+  }
   async function ask(text) {
     text = String(text || '').trim();
     if (!text || !B.parent) return;
@@ -169,5 +189,5 @@
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey && !e.shiftKey && !e.altKey && (e.key === ';' || e.code === 'Semicolon')) { e.preventDefault(); if (B.el && !B.el.classList.contains('hidden')) close(); else open(); }
   });
-  CG.btw = { open, close, ask, remember, hiddenSids, shownConv, onInit, afterRender, onActivate, syncBtn, detach };
+  CG.btw = { open, close, ask, remember, hiddenSids, shownConv, onInit, afterRender, onActivate, syncBtn, detach, xa: { hoi: xaHoi, xem: xaXem, bo: xaBo } };
 })();

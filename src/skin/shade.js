@@ -98,7 +98,7 @@ c+=uS*smoothstep(-1.6,-.6,d)*.30*uK+uS*smoothstep(1.1,.2,abs(d+6.))*.13*uK;retur
     addEventListener('pointermove', di, { passive: true }); addEventListener('resize', cr);
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (!chet && o.mat) o.mat(); });
     co(); raf = requestAnimationFrame(lap);
-    return { cv, u, khung, ve, no(x, y, mau) { u.uX = [x / innerWidth, 1 - y / innerHeight]; if (mau) u.uG = mau; u.uB = 0; dong = performance.now(); }, ngung(v) { dung = v; if (v) ve(); }, get net() { return net; }, get loi() { return g.getError(); },
+    return { cv, u, khung, ve, no(x, y, mau) { u.uX = [x / innerWidth, 1 - y / innerHeight]; if (mau) u.uG = mau; u.uB = 0; dong = performance.now(); }, ngung(v) { v = !!v; if (chet) return; const cu = dung; dung = v; if (v) { cancelAnimationFrame(raf); raf = 0; ve(); } else if (cu && !raf) { tr = performance.now(); raf = requestAnimationFrame(lap); } }, get net() { return net; }, get loi() { return g.getError(); },
       huy() { chet = true; cancelAnimationFrame(raf); removeEventListener('pointermove', di); removeEventListener('resize', cr); const x = g.getExtension('WEBGL_lose_context'); cv.remove(); if (x) x.loseContext(); } };
   }
   return { tao, MAT, N };

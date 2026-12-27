@@ -55,5 +55,27 @@ Chỉ trả lời bằng bản bàn giao, không gọi công cụ, không làm t
     m = CG.modal('Mở session mới từ bản tóm tắt', h('div', { class: 'br' }, h('p', { class: 'modal-text', text: `Claude đọc lại “${p.title || 'session này'}”${p.ctx ? ` (${Math.round(p.ctx / 1000)}k token)` : ''} và viết bản bàn giao. Session cũ giữ nguyên.` }), h('div', { class: 'br-r' }, kieu, viet, tt), ta, sau), [h('button', { class: 'btn', text: 'Đóng', onclick: dong }), mo], { cls: 'br-modal' });
     viet.focus();
   }
-  CG.brief = { open };
+  // ---------- làm từ điện thoại: cùng cách viết, nhưng không mở hộp thoại ở máy này ----------
+  const XA = new Map(); // sid session cũ → { c, t0, text, done, err }
+  function xaBo(sid) { const x = XA.get(sid); if (!x) return; XA.delete(sid); if (x.c) { x.c.root.remove(); S().convs.delete(x.c.key); don(x.c); } }
+  setInterval(() => { for (const [k, x] of XA) if (Date.now() - x.t0 > 30 * 60e3) xaBo(k); }, 60e3);
+  async function xaViet(p) {
+    if (!p || !p.sid || p.rs || p.child || (!p.started && !p.persisted)) return { ok: false, error: 'Session này chưa có hội thoại để tóm tắt' }; if (p.busy) return { ok: false, error: 'Đợi Claude làm xong lượt này đã' };
+    xaBo(p.sid); const c = await CG.app.createConv({ cwd: p.cwd, model: p.model, effort: 'low', mode: 'default', title: 'Tóm tắt' });
+    c.btw = true; c.btwParent = p.sid; c.briefCu = new Set((S().all || []).map((x) => x.id)); c.addDirs = p.addDirs || []; c.spawnOpts = { forkFrom: p.sid, tools: ['Read'], appendPrompt: 'You are writing a handoff note for a fresh session. Answer with the note only. Do not use tools, do not modify files, do not continue the task.', lean: true };
+    XA.set(p.sid, { c, t0: Date.now(), text: '' }); CG.app.placeConvs(); try { await c.send(DE, DE); } catch (e) { xaBo(p.sid); return { ok: false, error: 'Không chạy được: ' + e.message }; }
+    return { ok: true, ...xaXem(p.sid) };
+  }
+  function xaXem(sid) {
+    const x = XA.get(sid); if (!x) return { none: 1 };
+    if (x.c) { x.text = chu(x.c) || x.text; if (!x.c.busy && x.c.lastEnd) { x.done = 1; x.s = Math.round((Date.now() - x.t0) / 1000); if (x.c.lastEnd.kind !== 'done') x.err = 'Không viết được bản tóm tắt'; const c = x.c; x.c = null; c.root.remove(); S().convs.delete(c.key); don(c); } }
+    return { busy: !x.done, s: x.s || Math.round((Date.now() - x.t0) / 1000), text: x.text, err: x.err || '' };
+  }
+  // mở session mới cùng thư mục, model, effort rồi gửi luôn bản bàn giao
+  async function xaMo(p, tom, viec, mode) {
+    tom = String(tom || '').trim().slice(0, 60000); viec = String(viec || '').trim().slice(0, 20000); if (!tom) return { ok: false, error: 'Bản tóm tắt đang trống' }; const ten = p.title || 'session cũ'; let f = ''; try { const r = await api.sessionFile(p.sid, p.cwd); f = typeof r === 'string' ? r : (r && r.file) || ''; } catch {}
+    const c = await CG.app.createConv({ cwd: p.cwd, model: p.model, effort: p.effort, mode }), loi = viec || 'Làm tiếp theo bản bàn giao.'; xaBo(p.sid);
+    await c.send(`Bản bàn giao từ session trước (“${ten}”):\n\n${tom}${f ? `\n\nBản ghi đầy đủ của session trước, chỉ mở khi bản bàn giao thiếu chi tiết: ${f}` : ''}\n\n${loi}`, `📎 Bản bàn giao từ “${ten}”\n\n${loi}`); return { ok: true, sid: c.sid };
+  }
+  CG.brief = { open, xa: { viet: xaViet, xem: xaXem, mo: xaMo, bo: xaBo } };
 })();

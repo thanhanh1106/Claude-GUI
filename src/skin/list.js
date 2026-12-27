@@ -116,6 +116,20 @@
     const kia = [p.cyan, p.blue, p.pro, p.warn, p.ok, p.err].reduce((a, c) => (xa(c) > xa(a) ? c : a)), chu = (c, m) => du(du(c, p.bg, m), p.side, m); // hoạ tiết thứ hai lấy màu lệch sắc nhất so với màu nhấn
     return { n, d, theme: 1, p: [p.side, p.bg, p.side], t: [chu(p.text, 7), chu(p.text2, 5.5), chu(p.muted, 4.6)], a: p.acc, on: ratio(p.on, p.acc) >= 4.5 ? p.on : lum(p.acc) > .18 ? '#0b0c10' : '#ffffff', o: p.ok, e: p.err, w: p.warn, b: p.blue, p2: p.pro, c: p.cyan, s: [p.acc, kia], nen: G(mix(p.bg, p.acc, .28), mix(p.bg, '#000000', d ? .3 : .12)) };
   }
-  const API = { L, NHOM, by, pal, tuTheme, c120, mix, ratio, lum, hx };
+  // ---------- màu của kiểu thành CSS (dùng chung cho app và trang điện thoại); T = CGTheme ----------
+  const rgb3 = (x) => hx(x).join(' ');
+  const themeOf = (k, b) => ({ kind: 'color', dark: b.d ? 1 : 0, c: c120({ ...pal(b), acc: accText(pal(b), b.vet) }) });
+  // --accent cũng là màu chữ (liên kết, nhãn) nên phải đủ tương phản; nút chính vẫn dùng màu gốc (--sk-a)
+  const accText = (p, vet) => { let c = p.acc, i = 0; const to = lum(p.bg) < .18 ? '#ffffff' : '#000000', kho = [p.bg, p.user, ...(vet ? [vet] : []), ...(ratio(p.text, p.side) > 6 ? [p.side] : [])]; while (i++ < 20 && kho.some((x) => ratio(c, x) < 4.5)) c = mix(c, to, .05); return c; };
+  function css(T, k, b) {
+    const R = 'html[data-skin][data-skin]', p = pal(b), t = themeOf(k, b), P = b.p;
+    let s = T.css(t, R).replace(/--(accent|accent-hover|accent-soft|on-accent|logo):([^;}]+)/g, '--$1:$2 !important');
+    s += `\n${R}{--font:${k.f},"Segoe UI",sans-serif;--sk-h:${k.h},"Segoe UI",sans-serif;--serif:var(--sk-h);--mono:${k.mono};--adj:${k.adj || '.5'};--p-ben:${rgb3(P[0])};--p-chinh:${rgb3(P[1])};--p-ct:${rgb3(P[2])};--tron:${b.nen};--sk-a:${b.a};--sk-s1:${b.s[0]};--sk-s2:${b.s[1]};--term-bg:${p.code}}`;
+    if (b.ben) { const q = pal(b, 'ben'), t2 = { kind: 'color', dark: 1, c: c120(q) }; s += '\n' + T.css(t2, `${R} :is(#sidebar,.sk-ben)`).split('\n')[0].replace(/color-scheme:\w+/, 'color-scheme:dark;color:' + q.text).replace(/--(accent|accent-hover|accent-soft|on-accent|logo):([^;}]+)/g, '--$1:$2 !important').replace('}', `;--sk-a:${q.acc}}`); }
+    return s;
+  }
+  // phần CSS riêng của bộ màu gốc gần nhất (kính sáng, vỏ máy tối, giấy can) dùng lại cho theme cùng sáng / tối
+  const svTheme = (k, b) => ({ kinh: ['suong', ''], may: ['', 'toi'], ve: ['can', ''] }[k.id] || ['', ''])[b.d ? 1 : 0] || 'theme';
+  const API = { L, NHOM, by, pal, tuTheme, c120, mix, ratio, lum, hx, themeOf, css, svTheme };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else window.CGSkinList = API;
 })();

@@ -2,8 +2,10 @@
 // Lõi của kho theme: tra theme theo id ("x:<id>") và đổ bảng màu thành biến CSS của app.
 // Dùng chung cho cửa sổ chính và cửa sổ xem tách riêng (popout). Dữ liệu: themes-data.js (tạo tự động).
 (() => {
-  const D = window.CGT, M = window.CGMau;
-  if (!D) return;
+  const M = window.CGMau;
+  if (!M) return;
+  // trang điện thoại không nạp kho theme (194 KB) cho tới khi mở mục chọn theme: chỉ cần tên 20 màu để dựng CSS
+  const D = window.CGT || { K: ['bg', 'side', 'surf', 'surf2', 'text', 'text2', 'muted', 'faint', 'border', 'border2', 'acc', 'on', 'user', 'code', 'ok', 'err', 'warn', 'blue', 'pro', 'cyan'], fam: {}, colors: [], scenes: [] };
   const all = new Map();
   for (const s of D.scenes) all.set(s.id, { ...s, kind: 'scene', by: s.src === 'an' ? 'Anthropic' : 'PerspicaciousGuy' });
   for (const [id, name, fam, dark, c, hc] of D.colors) all.set(id, { kind: 'color', id, name, fam, dark, c, hc, by: D.fam[fam] || fam });

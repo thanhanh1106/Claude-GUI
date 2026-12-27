@@ -30,16 +30,7 @@
   const dong = () => (reduced() || lite() ? 'tat' : cfg().dong);
 
   // ---------- màu + phông ----------
-  const themeOf = (k, b) => ({ kind: 'color', dark: b.d ? 1 : 0, c: SK.c120({ ...SK.pal(b), acc: accText(SK.pal(b), b.vet) }) });
-  // --accent cũng là màu chữ (liên kết, nhãn) nên phải đủ tương phản; nút chính vẫn dùng màu gốc (--sk-a)
-  const accText = (p, vet) => { let c = p.acc, i = 0; const to = SK.lum(p.bg) < .18 ? '#ffffff' : '#000000', kho = [p.bg, p.user, ...(vet ? [vet] : []), ...(SK.ratio(p.text, p.side) > 6 ? [p.side] : [])]; while (i++ < 20 && kho.some((x) => SK.ratio(c, x) < 4.5)) c = SK.mix(c, to, .05); return c; };
-  function css(k, b) {
-    const R = 'html[data-skin][data-skin]', p = SK.pal(b), t = themeOf(k, b), P = b.p;
-    let s = T.css(t, R).replace(/--(accent|accent-hover|accent-soft|on-accent|logo):([^;}]+)/g, '--$1:$2 !important');
-    s += `\n${R}{--font:${k.f},"Segoe UI",sans-serif;--sk-h:${k.h},"Segoe UI",sans-serif;--serif:var(--sk-h);--mono:${k.mono};--adj:${k.adj || '.5'};--p-ben:${rgb3(P[0])};--p-chinh:${rgb3(P[1])};--p-ct:${rgb3(P[2])};--tron:${b.nen};--sk-a:${b.a};--sk-s1:${b.s[0]};--sk-s2:${b.s[1]};--term-bg:${p.code}}`;
-    if (b.ben) { const q = SK.pal(b, 'ben'), t2 = { kind: 'color', dark: 1, c: SK.c120(q) }; s += '\n' + T.css(t2, `${R} :is(#sidebar,.sk-ben)`).split('\n')[0].replace(/color-scheme:\w+/, 'color-scheme:dark;color:' + q.text).replace(/--(accent|accent-hover|accent-soft|on-accent|logo):([^;}]+)/g, '--$1:$2 !important').replace('}', `;--sk-a:${q.acc}}`); }
-    return s;
-  }
+  const themeOf = SK.themeOf, css = (k, b) => SK.css(T, k, b);
   let tag = null, link = null;
   function napCss(id) {
     return new Promise((ok) => {
@@ -52,8 +43,6 @@
 
   // ---------- áp ----------
   let luot = 0, khTheme = '';
-  // phần CSS riêng của bộ màu gốc gần nhất (kính sáng, vỏ máy tối, giấy can) dùng lại cho theme cùng sáng / tối
-  const svTheme = (k, b) => ({ kinh: ['suong', ''], may: ['', 'toi'], ve: ['can', ''] }[k.id] || ['', ''])[b.d ? 1 : 0] || 'theme';
   async function apply(o = {}) {
     const c = cfg(), k = SK.by[c.id] || null, my = ++luot;
     if (!k) { if (K) tat(); return; }
@@ -63,7 +52,7 @@
     const moi = boMau(k, bv), kh = bv === 'theme' ? ptKhoa : ''; if (kh !== khTheme) { khTheme = kh; doiBien = true; }
     if (doiBien) tag.textContent = css(k, moi);
     K = k; B = moi; vid = bv;
-    goc.dataset.skin = k.id; goc.dataset.sv = bv === 'theme' ? svTheme(k, B) : bv; goc.dataset.dam = B.d ? '1' : '0'; goc.classList.toggle('sk-theme', bv === 'theme');
+    goc.dataset.skin = k.id; goc.dataset.sv = bv === 'theme' ? SK.svTheme(k, B) : bv; goc.dataset.dam = B.d ? '1' : '0'; goc.classList.toggle('sk-theme', bv === 'theme');
     if (k.tin && c.tin !== false) goc.dataset.tin = 'to'; else delete goc.dataset.tin;
     document.body.dataset.skDong = dong();
     if (doiBien || o.lieu) lieu(); else if (M) M.u.uK = c.hieu / 100;
@@ -309,7 +298,7 @@
     get trong() { return { che: TT.che, nen: TT.nen }; }, trongLai,
     // cho theme-core / terminal / cửa sổ tách riêng
     theme: () => (K ? themeOf(K, B) : null), pal: () => (K ? SK.pal(B) : null), cssText: () => (K ? css(K, B) : ''),
-    no: (x, y, mau) => { if (M && dong() === 'du') M.no(x, y, mau); }, get mat() { return M; }, get cur() { return K ? { id: K.id, v: vid, k: K, b: B } : null; },
+    palTheme, no: (x, y, mau) => { if (M && dong() === 'du') M.no(x, y, mau); }, get mat() { return M; }, get cur() { return K ? { id: K.id, v: vid, k: K, b: B } : null; },
   };
   CG.skin = api0;
   nghe();

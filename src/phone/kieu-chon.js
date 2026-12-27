@@ -1,0 +1,49 @@
+'use strict';
+// Màn Giao diện trên điện thoại: theo máy tính hoặc chọn riêng kiểu, bộ màu, theme, nền, chuyển động, cỡ chữ.
+window.CGGiaoDien = (X) => {
+  // X: { h, I, LS, KI, look, back, sheet, closeSheet, toast }
+  const { h, I, LS, KI, look, back, sheet, closeSheet, toast } = X, S = window.CGSkinList;
+  let V = null; const CV = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { CV.unobserve(e.target); veCanh(e.target); } });
+  const nap = () => KI.nap('/skin/chieu.js').then(() => KI.nap('/skin/chieu2.js'));
+  const veCanh = (cv) => nap().then(() => { const C = window.CGChieuChay; if (cv.isConnected) C.veTinh(cv._k.id, cv, 0, 0, 4.2, C.mauCua(cv._k, cv._b)); }).catch(() => {});
+
+  // ---------- thẻ một kiểu: vẽ bằng đúng màu, chữ và cảnh của kiểu đó ----------
+  const bo = (k, c) => { const v = c.v[k.id]; return v === 'theme' && k.th && c.th && c.th.pal ? S.tuTheme(c.th.pal, c.th.ten) : k.v[v] || Object.values(k.v)[0]; };
+  function the(k, c, on) {
+    const b = bo(k, c), cv = h('canvas', { 'aria-hidden': 'true' }); cv._k = k; cv._b = b; CV.observe(cv);
+    return h('button', { class: 'kc' + (on ? ' on' : ''), 'aria-pressed': on, style: `--n:${b.p[1]};--b:${b.ben ? b.p[0] : b.p[0]};--t:${b.t[0]};--m:${b.t[2]};--a:${b.a};--o:${b.on};font-family:${k.f},system-ui`, onclick: () => chon({ id: k.id }) }, cv,
+      h('span', { class: 'kcn' }, h('b', { style: `font-family:${k.h},system-ui`, text: k.n }), h('span', { class: 'kcc' }, b.s.slice(0, 2).map((x) => h('i', { style: 'background:' + x })), h('i', { style: 'background:' + b.a }))), on ? h('span', { class: 'kck' }, I('check', 15, 3)) : null);
+  }
+  const goc = (c, on) => h('button', { class: 'kc goc' + (on ? ' on' : ''), 'aria-pressed': on, onclick: () => chon({ id: '' }) }, h('span', { class: 'gm' }, h('i'), h('i'), h('i')), h('span', { class: 'kcn' }, h('b', { text: 'Nguyên bản' })), on ? h('span', { class: 'kck' }, I('check', 15, 3)) : null);
+  // đổi xong thì chiếu luôn cảnh chuyển màn của kiểu vừa chọn, khỏi phải bấm đi đâu để xem
+  async function chon(o) { await KI.dat({ may: false, ...o }, true); ve(); if (V && V.isConnected && !KI.mo(V, { ms: 640, bo: 0 })) KI.hang(V, 1, '.kc', 10); }
+
+  // ---------- màn ----------
+  function man() { KI.phong(); V = h('div', { class: 'view gd1' }); ve(); return V; }
+  function ve() {
+    if (!V) return; const c = KI.cfg(), PC = KI.PC, cu = V.querySelector('.scroll'), y = cu ? cu.scrollTop : 0, xs = cu ? [...cu.querySelectorAll('.dirs')].map((e) => e.scrollLeft) : [], kPC = PC && S.by[PC.id], k = c.may ? null : S.by[c.id];
+    const seg = (L, v, fn) => h('div', { class: 'seg', role: 'group' }, L.map(([x, t]) => h('button', { class: x === v ? 'on' : '', 'aria-pressed': x === v, text: t, onclick: () => x !== v && fn(x) })));
+    const cong = (t, phu, v, fn) => h('button', { class: 'set ct', role: 'switch', 'aria-checked': v, onclick: () => fn(!v) }, h('span', { class: 'sp' }, h('b', { text: t }), phu ? h('small', { class: 'mut', text: phu }) : null), h('span', { class: 'sw' + (v ? ' on' : '') })), dat = (o) => KI.dat(o, true).then(ve);
+    const may = kPC ? `${kPC.n}, ${PC.v === 'theme' ? 'theo theme' : ((kPC.v[PC.v] || {}).n || '').toLowerCase()}` : 'Nguyên bản', out = [];
+    out.push(h('div', { style: 'height:14px' }), seg([[true, 'Giống máy tính'], [false, 'Chọn riêng']], c.may, (v) => { const o = { may: v }; if (!v && !c.id && !c.th && kPC && PC.v !== 'theme') { o.id = kPC.id; o.v = { [kPC.id]: PC.v }; } KI.dat(o, true).then(() => { ve(); if (V.isConnected) KI.mo(V, { ms: 560, bo: 0 }); }); }), h('p', { class: 'mut', style: 'margin:9px 2px 0', text: c.may ? `Máy tính đang dùng ${may}${PC && PC.ten ? `, theme ${PC.ten}` : ''}. Đổi trên máy tính thì ở đây đổi theo.` : 'Chỉ đổi trên điện thoại này.' }));
+    let mauK = null; if (k) { const ds = Object.entries(k.v), v = c.v[k.id] === 'theme' && k.th && c.th ? 'theme' : k.v[c.v[k.id]] ? c.v[k.id] : ds[0][0]; mauK = h('div', { class: 'bm' }, h('div', { class: 'dirs' }, ds.map(([x, b]) => h('button', { class: 'chip suggestion' + (x === v ? ' on' : ''), 'aria-pressed': x === v, onclick: () => chon({ v: { [k.id]: x } }) }, h('span', { class: 'ch3' }, h('i', { style: 'background:' + b.p[1] }), h('i', { style: 'background:' + b.a })), b.n)), k.th ? h('button', { class: 'chip suggestion' + (v === 'theme' ? ' on' : ''), 'aria-pressed': v === 'theme', onclick: () => (c.th && c.th.pal ? chon({ v: { [k.id]: 'theme' } }) : khoTheme({ [k.id]: 'theme' })) }, I('mau', 17), 'Theo theme') : null)); }
+    out.push(h('div', { class: 'sec grp-head', text: 'Nền và theme' }), h('div', { class: 'list' }, h('button', { class: 'it', onclick: () => khoTheme() }, !c.may && c.th && c.th.canh ? h('img', { class: 'ft anh', src: `/canh/${c.th.canh}.webp`, alt: '' }) : h('span', { class: 'ft' }, I('mau', 20)), h('span', { class: 'b' }, h('span', { class: 't', text: 'Chọn theme' }), h('span', { class: 'm', text: c.may ? 'Đang theo máy tính' : c.th ? c.th.ten : 'Hơn 1.000 bảng màu và cảnh nền' })), I('right', 16)),
+      !c.may && c.th ? h('button', { class: 'it', onclick: () => chon({ th: null }) }, h('span', { class: 'ft' }, I('x', 18)), h('span', { class: 'b' }, h('span', { class: 't', text: 'Bỏ theme' }), h('span', { class: 'm', text: 'Về màu và nền trơn của kiểu đang chọn' }))) : null, cong('Hiện ảnh nền phía sau', 'Độ mờ tự chỉnh theo ảnh để chữ luôn đọc được', c.nen, (v) => dat({ nen: v }))));
+    out.push(h('div', { class: 'sec grp-head', text: 'Kiểu giao diện' }), h('div', { class: 'kcs' }, goc(c, !c.may && !k))); for (const [g, t] of Object.entries(S.NHOM)) { const L = S.L.filter((x) => x.g === g); if (L.length) out.push(h('div', { class: 'lb', text: t }), h('div', { class: 'kcs' }, L.map((x) => (k === x ? [the(x, c, true), mauK] : the(x, c, false))))); }
+    out.push(h('div', { class: 'sec grp-head', text: 'Chuyển động và chữ' }), h('div', { class: 'list' }, h('div', { class: 'set' }, h('b', { text: 'Chuyển động' }), seg([['', 'Theo máy'], ['du', 'Đủ'], ['nhe', 'Nhẹ'], ['tat', 'Tắt']], c.dong, (v) => dat({ dong: v })), h('small', { class: 'mut', style: 'display:block;margin-top:8px', text: { '': 'Theo mục Giảm chuyển động trong cài đặt điện thoại.', du: 'Đủ hiệu ứng riêng của từng kiểu, có cả chất liệu và cảnh động.', nhe: 'Chỉ trượt và mờ nhẹ, đỡ tốn pin.', tat: 'Không có chuyển động nào.' }[c.dong] })), h('div', { class: 'set' }, h('b', { text: 'Cỡ chữ' }), seg([['s', 'Nhỏ'], ['', 'Vừa'], ['l', 'Lớn']], LS.get('size', ''), (v) => { LS.set('size', v); look(); ve(); })), !KI.N.k && !KI.N.pal ? h('div', { class: 'set' }, h('b', { text: 'Sáng, tối' }), seg([['', c.may ? 'Theo máy tính' : 'Theo điện thoại'], ['light', 'Sáng'], ['dark', 'Tối']], LS.get('theme', ''), (v) => { LS.set('theme', v); look(); ve(); })) : null));
+    V.replaceChildren(h('header', { class: 'bar' }, h('button', { class: 'ib', 'aria-label': 'Quay lại', onclick: back }, I('back', 25)), h('div', { class: 'ttl' }, h('b', { text: 'Giao diện' }))), h('div', { class: 'scroll', style: 'padding-bottom:calc(var(--sb) + 34px)' }, out)); const sc = V.querySelector('.scroll'); sc.scrollTop = y; sc.querySelectorAll('.dirs').forEach((e, i) => { e.scrollLeft = xs[i] || 0; });
+  }
+
+  // ---------- kho theme: chỉ tải khi mở (194 KB) ----------
+  let locT = 'canh', TM = null;
+  async function khoTheme(v) {
+    const box = h('div', {}, h('div', { class: 'st' }, h('span', { class: 'spin' }), 'Đang tải kho theme')); sheet('Chọn theme', box);
+    if (!window.CGT || !window.CGTheme.all.size) try { await KI.nap('/themes-data.js'); await KI.nap('/theme-core.js'); } catch { box.replaceChildren(h('p', { class: 'mut', text: 'Không tải được kho theme. Thử lại sau.' })); return; }
+    const T = window.CGTheme; TM = TM || [...T.all.values()].filter((t) => t.kind !== 'live'); let n = 24, q = ''; const c = KI.cfg(), luoi = h('div', { class: 'tms' }), them = h('button', { class: 'btn w', style: 'margin-top:12px', text: 'Xem thêm', onclick: () => { n += 40; fill(); } }), si = h('input', { type: 'search', placeholder: 'Tìm theo tên', 'aria-label': 'Tìm theme' }), ch = h('div', { class: 'dirs loc' });
+    const lay = async (t) => { const p = T.pal(t); closeSheet(); await chon({ ...(c.may ? { id: '' } : {}), th: { id: t.id, ten: t.name, pal: p, dark: t.dark, canh: t.kind === 'scene' ? t.id : '' }, nen: true, ...(v ? { v } : {}) }); toast('Theme: ' + t.name); };
+    const o = (t) => { const p = T.pal(t); return h('button', { class: 'thm' + (c.th && c.th.id === t.id ? ' on' : ''), onclick: () => lay(t) }, t.kind === 'scene' ? h('img', { src: `/canh/${t.id}.webp`, alt: '', loading: 'lazy' }) : h('span', { class: 'mm', style: `background:${p.bg}` }, h('i', { style: `background:${p.side}` }), h('span', {}, [p.acc, p.ok, p.blue, p.pro, p.warn].map((x) => h('i', { style: 'background:' + x })))), h('span', { class: 'el', text: t.name })); };
+    const fill = () => { const k = q.toLowerCase(), L = TM.filter((t) => (k && locT === 'canh' ? 1 : locT === 'canh' ? t.kind === 'scene' : locT === 'toi' ? t.dark : locT === 'sang' ? !t.dark : 1) && (!k || t.name.toLowerCase().includes(k) || String(t.by || '').toLowerCase().includes(k))); luoi.replaceChildren(...L.slice(0, n).map(o)); if (!L.length) luoi.append(h('p', { class: 'mut', text: 'Không có theme nào khớp.' })); them.style.display = L.length > n ? '' : 'none'; ch.replaceChildren(...[['canh', 'Có cảnh nền'], ['toi', 'Tối'], ['sang', 'Sáng'], ['', 'Tất cả']].map(([x, t]) => h('button', { class: 'chip suggestion' + (locT === x ? ' on' : ''), text: t, onclick: () => { locT = x; n = 24; fill(); KI.hang(luoi, 1, '.thm', 12); } }))); };
+    let hen = 0; si.oninput = () => { q = si.value.trim(); n = 24; clearTimeout(hen); hen = setTimeout(fill, 160); }; fill(); box.replaceChildren(h('div', { class: 'srch' }, I('search', 19), si), ch, luoi, them); KI.hang(luoi, 1, '.thm', 12);
+  }
+  return { man };
+};

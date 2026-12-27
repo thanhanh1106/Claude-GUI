@@ -82,5 +82,5 @@
       if (on !== m.on) { m.on = on; api.pvWatch(m.key, on).then((s) => { if (on) nhan(m, s); }).catch(() => {}); }
     }
   }, 600);
-  CG.pv = { show: (key) => tab(of(key), true) };
+  CG.pv = { show: (key) => tab(of(key), true), co: (key) => { const m = M.get(key), s = m && m.st; return s && s.url && s.url !== 'about:blank' ? (s.dong ? 1 : 2) : 0; } }; // co: 2 = trang đang mở, 1 = đã đóng, còn hình cuối
 })();

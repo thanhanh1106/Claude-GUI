@@ -11,7 +11,7 @@ const crypto = require('crypto');
 const { countOf } = require('./phone-files.js');
 
 const PORT = 8768;
-const PLAN_OK = new Set(['approve', 'apply', 'applyRun', 'arbApply']); // duyệt Plan = cho nhiều task tự chạy → theo chung công tắc duyệt quyền
+const PLAN_OK = new Set(['approve', 'apply', 'applyRun', 'arbApply', 'taskEdit', 'taskAdd', 'setArb']); // duyệt Plan = cho nhiều task tự chạy → theo chung công tắc duyệt quyền
 const MODE_OK = new Set(['default', 'plan']); // tắt duyệt từ điện thoại thì cũng không được nới quyền của session từ điện thoại
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // bỏ I, L, O, 0, 1 cho dễ gõ
 const sha = (t) => crypto.createHash('sha256').update(String(t || '')).digest('hex');
@@ -145,18 +145,20 @@ module.exports = (D) => {
   function remove(id) { const a = { ...devs() }; delete a[id]; D.save({ phDevs: a }); drop(id); }
 
   // ---- tệp tĩnh ----
-  const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png', json: 'application/manifest+json; charset=utf-8', jpg: 'image/jpeg', mjs: 'text/javascript; charset=utf-8' };
-  const FILES = { '/': ['dir', 'index.html'], '/app.js': ['dir', 'app.js'], '/viewer.js': ['dir', 'viewer.js'], '/app.css': ['dir', 'app.css'], '/manifest.json': ['dir', 'manifest.json'], '/icon.png': ['assets', 'icon-256.png'],
-    '/marked.js': ['nm', 'marked/lib/marked.umd.js'], '/purify.js': ['nm', 'dompurify/dist/purify.min.js'], '/huong-dan/': ['assets', 'huong-dan/index.html'] };
+  const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png', json: 'application/manifest+json; charset=utf-8', jpg: 'image/jpeg', mjs: 'text/javascript; charset=utf-8', woff2: 'font/woff2', svg: 'image/svg+xml; charset=utf-8', webp: 'image/webp' };
+  const FILES = { '/': ['dir', 'index.html'], '/app.js': ['dir', 'app.js'], '/viewer.js': ['dir', 'viewer.js'], '/kieu.js': ['dir', 'kieu.js'], '/kieu-chon.js': ['dir', 'kieu-chon.js'], '/plan.js': ['dir', 'plan.js'], '/ve.js': ['dir', 've.js'], '/them.js': ['dir', 'them.js'], '/app.css': ['dir', 'app.css'], '/kieu.css': ['dir', 'kieu.css'], '/plan.css': ['dir', 'plan.css'], '/manifest.json': ['dir', 'manifest.json'], '/icon.png': ['assets', 'icon-256.png'],
+    '/marked.js': ['nm', 'marked/lib/marked.umd.js'], '/purify.js': ['nm', 'dompurify/dist/purify.min.js'], '/mau.js': ['dir', '../mau.js'], '/theme-core.js': ['dir', '../theme-core.js'], '/themes-data.js': ['dir', '../themes-data.js'], '/huong-dan/': ['assets', 'huong-dan/index.html'] };
   const CSP = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; font-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
   const cache = new Map();
   function file(p) {
     const guide = /^\/huong-dan\/([\w-]+\.(?:jpg|png))$/.exec(p);
     const pj = /^\/pdfjs\/((?:cmaps|fonts|wasm)\/)?([\w.-]+\.(?:mjs|js|bcmap|pfb|ttf))$/.exec(p); // trình đọc PDF
-    const f = guide ? ['assets', 'huong-dan/' + guide[1]] : pj && !pj[2].startsWith('.') ? ['dir', 'pdfjs/' + (pj[1] || '') + pj[2]] : FILES[p];
+    // kiểu giao diện, phông, cảnh nền: dùng chung tệp với app trên máy tính
+    const sk = /^\/skin\/(k\/[a-z0-9]{2,12}\.css|chu\/[a-z0-9-]{3,80}\.woff2|(?:list|man|chieu|chieu2|gauge|tep|shade|trong)\.js|fonts\.css)$/.exec(p), cn = /^\/canh\/([\w-]{2,60})\.(svg|webp)$/.exec(p), lv = /^\/song\/([a-z]{2,20})\.jpg$/.exec(p);
+    const f = sk ? ['dir', '../skin/' + sk[1]] : cn ? ['assets', `themes/${cn[2] === 'svg' ? 'scenes' : 'thumbs'}/${cn[1]}.${cn[2]}`] : lv ? ['assets', `live/${lv[1]}.jpg`] : guide ? ['assets', 'huong-dan/' + guide[1]] : pj && !pj[2].startsWith('.') ? ['dir', 'pdfjs/' + (pj[1] || '') + pj[2]] : FILES[p];
     if (!f) return null;
     if (cache.has(p) && !D.dev) return cache.get(p);
-    try { const buf = fs.readFileSync(path.join(D[f[0]], f[1])); const r = { buf, gz: /\.(png|jpg)$/.test(f[1]) ? null : zlib.gzipSync(buf, { level: 7 }), type: TYPES[f[1].split('.').pop()] || 'application/octet-stream', tag: '"' + sha(buf).slice(0, 20) + '"' }; cache.set(p, r); return r; } catch { return null; }
+    try { const buf = fs.readFileSync(path.join(D[f[0]], f[1])); const r = { buf, gz: /\.(png|jpg|webp|woff2)$/.test(f[1]) ? null : zlib.gzipSync(buf, { level: 7 }), type: TYPES[f[1].split('.').pop()] || 'application/octet-stream', tag: '"' + sha(buf).slice(0, 20) + '"' }; cache.set(p, r); return r; } catch { return null; }
   }
   const body = (req, max) => new Promise((ok, no) => { let n = 0; const a = []; req.on('data', (c) => { n += c.length; if (n > max) { no(Object.assign(new Error('Ảnh hoặc tin quá lớn'), { code: 413 })); req.destroy(); } else a.push(c); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(a).toString('utf8') || '{}')); } catch { no(Object.assign(new Error('Dữ liệu gửi lên bị hỏng'), { code: 400 })); } }); req.on('error', no); });
   const SID = /^[0-9a-f-]{36}$/i;
@@ -176,7 +178,7 @@ module.exports = (D) => {
       if ((req.method === 'GET' || req.method === 'HEAD') && !p.startsWith('/api/')) {
         if (p === '/huong-dan') { res.writeHead(302, { ...base, Location: '/huong-dan/' }); return res.end(); } // ảnh trong trang dùng đường dẫn tương đối
         const f = file(p); if (!f) { res.writeHead(404, base); return res.end(); }
-        const h = { ...base, 'Content-Type': f.type, 'Cache-Control': 'no-cache', ETag: f.tag, 'Content-Security-Policy': p === '/huong-dan/' ? "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'" : CSP };
+        const h = { ...base, 'Content-Type': f.type, 'Cache-Control': /^\/(skin\/chu|canh|song)\//.test(p) ? 'public, max-age=604800' : 'no-cache', ETag: f.tag, 'Content-Security-Policy': p === '/huong-dan/' ? "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'" : CSP };
         if (req.headers['if-none-match'] === f.tag) { res.writeHead(304, h); return res.end(); }
         const b = f.gz && gzOk ? (h['Content-Encoding'] = 'gzip', f.gz) : f.buf; h['Content-Length'] = b.length;
         res.writeHead(200, h); return res.end(req.method === 'HEAD' ? undefined : b);
@@ -220,6 +222,24 @@ module.exports = (D) => {
           const r = await D.chunk(q('sid'), +q('offset') || 0, q('end') ? +q('end') : Infinity);
           return json(200, { items: (r.entries || []).flatMap(itemsOf), end: r.start || 0 });
         }
+        const hoi = async (op, d, ms) => { const v = await D.ask(op, d, ms || 15000); return json(v.ok ? 200 : 400, v.ok ? v : { error: v.error || 'Không làm được' }); };
+        // ảnh nền đang dùng trên máy tính, đã thu nhỏ. Điện thoại không gửi và cũng không nhận đường dẫn
+        if (p === '/api/nen') {
+          const r = D.nen ? await D.nen() : null; if (!r) return json(404, { error: 'Máy tính không đặt ảnh nền' });
+          const h = { ...base, 'Content-Type': r.type, 'Cache-Control': 'private, no-cache', ETag: `"${r.tag}"`, 'Content-Security-Policy': "default-src 'none'; sandbox" }; if (req.headers['if-none-match'] === h.ETag) { res.writeHead(304, h); return res.end(); }
+          h['Content-Length'] = r.buf.length; res.writeHead(200, h); return res.end(r.buf);
+        }
+        if (p === '/api/plan') return hoi('planView', { id: q('id').slice(0, 80) });
+        if (p === '/api/plantext') return hoi('planView', { id: q('id').slice(0, 80), k: q('k').slice(0, 20), task: q('task').slice(0, 60) });
+        if (p === '/api/btw' || p === '/api/brief') return SID.test(q('sid')) ? hoi(p.slice(5), { sid: q('sid'), act: 'get' }) : json(400, { error: 'Thiếu session' });
+        // trang Claude đang tự thao tác: hình gần nhất và nhật ký bấm. t = hình điện thoại đang có, chưa đổi thì khỏi gửi lại
+        if (p === '/api/pv') {
+          if (!SID.test(q('sid'))) return json(400, { error: 'Thiếu session' });
+          const k = await D.ask('pvKey', { sid: q('sid') }, 10000); if (!k.ok) return json(400, { error: k.error });
+          const v = k.key && D.pv ? await D.pv(k.key) : null; if (!v) return json(200, { ok: true, none: 1 });
+          return json(200, { ok: true, url: cutS(v.url, 400), title: cutS(v.title, 200), w: v.vw, h: v.vh, halted: !!v.halted, done: !!v.dong, t: v.t || 0, log: (v.log || []).slice(-30).map((x) => ({ t: x.t, x: cutS(x.text, 300) })), ...(v.jpg && String(v.t) !== q('t') ? { d: Buffer.from(v.jpg).toString('base64') } : {}) });
+        }
+        if (p === '/api/ls' && FX) return SID.test(q('sid')) ? json(200, await FX.ls(q('sid'), q('p'))) : json(400, { error: 'Thiếu session' });
         if (p === '/api/cmds') { const v = await D.ask('cmds', { sid: SID.test(q('sid')) ? q('sid') : '' }, 10000); return json(v.ok ? 200 : 400, v); }
         if (p === '/api/find') { const v = D.find ? await D.find(q('q').slice(0, 200)) : { groups: [] }; const r = await D.ask('find', { q: q('q').slice(0, 200), hits: (v.groups || []).map((g) => ({ sid: g.sid, n: g.n, hit: (g.hits || [])[0] || null })) }, 10000); return json(r.ok ? 200 : 400, { ...r, off: !!v.off }); }
         if (/^\/api\/(file|files|diff|raw)$/.test(p) && FX) {
@@ -229,11 +249,12 @@ module.exports = (D) => {
         }
         return json(404, { error: 'Không có' });
       }
-      const OPS = { '/api/send': 'send', '/api/new': 'new', '/api/perm': 'perm', '/api/stop': 'stop', '/api/plan': 'plan', '/api/seen': 'seen', '/api/pref': 'pref', '/api/rename': 'rename' };
+      const OPS = { '/api/send': 'send', '/api/new': 'new', '/api/perm': 'perm', '/api/stop': 'stop', '/api/plan': 'plan', '/api/seen': 'seen', '/api/pref': 'pref', '/api/rename': 'rename', '/api/btw': 'btw', '/api/brief': 'brief' };
       if (p === '/api/leave') { remove(dev.id); D.notify('left', { name: dev.name }); return json(200, { ok: true }, { 'Set-Cookie': 'cgph=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0' }); }
       if (FX && p === '/api/up') return json(200, await FX.upload(dev.id, q('n'), req));
       if (FX && p === '/api/shot') return json(200, await FX.shot(dev.id, req.socket.localPort, await body(req, 24e6)));
       if (FX && p === '/api/files') { const b = await body(req, 200e3); return SID.test(b.sid) ? json(200, await FX.many(b.sid, b.ps)) : json(400, { error: 'Thiếu session' }); }
+      if (p === '/api/pvhalt') { const b = await body(req, 2000); if (!SID.test(b.sid)) return json(400, { error: 'Thiếu session' }); const k = await D.ask('pvKey', { sid: b.sid }, 10000); if (!k.ok || !k.key || !D.pvHalt) return json(400, { error: 'Claude không mở trang nào ở session này' }); D.pvHalt(k.key, !!b.on); return json(200, { ok: true }); }
       if (!OPS[p]) return json(404, { error: 'Không có' });
       const b = await body(req, 9e6);
       if (p === '/api/perm' && S().phPerm === false) return json(403, { error: 'Máy tính đang đặt: chỉ duyệt quyền tại máy tính.' });

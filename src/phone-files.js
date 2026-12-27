@@ -218,6 +218,17 @@ module.exports = (D) => {
     for (const e of [...s.edits.values()].sort((a, b) => b.t - a.t).slice(0, 300)) { try { const st = await fs.promises.stat(e.p); if (st.isFile() && real(s, e.p)) out.push({ ...brief(s, e.p, st), t: e.t, ed: e.n }); } catch { out.push({ p: e.p, n: path.basename(e.p), d: '', k: kindOf(e.p), add: e.add, del: e.del, t: e.t, ed: e.n, gone: 1 }); } }
     return { ok: true, files: out };
   }
+  // xem thư mục của session: chỉ liệt kê một cấp, trong đúng phạm vi mở được tệp
+  async function ls(sid, raw) {
+    const s = await scan(sid); if (!s.cwd || broad(s.cwd)) throw err('Session này không gắn với một thư mục dự án riêng nên không duyệt được.', 403);
+    const rel = String(raw || '').slice(0, 2000); if (odd(rel) || /^[\\/]{2}/.test(rel)) throw err('Đường dẫn không hợp lệ');
+    const p = path.resolve(s.cwd, rel), r = real(s, p); if (!r || !underDir(wkey(p), wkey(s.cwd))) throw err('Thư mục này nằm ngoài thư mục của session.', 403);
+    let L; try { L = await fs.promises.readdir(r, { withFileTypes: true }); } catch (e) { throw err(e.code === 'ENOTDIR' ? 'Đây không phải thư mục' : 'Không mở được thư mục này', 404); }
+    const BO = /^(\.git|node_modules|\$recycle\.bin|system volume information|desktop\.ini|thumbs\.db)$/i, sx = new Intl.Collator('vi', { numeric: true, sensitivity: 'base' });
+    const ds = [], fs2 = []; for (const x of L) { if (BO.test(x.name)) continue; let dir = x.isDirectory(), file = x.isFile(); if (x.isSymbolicLink()) { const q = real(s, path.join(p, x.name)); if (!q) continue; try { const st = fs.statSync(q); dir = st.isDirectory(); file = st.isFile(); } catch { continue; } } if (dir) ds.push(x.name); else if (file) fs2.push(x.name); }
+    ds.sort(sx.compare); fs2.sort(sx.compare); const cat = 400, F = await Promise.all(fs2.slice(0, cat).map(async (n) => { const f = path.join(p, n); try { return brief(s, f, await fs.promises.stat(f)); } catch { return null; } }));
+    return { ok: true, root: path.basename(s.cwd), at: path.relative(s.cwd, p).split(path.sep).filter(Boolean), dirs: ds.slice(0, 600), files: F.filter(Boolean), more: Math.max(0, fs2.length - cat) + Math.max(0, ds.length - 600) };
+  }
   async function diff(sid, p) {
     const s = await scan(sid), e = s.edits.get(wkey(path.resolve(String(p || '')))); if (!e) throw err('Session này chưa sửa tệp đó.', 404);
     return { ok: true, p: e.p, n: path.basename(e.p), add: e.add, del: e.del, ed: e.n, h: [...e.h].reverse() };
@@ -301,6 +312,6 @@ module.exports = (D) => {
   const takeUp = (dev, ids) => (Array.isArray(ids) ? ids : []).slice(0, 10).map((id) => { const x = UP.get(String(id)); if (!x || x.dev !== dev) throw err('Tệp đính kèm đã hết hạn, chọn lại tệp.'); return x.path; });
   function tidy() { try { for (const n of fs.readdirSync(D.upDir)) { const d = path.join(D.upDir, n), m = /^(\d{4}-\d\d-\d\d)-[a-f0-9]{6}$/.exec(n); if (m && Date.now() - Date.parse(m[1]) > 30 * 864e5) fs.rmSync(d, { recursive: true, force: true }); } } catch {} }
 
-  return { info, many, list, diff, serve, raw, shot, upload, takeUp, tidy, drop: (dev) => { for (const r of LIVE.get(dev) || []) r.destroy(); LIVE.delete(dev); for (const [k, t] of TK) if (t.dev === dev) TK.delete(k); for (const [k, x] of UP) if (x.dev === dev) UP.delete(k); }, _scan: scan };
+  return { info, many, list, ls, diff, serve, raw, shot, upload, takeUp, tidy, drop: (dev) => { for (const r of LIVE.get(dev) || []) r.destroy(); LIVE.delete(dev); for (const [k, t] of TK) if (t.dev === dev) TK.delete(k); for (const [k, x] of UP) if (x.dev === dev) UP.delete(k); }, _scan: scan };
 };
 Object.assign(module.exports, { shownIn, kindOf, countOf, inject, secret, cleanName, INJECT });
