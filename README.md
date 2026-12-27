@@ -4,10 +4,16 @@ Giao diện desktop cho Claude Code, bố cục theo bản Claude Code desktop m
 
 ## Dùng
 
-- Chạy `dist\ClaudeGUI-3.0.0-portable.exe` (không cần cài). Máy chỉ cần có `claude` CLI đã đăng nhập.
+- Chạy `dist\ClaudeGUI-3.0.1-portable.exe` (không cần cài). Máy chỉ cần có `claude` CLI đã đăng nhập.
 - Nếu `claude` không nằm trong PATH: Cài đặt (`Ctrl ,`) → Claude Code → "Đường dẫn Claude CLI".
 
 ## Tính năng
+
+**Mới ở 3.0.1**
+- **Khung hẹp không đè chữ**: thanh nút của ô nhập, tiêu đề và Preview tự đo chỗ rồi cất bớt món ít cần, hẹp nữa thì xuống hàng hai; chữ và icon không bị thu nhỏ. Ở layout mặc định, khung chat luôn giữ đủ chỗ, khung bên hết chỗ thì nổi lên trên.
+- **Màu chữ đủ tương phản** (WCAG AA) trên mọi kiểu giao diện, chủ đề có sẵn và theme trong kho, có bài kiểm tra tự động.
+- **Tab "Claude thao tác"** không còn trống: giữ hình cuối cả khi trang đã đóng, luôn nói rõ vì sao chưa có hình.
+- **Đi theo Claude** hiện cả lệnh đang chạy, tự theo tiếp sau 30 giây.
 
 **Mới ở 3.0.0**
 - **Kiểu giao diện** (Cài đặt → Giao diện & trang trí): 19 kiểu, 54 bộ màu: Kính, Bàn máy, Bản vẽ, Áp phích, Sổ tay, Sơn mài, Thuỷ mặc, Chàm, Đông Hồ, Hẻm đêm, Cyberpunk, Băng từ 80, Phốt-pho, Buồng lái, Đồng cỏ, Anime, Hiệp sĩ tro tàn, Game 8-bit, Đồng thau. Mỗi kiểu có phông chữ, chất liệu khung (WebGL), đồng hồ ngữ cảnh và chuyển động riêng. Kiểu tách khỏi ảnh nền: đổi nền không làm hỏng chữ. Chỉnh được mức chuyển động, độ đậm chất liệu, độ xuyên nền. "Nguyên bản" là giao diện như trước.
