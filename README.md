@@ -4,10 +4,14 @@ Giao diện desktop cho Claude Code, bố cục theo bản Claude Code desktop m
 
 ## Dùng
 
-- Chạy `dist\ClaudeGUI-3.0.1-portable.exe` (không cần cài). Máy chỉ cần có `claude` CLI đã đăng nhập.
+- Chạy `dist\ClaudeGUI-3.0.2-portable.exe` (không cần cài). Máy chỉ cần có `claude` CLI đã đăng nhập.
 - Nếu `claude` không nằm trong PATH: Cài đặt (`Ctrl ,`) → Claude Code → "Đường dẫn Claude CLI".
 
 ## Tính năng
+
+**Mới ở 3.0.2**
+- **Mỗi kiểu giao diện một chất chuyển động:** mở, đóng, đổi session, menu, hộp thoại, bấm nút, gửi tin đều có hiệu ứng riêng (shader WebGL), thêm 19 cảnh chạy lúc Claude đang làm. Chỉnh Đủ / Nhẹ / Tắt trong Cài đặt › Giao diện & trang trí.
+- **Giảm hiệu ứng** giờ tắt cả chuyển động của kiểu giao diện.
 
 **Mới ở 3.0.1**
 - **Khung hẹp không đè chữ**: thanh nút của ô nhập, tiêu đề và Preview tự đo chỗ rồi cất bớt món ít cần, hẹp nữa thì xuống hàng hai; chữ và icon không bị thu nhỏ. Ở layout mặc định, khung chat luôn giữ đủ chỗ, khung bên hết chỗ thì nổi lên trên.

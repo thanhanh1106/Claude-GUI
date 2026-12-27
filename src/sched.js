@@ -846,6 +846,12 @@
   // Có gì mới + hướng dẫn (8 bước, robot dẫn đường)
   // =====================================================================
   const NEWS = {
+    '3.0.2': [
+      ['zap', 'Mọi thao tác chạy theo chất của kiểu', 'Mở, đóng, đổi session, menu, hộp thoại, bấm nút, xoá… mỗi kiểu một hiệu ứng shader riêng: Hiệp sĩ cháy như giấy, Thuỷ mặc loang mực, Buồng lái quét ra-đa, Đồng thau mở cửa bánh răng.', true],
+      ['play', 'Cảnh riêng lúc Claude đang làm', '19 cảnh: đám cưới chuột rước kiệu, cá chép mực, tô phở neon, hiệp sĩ 8-bit nhảy gạch, tàu hoả ký tự… Claude chờ bạn trả lời thì cảnh chạy chậm lại.', true],
+      ['arrowUp', 'Gửi tin cũng có chiêu riêng', 'Máy bay giấy, vàng quỳ rắc, nhát kiếm, luồng sáng… chạy từ ô nhập tới đúng tin vừa gửi rồi tan.'],
+      ['settings', 'Muốn yên tĩnh thì chỉnh được', 'Cài đặt › Giao diện & trang trí › Chuyển động: Đủ, Nhẹ hoặc Tắt. Công tắc "Giảm hiệu ứng" giờ cũng tắt hẳn chuyển động của kiểu giao diện.'],
+    ],
     '3.0.1': [
       ['layers', 'Kéo khung hẹp cỡ nào cũng không đè chữ', 'Ô nhập tự cất bớt món ít cần rồi xuống hàng hai, chữ và icon giữ nguyên cỡ. Preview, Chi tiết, Kanban, Autopilot, thanh tiêu đề cũng vậy. Cửa sổ nhỏ mà mở nhiều khung thì khung chat vẫn còn đủ chỗ.', true],
       ['palette', 'Chữ rõ trên mọi kiểu và theme', 'Sửa tin nhắn của bạn bị chữ đen trên nền tối khi bật bong bóng gradient. Hơn một nghìn theme và mọi kiểu giao diện được nâng màu chữ phụ, liên kết, trạng thái cho đủ tương phản.', true],
@@ -912,7 +918,7 @@
     const st = S().settings;
     let items = NEWS[v] || (force ? NEWS['1.7.0'] : null);
     if (!items) return;
-    if (v === '3.0.1' && !force && !/^3\./.test(st.seenVersion || '')) items = [...NEWS['3.0.0'], ...items]; // lên thẳng từ 2.x: gộp cả điểm mới của 3.0.0
+    if (v === '3.0.2' && !force) { const cu = st.seenVersion || ''; if (cu !== '3.0.1') items = [...items, ...NEWS['3.0.1']]; if (!/^3\./.test(cu)) items = [...NEWS['3.0.0'], ...items]; } // nhảy cóc phiên bản thì gộp cả điểm mới của các bản bỏ qua
     if (!force && st.seenVersion === v) return;
     api.setSettings({ seenVersion: v }).then((s) => { S().settings = s; });
     const bot = h('div', { class: 'wn-bot' });
@@ -922,10 +928,10 @@
     let m = null;
     const close = () => m && m.close();
     m = modal(null, body, [
-      v === '3.0.1' ? null : h('button', { class: 'btn', text: 'Để sau', onclick: () => { close(); renderNav(); } }),
+      v === '3.0.2' ? h('button', { class: 'btn', text: 'Chỉnh chuyển động', onclick: () => { close(); CG.openSettings('look'); } }) : h('button', { class: 'btn', text: 'Để sau', onclick: () => { close(); renderNav(); } }),
       v === '3.0.0' ? h('button', { class: 'btn', text: 'Thử đổi layout', onclick: () => { close(); if (CG.layout) CG.layout.open(); } }) : null,
       v === '3.0.0' ? h('button', { class: 'btn primary', text: 'Chọn kiểu giao diện', onclick: () => { close(); CG.openSettings('look'); } })
-        : v === '3.0.1' ? h('button', { class: 'btn primary', text: 'Đã hiểu', onclick: () => { close(); renderNav(); } })
+        : v === '3.0.2' ? h('button', { class: 'btn primary', text: 'Đã hiểu', onclick: () => { close(); renderNav(); } })
         : v === '2.1.0' || v === '2.3.0' || v === '2.3.1' ? h('button', { class: 'btn primary', text: v === '2.1.0' ? 'Kết nối điện thoại' : 'Mở trang Điện thoại', onclick: () => { close(); CG.openSettings('phone'); } })
         : h('button', { class: 'btn primary', text: 'Xem hướng dẫn Autopilot (1 phút)', onclick: () => { close(); openPage(); setTimeout(tour, 250); } }),
     ].filter(Boolean), { cls: 'wn-modal' });
