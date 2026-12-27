@@ -61,7 +61,7 @@
 .lkd-in { flex: 1; font-size: 13px; }
 .lkd-hint { display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--faint); padding: 2px 12px 8px; cursor: pointer; }
 .msg-user.lark .bubble { background: color-mix(in srgb, #3370ff 14%, var(--surface)); border: 1px solid color-mix(in srgb, #3370ff 45%, var(--border)); border-radius: 14px; font-size: 13.5px; }
-.sess .s-lark { background: #3370ff; color: #fff; border-radius: 8px; font-size: 10.5px; padding: 0 5px; line-height: 15px; flex: none; }
+.sess .s-lark { background: #3370ff; color: #fff; border-radius: 8px; font-size: 11px; padding: 0 5px; line-height: 15px; flex: none; }
 
 /* Hướng dẫn tạo bot (lark-guide.js) — màn hình Lark Developer vẽ lại */
 .lg { --lk: #3370ff; display: flex; flex-direction: column; gap: 12px; width: 100%; }
@@ -70,7 +70,7 @@
 .lg-step span { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); font-weight: 600; flex: none; }
 .lg-step em { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lg-step.on { border-color: var(--lk); color: var(--text); }
-.lg-step.on span { background: var(--lk); color: #fff; }
+.lg-step.on span { background: color-mix(in srgb, var(--lk) 84%, #000); color: #fff; }
 .lg-step.done span { background: color-mix(in srgb, var(--lk) 30%, var(--surface-2)); color: var(--text); }
 .lg-step:not(.on) em { display: none; }
 .lg-title { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
@@ -89,7 +89,7 @@
 .lg-nav { background: #fff; border-right: 1px solid #e4e6e9; padding: 8px 6px; }
 .lg-app { display: flex; align-items: center; gap: 6px; padding: 4px 6px 8px; border-bottom: 1px solid #eef0f2; margin-bottom: 6px; }
 .lg-ico { width: 20px; height: 20px; border-radius: 6px; background: var(--lk); color: #fff; display: grid; place-items: center; font-size: 11px; font-weight: 700; flex: none; }
-.lg-gt { font-size: 10.5px; color: #8f959e; padding: 6px 6px 2px; }
+.lg-gt { font-size: 11px; color: #8f959e; padding: 6px 6px 2px; }
 .lg-ni { padding: 4px 8px; border-radius: 6px; color: #373c43; }
 .lg-ni.on { background: #e1eaff; color: var(--lk); font-weight: 600; }
 .lg-main { padding: 12px 14px; display: flex; flex-direction: column; gap: 9px; }
@@ -113,7 +113,7 @@
 .lg-tr > div { flex: 1; }
 .lg-tr.must code { font-weight: 700; }
 .lg-ok { color: #34a853; font-weight: 700; }
-.lg-tag { font-size: 10.5px; border-radius: 4px; padding: 1px 6px; background: #eef0f2; color: #646a73; white-space: nowrap; }
+.lg-tag { font-size: 11px; border-radius: 4px; padding: 1px 6px; background: #eef0f2; color: #646a73; white-space: nowrap; }
 .lg-tag.must { background: #e1eaff; color: var(--lk); }
 .lg-box { background: #fff; border: 1px solid #e4e6e9; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
 .lg-radio { display: flex; gap: 8px; align-items: flex-start; padding: 4px 6px; border-radius: 6px; }
@@ -150,7 +150,7 @@ video.lkd-img { cursor: default; }
 .lkd-file.err { cursor: default; color: var(--warn); }
 .lkd-kb { color: var(--faint); font-size: 11px; }
 .lkd-read { align-self: flex-end; font-size: 11px; color: var(--faint); margin: 1px 2px 2px; }
-.lkd-read.on { color: #3370ff; }
+.lkd-read.on { color: light-dark(#1f57d6, #86acff); }
 #lark-dock.drop { outline: 2px dashed #3370ff; outline-offset: -4px; }
 
 /* 1.16.1: đóng hội thoại */

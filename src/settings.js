@@ -148,7 +148,7 @@
     root.innerHTML = '';
     savedFlash = h('span', { class: 'st-saved', text: '✓ Đã lưu' });
     const pill = h('div', { class: 'st-pill' });
-    const nav = h('nav', { class: 'st-nav has-pill' }, h('div', { class: 'st-nav-title' }, logo(18), 'Cài đặt'), pill,
+    const nav = h('nav', { class: 'st-nav has-pill sk-ben' }, h('div', { class: 'st-nav-title' }, logo(18), 'Cài đặt'), pill,
       SECTIONS.map(([k, l, ic]) => h('button', { 'data-k': k, onclick: () => { if (current !== k) { current = k; render(); } } }, icon(ic, 15), h('span', { text: l }), h('span', { class: 'update-dot hidden' }))));
     const content = h('div', { class: 'st-content' });
     const s2 = h('div', { class: 'settings' }, nav, content, h('div', { class: 'st-top' }, savedFlash, h('button', { class: 'icon-btn', html: svg('x', 18), title: 'Đóng (Esc)', onclick: CG.closeSettings })));

@@ -51,9 +51,9 @@
 .ap-task.s-skip { opacity: .6; }
 .ap-th { display: flex; flex-wrap: wrap; gap: 6px 9px; align-items: center; padding: 7px 10px; cursor: pointer; }
 .ap-dot { flex: none; width: 22px; height: 22px; border-radius: 7px; background: var(--surface-2); display: grid; place-items: center; font-size: 11.5px; color: var(--muted); font-weight: 600; }
-.ap-dot.done { background: var(--add-fg); color: #fff; }
-.ap-dot.ask, .ap-dot.part, .ap-dot.pause { background: var(--warn); color: #fff; }
-.ap-dot.err { background: var(--del-fg); color: #fff; }
+.ap-dot.done { background: var(--add-fg); color: var(--bg); }
+.ap-dot.ask, .ap-dot.part, .ap-dot.pause { background: var(--warn); color: var(--bg); }
+.ap-dot.err { background: var(--del-fg); color: var(--bg); }
 .ap-dot .spinner { width: 13px; height: 13px; }
 .ap-tt { flex: 1 1 260px; min-width: 0; }
 .ap-tt b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
@@ -113,7 +113,7 @@
 .ap-trk-lbl { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
 .ap-trk-bot { position: absolute; top: 4px; transition: left .9s ease; cursor: default; }
 .ap-cart { position: absolute; right: 100%; bottom: 2px; margin-right: -6px; font-size: 20px; line-height: 1; transform: scaleX(-1); }
-.ap-cart b { position: absolute; left: 50%; top: -6px; transform: scaleX(-1) translateX(50%); font: 700 10px/1 'Segoe UI', sans-serif; color: #fff; background: #d97757; border-radius: 8px; padding: 1px 4px; }
+.ap-cart b { position: absolute; left: 50%; top: -6px; transform: scaleX(-1) translateX(50%); font: 700 11px/1 'Segoe UI', sans-serif; color: #fff; background: #d97757; border-radius: 8px; padding: 1px 4px; }
 .ap-cart b:empty { display: none; }
 .ap-trk.hold .ap-trk-bot { cursor: pointer; }
 .ap-trk.walk .ap-trk-bot { animation: ap-walk .9s ease-in-out infinite; }
@@ -121,14 +121,14 @@
 
 /* ---- chạy song song ---- */
 .ap-par { font-size: 11px; border-radius: 9px; padding: 0 7px; white-space: nowrap; flex: none; }
-.ap-par.y { background: color-mix(in srgb, #5aa9ff 18%, transparent); color: #8fc3ff; }
+.ap-par.y { background: color-mix(in srgb, #5aa9ff 18%, transparent); color: var(--blue); }
 .ap-par.n { background: var(--surface-2); color: var(--faint); }
 .ap-chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
-.ap-chip { font: 11.5px var(--mono); background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; color: #e5c07b; }
+.ap-chip { font: 11.5px var(--mono); background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; color: light-dark(#7a5200, #e5c07b); }
 .ap-chip b { cursor: pointer; color: var(--faint); margin-left: 5px; font-weight: 400; }
 .ap-chip b:hover { color: var(--err, #e06c6c); }
 .ap-pard { display: flex; flex-direction: column; gap: 2px; }
-.ap-warn { color: #e5b45a; font-size: 12px; }
+.ap-warn { color: var(--warn); font-size: 12px; }
 .ap-live { background: var(--surface-2); border-radius: 7px; padding: 6px 9px; font-size: 12px; display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
 .ap-live b { font-size: 11.5px; color: var(--muted); }
 .ap-tl { background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 8px 12px; display: flex; flex-direction: column; gap: 3px; margin: 8px 0; }

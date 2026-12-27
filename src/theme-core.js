@@ -2,7 +2,7 @@
 // Lõi của kho theme: tra theme theo id ("x:<id>") và đổ bảng màu thành biến CSS của app.
 // Dùng chung cho cửa sổ chính và cửa sổ xem tách riêng (popout). Dữ liệu: themes-data.js (tạo tự động).
 (() => {
-  const D = window.CGT;
+  const D = window.CGT, M = window.CGMau;
   if (!D) return;
   const all = new Map();
   for (const s of D.scenes) all.set(s.id, { ...s, kind: 'scene', by: s.src === 'an' ? 'Anthropic' : 'PerspicaciousGuy' });
@@ -12,7 +12,8 @@
   function tuneLive(k, c, dark) { const t = all.get('live-' + k); if (t && /^[0-9a-f]{120}$/.test(c || '') && (t.c !== c || !!t.dark !== !!dark)) Object.assign(t, { c, dark: dark ? 1 : 0, rev: t.rev + 1 }); }
   function tuneFrom(settings) { const p = ((((settings || {}).decor || {}).live) || {}).pal || {}; for (const k of Object.keys(p)) if (Array.isArray(p[k])) tuneLive(k, p[k][0], p[k][1]); }
   const get = (theme) => (typeof theme === 'string' && theme.startsWith('x:') && all.get(theme.slice(2))) || null;
-  const pal = (t) => Object.fromEntries(D.K.map((k, i) => [k, '#' + t.c.substr(i * 6, 6)]));
+  // bảng màu gốc của theme, đã nâng màu chữ cho đủ tương phản (mau.js)
+  const pal = (t) => M.docDuoc(Object.fromEntries(D.K.map((k, i) => [k, '#' + t.c.substr(i * 6, 6)])));
   const VARS = { '--bg': 'bg', '--sidebar': 'side', '--surface': 'surf', '--surface-2': 'surf2', '--text': 'text', '--text-2': 'text2', '--muted': 'muted', '--faint': 'faint', '--border': 'border', '--border-strong': 'border2', '--accent': 'acc', '--on-accent': 'on', '--user-bg': 'user', '--code-bg': 'code', '--ok': 'ok', '--err': 'err', '--warn': 'warn', '--blue': 'blue', '--add-fg': 'ok', '--del-fg': 'err', '--logo': 'acc', '--term-bg': 'code' };
   // Viết thành thẻ <style> (không đặt inline) để "Màu nhấn" tự chọn của người dùng vẫn đè lên được
   function css(t, R = ':root[data-theme="x"]') {

@@ -597,13 +597,14 @@
   function applyAccent() {
     const a = cfg().accent;
     const st = document.documentElement.style;
-    if (!a || !/^#[0-9a-f]{6}$/i.test(a)) { for (const k of ['--accent', '--accent-hover', '--accent-soft', '--on-accent', '--logo']) st.removeProperty(k); return; }
+    if (!a || !/^#[0-9a-f]{6}$/i.test(a)) { for (const k of ['--accent', '--accent-hover', '--accent-soft', '--accent-nen', '--on-accent', '--logo']) st.removeProperty(k); return; }
     const n = parseInt(a.slice(1), 16);
     const L = ((n >> 16) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114) / 255;
     st.setProperty('--accent', a);
     st.setProperty('--accent-hover', `color-mix(in srgb, ${a} 84%, ${L > 0.6 ? '#000' : '#fff'})`);
     st.setProperty('--accent-soft', `color-mix(in srgb, ${a} 15%, transparent)`);
-    st.setProperty('--on-accent', L > 0.62 ? '#1a1a1a' : '#ffffff');
+    st.setProperty('--accent-nen', a);
+    st.setProperty('--on-accent', CGMau.chuTren(a));
     st.setProperty('--logo', a);
   }
 

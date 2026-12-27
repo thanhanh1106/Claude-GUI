@@ -1541,7 +1541,8 @@
     mb.className = 'ctl mode ' + mm.cls;
     $('#ctl-mode-icon').innerHTML = svg(mm.icon, 14);
     $('#ctl-mode-name').textContent = mm.label;
-    $('#ctl-model-name').textContent = `${modelLabel(c.model)} · ${effortLabel(c.effort || defaultEffort(c.model))}`;
+    const ml = modelLabel(c.model), ef = ` · ${effortLabel(c.effort || defaultEffort(c.model))}`, mn = $('#ctl-model-name');
+    if (mn.textContent !== ml + ef) mn.replaceChildren(ml, h('span', { class: 'suc', text: ef }));
     const send = els.send;
     const stopMode = c.busy && !els.input.value.trim() && !S.attachments.length;
     send.classList.toggle('stop', stopMode);

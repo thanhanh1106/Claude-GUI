@@ -16,9 +16,9 @@
   const dong = () => (reduced() || lite() ? 'tat' : cfg().dong);
 
   // ---------- màu + phông ----------
-  const themeOf = (k, b) => ({ kind: 'color', dark: b.d ? 1 : 0, c: SK.c120({ ...SK.pal(b), acc: accText(SK.pal(b)) }) });
+  const themeOf = (k, b) => ({ kind: 'color', dark: b.d ? 1 : 0, c: SK.c120({ ...SK.pal(b), acc: accText(SK.pal(b), b.vet) }) });
   // --accent cũng là màu chữ (liên kết, nhãn) nên phải đủ tương phản; nút chính vẫn dùng màu gốc (--sk-a)
-  const accText = (p) => { let c = p.acc, i = 0; const to = SK.lum(p.bg) < .18 ? '#ffffff' : '#000000', kho = [p.bg, p.user, ...(SK.ratio(p.text, p.side) > 6 ? [p.side] : [])]; while (i++ < 20 && kho.some((x) => SK.ratio(c, x) < 4.5)) c = SK.mix(c, to, .05); return c; };
+  const accText = (p, vet) => { let c = p.acc, i = 0; const to = SK.lum(p.bg) < .18 ? '#ffffff' : '#000000', kho = [p.bg, p.user, ...(vet ? [vet] : []), ...(SK.ratio(p.text, p.side) > 6 ? [p.side] : [])]; while (i++ < 20 && kho.some((x) => SK.ratio(c, x) < 4.5)) c = SK.mix(c, to, .05); return c; };
   function css(k, b) {
     const R = 'html[data-skin][data-skin]', p = SK.pal(b), t = themeOf(k, b), P = b.p;
     let s = T.css(t, R).replace(/--(accent|accent-hover|accent-soft|on-accent|logo):([^;}]+)/g, '--$1:$2 !important');
@@ -53,7 +53,7 @@
     if (doiBien || o.lieu) lieu(); else if (M) M.u.uK = c.hieu / 100;
     if (M) M.ngung(dong() === 'tat');
     if (doiKieu) { hieu(); trangTri(); }
-    viTri(); dongHo(); poke(900); if (CG.layout) CG.layout.ve(); // lề và viền mỗi kiểu một khác
+    viTri(); dongHo(); if (CG.vua) CG.vua.lai(); poke(900); if (CG.layout) CG.layout.ve(); // lề và viền mỗi kiểu một khác
     if (doiBien && CG.applyTheme && !o.tuTheme) CG.applyTheme(S().settings.theme);
     if (o.vao && CG.skinFx) CG.skinFx.vao(doiKieu);
   }

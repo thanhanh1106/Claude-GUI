@@ -52,6 +52,6 @@
 .pl-bag button { width: 42px; height: 42px; border-radius: 10px; border: 1px solid #2f3443; background: #262a36; color: #e8eaf0; font-size: 19px; cursor: pointer; position: relative; padding: 0; }
 .pl-bag button:hover:not(:disabled) { border-color: #3ff2ff; }
 .pl-bag button:disabled { opacity: .35; cursor: not-allowed; }
-.pl-bag button small { position: absolute; right: 2px; bottom: 0; font-size: 9px; color: #9aa1b2; }
+.pl-bag button small { position: absolute; right: 2px; bottom: 0; font-size: 11px; color: #9aa1b2; }
 .mcs .pl-spin { transform-box: fill-box; transform-origin: 50% 50%; animation: pl-spin .25s linear infinite; } @keyframes pl-spin { 50% { transform: scaleX(.15); } }
 .mcs .pl-cape { transform-box: fill-box; transform-origin: 50% 0; animation: pl-cape 2.2s ease-in-out infinite; } @keyframes pl-cape { 50% { transform: skewX(4deg) scaleY(1.03); } }

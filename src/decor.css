@@ -65,7 +65,8 @@ body.logo-glow .logo.spin svg { animation: spin 3s linear infinite, fx-glow 1.6s
 
 /* ================= Bong bóng gradient ================= */
 body.fx-bubble .msg-user .bubble {
-  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 45%, #7b5cff) 60%, color-mix(in srgb, var(--accent) 35%, #ff5ca8));
+  --nn: var(--accent-nen, var(--accent)); --ng: oklch(from var(--on-accent, #fff) calc(1 - l) 0 h); /* xoay sắc của màu nhấn rồi ngả nhẹ về phía ngược màu chữ: chữ rõ từ đầu tới cuối */
+  background: linear-gradient(135deg, var(--nn), color-mix(in oklab, oklch(from var(--nn) l c calc(h - 38)) 91%, var(--ng)) 60%, color-mix(in oklab, oklch(from var(--nn) l c calc(h - 80)) 84%, var(--ng)));
   color: var(--on-accent, #fff); border-color: transparent; box-shadow: 0 4px 14px -6px color-mix(in srgb, var(--accent) 70%, transparent);
 }
 body.fx-bubble .msg-user .bubble a { color: inherit; text-decoration: underline; }
@@ -90,7 +91,7 @@ body.fx-bubble .msg-user .bubble a { color: inherit; text-decoration: underline;
 .bg-thumb { position: relative; width: 220px; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-2) center / cover no-repeat; flex: none; display: flex; align-items: center; justify-content: center; color: var(--faint); font-size: 12px; }
 .bg-thumb img, .bg-thumb video { width: 100%; height: 100%; object-fit: cover; }
 .bg-thumb .focal { position: absolute; border: 2px dashed #fff; border-radius: 6px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .28); pointer-events: none; }
-.bg-thumb .focal::after { content: 'chủ thể'; position: absolute; top: -1px; left: -1px; background: #fff; color: #000; font-size: 10px; padding: 0 4px; border-radius: 0 0 4px 0; }
+.bg-thumb .focal::after { content: 'chủ thể'; position: absolute; top: -1px; left: -1px; background: #fff; color: #000; font-size: 11px; padding: 0 4px; border-radius: 0 0 4px 0; }
 .bg-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1; }
 .bg-side .bg-name { font-weight: 600; word-break: break-all; }
 .bg-side .row { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -147,12 +148,12 @@ body.fx-bubble .msg-user .bubble a { color: inherit; text-decoration: underline;
 .mbub .mb-sub { opacity: .7; font-size: 11.5px; }
 .mbub .mb-acts { display: flex; gap: 6px; margin-top: 7px; flex-wrap: wrap; }
 .mbub button { border: 0; border-radius: 7px; padding: 3px 10px; font: inherit; font-size: 12px; cursor: pointer; background: color-mix(in srgb, var(--bg) 22%, var(--text)); color: var(--bg); }
-.mbub button.p { background: var(--accent); color: #fff; }
+.mbub button.p { background: var(--accent-nen, var(--accent)); color: var(--on-accent, #fff); }
 .mbub .mb-x { position: absolute; top: 2px; right: 6px; opacity: .5; cursor: pointer; font-size: 13px; }
 .mbub.warn { box-shadow: var(--shadow-lg), 0 0 0 2px #ffbc46; }
 /* phiên khác đang chờ bạn trả lời (robot vẫy về phía này) */
 #session-list .sess.m-wait { box-shadow: 0 0 0 1px #ffbc46 inset; }
-#session-list .sess.m-wait .s-title { color: #e0a23a; }
+#session-list .sess.m-wait .s-title { color: var(--warn); }
 /* bảng "Robot của tôi" */
 .modal.m-wide { width: min(720px, 94vw); max-width: none; }
 .mpanel { display: grid; grid-template-columns: 180px 1fr; gap: 18px; min-width: 560px; }
@@ -187,7 +188,7 @@ body.m-at-comp .mslot-comp { width: 46px; height: 30px; }
 .mpanel .mp-badge { display: grid; grid-template-columns: 26px 1fr; column-gap: 6px; align-items: center; border: 1px dashed var(--border); border-radius: 9px; padding: 5px 8px; font-size: 12.5px; opacity: .55; filter: grayscale(1); }
 .mpanel .mp-badge.on { opacity: 1; filter: none; border-style: solid; border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
 .mpanel .mp-badge .mp-bi { grid-row: span 2; font-size: 20px; text-align: center; }
-.mpanel .mp-badge small { color: var(--muted); font-size: 10.5px; line-height: 1.25; }
+.mpanel .mp-badge small { color: var(--muted); font-size: 11px; line-height: 1.25; }
 .mtip .mtip-w { margin-top: 3px; }
 .mbub .mb-code { display: block; margin-top: 4px; font-size: 11px; font-family: var(--mono, Consolas, monospace); opacity: .85; overflow-wrap: anywhere; }
 
@@ -233,4 +234,4 @@ body.pl-away .pl-mini, body.pl-away .pl-shadow, body.pl-away .pl-think, body.pl-
 .bp-tl { display: grid; grid-template-columns: repeat(24, 1fr); height: 26px; border-radius: 6px; overflow: hidden; border: 1px solid var(--border); }
 .bp-tl div { background: var(--surface-2) center / cover; border-right: 1px solid rgba(0, 0, 0, .2); }
 .bp-tl div.now { box-shadow: inset 0 0 0 2px var(--accent); }
-.bp-tlx { display: flex; justify-content: space-between; color: var(--faint); font-size: 10.5px; margin-top: 2px; }
+.bp-tlx { display: flex; justify-content: space-between; color: var(--faint); font-size: 11px; margin-top: 2px; }
