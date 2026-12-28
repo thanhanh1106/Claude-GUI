@@ -846,6 +846,9 @@
   // Có gì mới + hướng dẫn (8 bước, robot dẫn đường)
   // =====================================================================
   const NEWS = {
+    '3.0.5': [
+      ['image', 'Nền không còn đen khi driver đồ hoạ khởi động lại', 'Card đồ hoạ bị treo rồi tự khởi động lại thì trước đây video nền đứng, khung đen tới khi mở lại app. Giờ app tự dựng lại nền, khung trong và hiệu ứng sau một hai giây.', true],
+    ],
     '3.0.4': [
       ['phone', 'Điện thoại có đủ 19 kiểu giao diện', 'Trang trên điện thoại tự theo kiểu, màu và ảnh nền của máy tính, có đủ chuyển động riêng của từng kiểu. Muốn khác thì vào Máy › Kiểu, theme, chuyển động để chọn riêng. Đang mở sẵn trang thì tải lại một lần để nhận bản mới.', true],
       ['clock', 'Autopilot trên điện thoại làm lại', 'Xem tiến độ, tiền, thời gian còn lại và dòng thời gian của từng task. Nhắn, tạm dừng, chạy lại, sửa nội dung, đổi model và thứ tự, thêm task hoặc lập Plan mới ngay trên điện thoại.', true],
@@ -929,7 +932,7 @@
     const st = S().settings;
     let items = NEWS[v] || (force ? NEWS['1.7.0'] : null);
     if (!items) return;
-    if (v === '3.0.4' && !force) { const cu = st.seenVersion || ''; for (const x of ['3.0.3', '3.0.2', '3.0.1']) { if (cu === x) break; items = [...items, ...NEWS[x]]; } if (!/^3\./.test(cu)) items = [...NEWS['3.0.0'], ...items]; } // nhảy cóc phiên bản thì gộp cả điểm mới của các bản bỏ qua
+    if (v === '3.0.5' && !force) { const cu = st.seenVersion || ''; for (const x of ['3.0.4', '3.0.3', '3.0.2', '3.0.1']) { if (cu === x) break; items = [...items, ...NEWS[x]]; } if (!/^3\./.test(cu)) items = [...NEWS['3.0.0'], ...items]; } // nhảy cóc phiên bản thì gộp cả điểm mới của các bản bỏ qua
     if (!force && st.seenVersion === v) return;
     api.setSettings({ seenVersion: v }).then((s) => { S().settings = s; });
     const bot = h('div', { class: 'wn-bot' });
@@ -939,9 +942,10 @@
     let m = null;
     const close = () => m && m.close();
     m = modal(null, body, [
-      h('button', { class: 'btn', text: 'Để sau', onclick: () => { close(); renderNav(); } }),
+      v === '3.0.5' ? null : h('button', { class: 'btn', text: 'Để sau', onclick: () => { close(); renderNav(); } }),
       v === '3.0.0' ? h('button', { class: 'btn', text: 'Thử đổi layout', onclick: () => { close(); if (CG.layout) CG.layout.open(); } }) : null,
       v === '3.0.0' ? h('button', { class: 'btn primary', text: 'Chọn kiểu giao diện', onclick: () => { close(); CG.openSettings('look'); } })
+        : v === '3.0.5' ? h('button', { class: 'btn primary', text: 'Đã hiểu', onclick: () => { close(); renderNav(); } })
         : v === '2.1.0' || v === '2.3.0' || v === '2.3.1' || v === '3.0.4' ? h('button', { class: 'btn primary', text: v === '2.1.0' ? 'Kết nối điện thoại' : 'Mở trang Điện thoại', onclick: () => { close(); CG.openSettings('phone'); } })
         : h('button', { class: 'btn primary', text: 'Xem hướng dẫn Autopilot (1 phút)', onclick: () => { close(); openPage(); setTimeout(tour, 250); } }),
     ].filter(Boolean), { cls: 'wn-modal' });

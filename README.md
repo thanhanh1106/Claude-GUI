@@ -4,10 +4,13 @@ Giao diện desktop cho Claude Code, bố cục theo bản Claude Code desktop m
 
 ## Dùng
 
-- Chạy `dist\ClaudeGUI-3.0.4-portable.exe` (không cần cài). Máy chỉ cần có `claude` CLI đã đăng nhập.
+- Chạy `dist\ClaudeGUI-3.0.5-portable.exe` (không cần cài). Máy chỉ cần có `claude` CLI đã đăng nhập.
 - Nếu `claude` không nằm trong PATH: Cài đặt (`Ctrl ,`) → Claude Code → "Đường dẫn Claude CLI".
 
 ## Tính năng
+
+**Mới ở 3.0.5**
+- **Tự hồi phục khi driver đồ hoạ khởi động lại**: trước đây video nền đứng, khung đen tới khi mở lại app. Giờ nền, khung trong và lớp hiệu ứng tự dựng lại; thử tối đa 4 lần trong 10 phút.
 
 **Mới ở 3.0.4 (trên điện thoại)**
 - **19 kiểu giao diện, theme, chuyển động** như trên máy tính: tự theo máy tính hoặc chọn riêng ở Máy › Kiểu, theme, chuyển động. Ảnh nền được đo để chữ phụ cũng đủ tương phản 4,5. Có ba mức chuyển động Đủ / Nhẹ / Tắt.
