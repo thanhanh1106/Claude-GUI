@@ -80,6 +80,7 @@
 
   // ---------- chất liệu khung ----------
   let M = null, lLieu = null;
+  const hoiLieu = SH.hoi(() => { if (!K || M) return; lieu(); if (!M) return void (cfg().hieu && !lite() && hoiLieu()); M.ngung(dong() === 'tat'); trongLai(true); });
   function lieu() {
     if (M) { M.huy(); M = null; }
     const c = cfg(); goc.classList.remove('sk-sh');
@@ -89,7 +90,7 @@
     lLieu.className = tren ? 'tren' : '';
     try {
       M = SH.tao(lLieu, SH.MAT[K.id], { u: { uK: c.hieu / 100, uD: B.d ? 1 : 0, uN: rgb1(B.s[0]), uS: rgb1(B.s[1]), uG: rgb1(B.s[0]), uBo: parseFloat(cs.getPropertyValue('--bok')) || 0, uCat: K.cat || 0, uTren: tren ? 1 : 0 },
-        mat() { M = null; goc.classList.remove('sk-sh'); } }); // mất ngữ cảnh WebGL: khung quay về màu đặc bằng CSS
+        mat() { M = null; goc.classList.remove('sk-sh'); hoiLieu(); } }); // mất ngữ cảnh WebGL: khung tạm vẽ bằng CSS rồi tự dựng lại
     } catch (e) { console.warn('[skin]', e.message); M = null; }
     if (M && !tren) goc.classList.add('sk-sh');
     cuRect = ''; poke(600);

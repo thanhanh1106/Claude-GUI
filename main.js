@@ -17,6 +17,8 @@ if (process.env.CLAUDE_GUI_USERDATA) app.setPath('userData', process.env.CLAUDE_
 // (vòng lặp quay về đầu, có gì đè lên, đổi ảnh nền, đổi cỡ cửa sổ) màn hình nháy đen một khung. Vẽ video chung với
 // phần còn lại của giao diện thì hết nháy (tốn thêm chút GPU, không đáng kể với một video nền).
 if (process.platform === 'win32') app.commandLine.appendSwitch('disable-direct-composition-video-overlays');
+// Driver đồ hoạ khởi động lại vài lần là Chromium cấm hẳn WebGL tới khi mở lại app → nền và khung không dựng lại được. App tự giới hạn số lần thử (CGShade.hoi).
+app.disableDomainBlockingFor3DAPIs();
 
 // ---------- Settings ----------
 // Mã ứng dụng cho thanh tác vụ / thông báo Windows (CLAUDE_GUI_APPID chỉ dùng khi chạy thử song song)

@@ -79,7 +79,8 @@
     // một lần là không ai gọi lại → mỗi 3 giây kiểm tra: đáng lẽ phải chạy mà đang dừng / khung hình không nhích thì cho chạy lại.
     const kick = () => {
       const v = BG.media.querySelector('video');
-      if (!v || document.hidden || reduced() || v.readyState < 2) { BG.vt = null; return; }
+      if (v && v.error && !BG.cho) hoiVideo();
+      if (!v || v.error || document.hidden || reduced() || v.readyState < 2) { BG.vt = null; return; }
       if (v.paused || v.ended) { v.play().catch(() => {}); BG.vt = null; return; }
       if (BG.vt != null && v.currentTime === BG.vt) {
         // giải mã bị kẹt: tua nhẹ để trình phát nạp lại khung hình (không load() lại — sẽ chèn video thêm lần nữa)
@@ -90,6 +91,12 @@
     BG.stuck = 0;
     setInterval(kick, 3000);
     window.addEventListener('focus', kick);
+  }
+  // GPU sập thì video nền báo lỗi giải mã và đứng đen: nạp lại từ đầu, bỏ qua hiệu ứng chuyển ảnh vì khung cũ không còn hình
+  let hoiV = null;
+  function hoiVideo() {
+    if (!hoiV) hoiV = window.CGShade.hoi(() => { BG.cho = false; if (!BG.src || BG.src !== BG.hong) return; BG.src = ''; BG.media.innerHTML = ''; applyBg(); });
+    BG.hong = BG.src; return (BG.cho = hoiV());
   }
   function applyBg() {
     veBg();
@@ -164,7 +171,7 @@
       const fill = h('canvas', { class: 'bg-fill hidden', width: 48, height: Math.max(8, Math.round(48 * ih / iw)) });
       try { fill.getContext('2d').drawImage(el, 0, 0, fill.width, fill.height); } catch {}
       BG.fill = fill;
-      BG.el = el;
+      BG.el = el; BG.hong = '';
       BG.media.append(fill, el);
       if (BG.guard) BG.media.append(BG.guard.cv);
       if (!BG.focal) {
@@ -181,7 +188,7 @@
       v.muted = true;
       v.autoplay = !reduced();
       v.onloadeddata = () => { ready(v, v.videoWidth, v.videoHeight); if (!reduced() && !document.hidden) v.play().catch(() => {}); };
-      v.onerror = () => CG.toast('Không phát được video nền.', true);
+      v.onerror = () => { if (BG.src !== key) return; if ((BG.el !== v && BG.hong !== key) || !hoiVideo()) CG.toast('Không phát được video nền.', true); };
       v.src = url;
     } else {
       const img = new Image();

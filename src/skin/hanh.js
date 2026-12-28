@@ -92,6 +92,8 @@
     moApp(); const c = S.cur; MAN.chuan(c.id, c.b, () => { goc.classList.toggle('sk-du', du()); const ds = khiSan; khiSan = []; ds.forEach((f) => f()); });
   }
 
+  MAN.khiMat = window.CGShade.hoi(() => { doiKieu(); if (du() && !MAN.san) setTimeout(() => { if (du() && !MAN.san) MAN.khiMat(); }, 3000); });
+
   CG.skinHanh = {
     doiKieu, chay, mo, tan, bam, diem,
     // đổi session: nội dung chat lộ ra từ chỗ vừa bấm

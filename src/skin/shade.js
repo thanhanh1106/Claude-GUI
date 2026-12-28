@@ -96,10 +96,14 @@ c+=uS*smoothstep(-1.6,-.6,d)*.30*uK+uS*smoothstep(1.1,.2,abs(d+6.))*.13*uK;retur
     const di = (e) => { m.x = e.clientX / innerWidth; m.y = 1 - e.clientY / innerHeight; dong = performance.now(); };
     const cr = () => { co(); hen = performance.now(); if (dung) ve(); };
     addEventListener('pointermove', di, { passive: true }); addEventListener('resize', cr);
-    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (!chet && o.mat) o.mat(); });
+    const go = () => { chet = true; cancelAnimationFrame(raf); removeEventListener('pointermove', di); removeEventListener('resize', cr); cv.remove(); };
+    cv.addEventListener('webglcontextlost', () => { if (chet) return; go(); if (o.mat) o.mat(); });
     co(); raf = requestAnimationFrame(lap);
     return { cv, u, khung, ve, no(x, y, mau) { u.uX = [x / innerWidth, 1 - y / innerHeight]; if (mau) u.uG = mau; u.uB = 0; dong = performance.now(); }, ngung(v) { v = !!v; if (chet) return; const cu = dung; dung = v; if (v) { cancelAnimationFrame(raf); raf = 0; ve(); } else if (cu && !raf) { tr = performance.now(); raf = requestAnimationFrame(lap); } }, get net() { return net; }, get loi() { return g.getError(); },
-      huy() { chet = true; cancelAnimationFrame(raf); removeEventListener('pointermove', di); removeEventListener('resize', cr); const x = g.getExtension('WEBGL_lose_context'); cv.remove(); if (x) x.loseContext(); } };
+      huy() { go(); const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } };
   }
-  return { tao, MAT, N };
+  // GPU sập (driver đồ hoạ khởi động lại) là mất mọi canvas WebGL và bộ giải mã video. Hẹn dựng lại, thưa dần; quá 4 lần trong 10 phút thì thôi,
+  // khỏi lặp mãi trên máy hỏng driver. Trả về false khi đã thôi.
+  function hoi(fn) { let n = 0, t = 0, h = 0; return () => { const nay = Date.now(); if (nay - t > 600000) n = 0; t = nay; const cho = [1200, 5000, 20000, 130000][n++]; clearTimeout(h); if (cho) h = setTimeout(fn, cho); return !!cho; }; }
+  return { tao, MAT, N, hoi };
 })();

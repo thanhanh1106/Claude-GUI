@@ -108,7 +108,7 @@ float k=uM==1?clamp((uk-.24)/.76,0.,1.):uM==3?1.-uk:uk,d=clamp(tt(p,u,z),0.,1.)-
     cv = document.createElement('canvas'); cv.id = 'sk-man'; cv.setAttribute('aria-hidden', 'true'); document.body.append(cv);
     g = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'low-power' });
     if (!g) { cv.remove(); cv = null; hong = true; return false; }
-    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); huy(); }); return true;
+    cv.addEventListener('webglcontextlost', () => { if (!g) return; huy(); if (tra.khiMat) tra.khiMat(); }); return true;
   }
   function huy() { ds = []; san = false; id = ''; pr = null; if (raf) cancelAnimationFrame(raf); raf = 0; if (cv) cv.remove(); cv = g = null; }
   const nghi = () => { ds = []; if (cv) cv.classList.remove('on'); }; // bỏ mọi cảnh đang chạy và giấu canvas ngay, không để hình cuối đọng lại
@@ -149,10 +149,11 @@ float k=uM==1?clamp((uk-.24)/.76,0.,1.):uM==3?1.-uk:uk,d=clamp(tt(p,u,z),0.,1.)-
     if (!san || document.hidden) return false; if (j.el) ds = ds.filter((x) => x.el !== j.el); if (ds.length > 14) ds.splice(0, ds.length - 14);
     j.s = Math.random(); j.t0 = performance.now() + (j.tre || 0); j.moi = true; j.p = j.p || px(mau.P); if (j.m !== 2 && !j.g) j.g = [j.r.x + j.r.w / 2, j.r.y + j.r.h / 2]; ds.push(j); ve(performance.now()); if (!raf) raf = requestAnimationFrame(lap); return true; // vẽ ngay để che kịp trong cùng khung hình
   }
-  return {
-    F, chuan, huy, get san() { return san; }, get so() { return ds.length; }, get mau() { return mau; },
+  const tra = {
+    khiMat: null, F, chuan, huy, get san() { return san; }, get so() { return ds.length; }, get mau() { return mau; },
     // el hoặc r (ô cửa sổ); g = điểm bắt đầu; p = màu che; bo = bo góc; trong = khung cắt
     mo: (o) => them({ m: 0, ms: 360, ...o, r: o.r || rec(o.el) }), tan: (o) => them({ m: 1, ms: 320, ...o, r: o.r || rec(o.el) }), phu: (o) => them({ m: 3, ms: 240, ...o, r: o.r || rec(o.el) }),
     bam: (x, y, o = {}) => them({ m: 2, ms: 460, z: 1, ...o, r: { x, y, w: 0, h: 0 } }), dung: nghi,
   };
+  return tra;
 })();
